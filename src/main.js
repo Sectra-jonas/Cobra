@@ -55,11 +55,13 @@ async function toTitle(fromIntro = false) {
     director.toTitle(true);
   }
   mode = 'title';
+  input.setMode('menu');
   menus.title();
 }
 
 function startPlay() {
   mode = 'game';
+  input.setMode('game');
   game.state = 'play';
   hud.show(true);
   hud.banner(game.def.name, game.def.subtitle || '', 3.2);
@@ -70,6 +72,7 @@ function startPlay() {
 
 async function loadAndPlay(index) {
   mode = 'loading';
+  input.setMode('menu');
   hud.show(false);
   renderer.fade = 1;
   await game.loadLevel(index);
@@ -82,11 +85,12 @@ async function loadAndPlay(index) {
 }
 
 function wireGame() {
-  game.onPause = (p) => { if (p) menus.pause(); else menus.hide(); };
+  game.onPause = (p) => { input.setMode(p ? 'menu' : 'game'); if (p) menus.pause(); else menus.hide(); };
   game.onLevelComplete = (stats) => {
     renderer.letterbox = 0;
     setTimeout(() => {
       hud.show(false);
+      input.setMode('menu');
       const next = levels[game.levelIndex + 1];
       if (game.def.final) { victory(); return; }
       menus.levelCard(game.def, stats, next);
@@ -95,6 +99,7 @@ function wireGame() {
   };
   game.onGameOver = () => {
     hud.show(false);
+    input.setMode('menu');
     if (menus.qualifies(game.score)) menus.nameEntry(game.score, () => toTitle());
     else toTitle();
   };
@@ -104,15 +109,17 @@ function wireGame() {
     director.onGameStart = () => startPlay();
     director.startGame();
     mode = 'starting';
+    input.setMode('cine');
   };
   menus.onResume = () => game.togglePause();
   menus.onRestart = () => { game.state = 'play'; sound.setMuffle(0); const keep = game.score; loadAndPlay(game.levelIndex).then(() => { game.score = keep; }); };
   menus.onQuit = () => { game.state = 'idle'; sound.setMuffle(0); toTitle(); };
-  director.onTitle = () => { mode = 'title'; menus.title(); };
+  director.onTitle = () => { mode = 'title'; input.setMode('menu'); menus.title(); };
 }
 
 function victory() {
   mode = 'victory';
+  input.setMode('menu');
   hud.show(false);
   sound.playMusic('victory');
   menus.victory(game.score);
@@ -167,6 +174,7 @@ function beginIntro() {
   hideBoot();
   if (q.has('skipintro')) { director.toTitle(true); return; }
   mode = 'intro';
+  input.setMode('cine');
   director.startIntro();
 }
 window.addEventListener('keydown', () => beginIntro());
