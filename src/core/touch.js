@@ -37,9 +37,9 @@ const BUTTONS = {
   jump: { x: -157, y: -76, r: 36, slop: 12, slide: true, icon: ICON.jump, label: 'JUMP' },
   dodge: { x: -114, y: -140, r: 30, slop: 10, slide: true, icon: ICON.dodge, label: 'DODGE', ring: true },
   grenade: { x: -47, y: -152, r: 27, slop: 9, drag: true, icon: ICON.grenade, label: 'THROW' },
-  rage: { x: -86, y: -203, r: 29, slop: 10, icon: ICON.rage, label: 'COLD', ring: true },
+  rage: { x: -86, y: -208, r: 29, slop: 10, icon: ICON.rage, label: 'COLD', ring: true },
 };
-const CLUSTER_W = 194, CLUSTER_H = 233;
+const CLUSTER_W = 194, CLUSTER_H = 238;
 const STICK = { x: 86, y: -90, r: 60, knob: 28, travel: 46, pad: 68 };
 const AIM_START = 16, AIM_STOP = 9, AIM_LEASH = 50; // px of drag, independent of the control size
 const LEARN = 3; // a button shows its name until it has been used this often
