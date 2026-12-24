@@ -2202,6 +2202,8 @@ export const audio = {
     flush();
   },
   get ready() { return !!ctx && ctx.state === 'running'; },
+  /** Stops the sound and its clock while the page is in the background. */
+  setSuspended(on) { if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => {}); },
 
   setMasterVolume(v) { state.vol.master = clamp(+v); engine?.setVolumes(state.vol); },
   setMusicVolume(v) { state.vol.music = clamp(+v); engine?.setVolumes(state.vol); },

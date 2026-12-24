@@ -12,11 +12,14 @@ import re
 root = pathlib.Path(__file__).resolve().parent.parent
 html = (root / "index.html").read_text(encoding="utf-8")
 
-head = re.search(r"<head>(.*?)</head>", html, re.S).group(1)
-body = re.search(r"<body>(.*?)</body>", html, re.S).group(1)
-# the host provides charset/viewport metas
+head = re.search(r"<head[^>]*>(.*?)</head>", html, re.S).group(1)
+body = re.search(r"<body[^>]*>(.*?)</body>", html, re.S).group(1)
+# the host provides charset/viewport metas (src/core/platform.js completes its viewport)
 head = re.sub(r'\s*<meta charset="utf-8">', "", head)
 head = re.sub(r'\s*<meta name="viewport"[^>]*>', "", head)
+# a hosted page has no neighbouring files: installing it as an app only works from the real site
+head = re.sub(r'\s*<link rel="(?:manifest|icon)"[^>]*>', "", head)
+head = re.sub(r'\s*<meta name="(?:apple-)?mobile-web-app[^>]*>', "", head)
 page = head.strip() + "\n" + body.strip() + "\n"
 dist = root / "dist"
 dist.mkdir(exist_ok=True)
