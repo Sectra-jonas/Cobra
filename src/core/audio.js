@@ -1870,6 +1870,165 @@ Object.assign(SFX, {
   },
 });
 
+// Combat vocabulary: dodge / finisher / Cold Blood cues, attack tells, hit reactions, props.
+// Tells carry the fight's colour code in sound: a light two-note glint for attacks that can be
+// interrupted, a low rising growl for the ones that must be dodged.
+Object.assign(SFX, {
+  dodge(e, out, t, p) {
+    nz(e, out, t, { f: 700 * p, f2: 2600 * p, sw: 0.12, q: 1.1, v: 0.8, a: 0.02, d: 0.05, dur: 0.24 });
+    nz(e, out, t + 0.05, { n: 'pink', f: 420 * p, ft: 'lowpass', v: 0.5, a: 0.02, d: 0.06, dur: 0.26 });
+    return 0.35;
+  },
+  // The world holds its breath: glassy shimmer up, then a soft low bloom.
+  perfectDodge(e, out, t, p) {
+    [83, 90, 95].forEach((m, i) => bell(e, out, t + i * 0.035, m + 12 * Math.log2(p), 0.6, 0.7 - i * 0.12, { ratio: 2.01, index: 1.5, decay: 0.45 }));
+    nz(e, out, t, { f: 1500 * p, f2: 6500 * p, sw: 0.16, q: 1.6, v: 0.5, a: 0.03, d: 0.07, dur: 0.32 });
+    tone(e, out, t + 0.06, { f: 160 * p, f2: 62 * p, sw: 0.5, v: 0.6, a: 0.02, d: 0.2, dur: 0.9 });
+    return 1.3;
+  },
+  slide(e, out, t, p) {
+    nz(e, out, t, { n: 'pink', f: 2300 * p, f2: 750 * p, sw: 0.4, q: 0.8, v: 0.9, a: 0.02, hold: 0.24, dur: 0.48 });
+    nz(e, out, t, { n: 'brown', f: 380 * p, ft: 'lowpass', v: 0.6, a: 0.02, hold: 0.2, dur: 0.42 });
+    thump(e, out, t, 100 * p, 52, 0.03, 0.5);
+    return 0.6;
+  },
+  // Finisher: intake, double crack, sub drop.
+  finisher(e, out, t, p) {
+    swell(e, out, t, 0.09, 0.7);
+    for (const [dt, v] of [[0.09, 0.8], [0.15, 1.1]]) {
+      nz(e, out, t + dt, { f: 1900 * p, q: 0.8, v: 1.1 * v, d: 0.02 });
+      nz(e, out, t + dt, { f: 5200 * p, ft: 'highpass', v: 0.5 * v, d: 0.009 });
+      thump(e, out, t + dt, 150 * p, 46 * p, 0.09, v);
+    }
+    tone(e, out, t + 0.15, { f: 74 * p, f2: 30, sw: 0.7, v: 0.8, a: 0.004, d: 0.24, dur: 1 });
+    metal(e, out, t + 0.15, 640 * p, 0.35, { ratios: [1, 2.3, 4.7], decay: 0.18, click: 3000 });
+    return 1.3;
+  },
+  // Cold Blood: the heart takes over. Reverse breath, two deep beats, a rattle settling.
+  rageOn(e, out, t, p) {
+    swell(e, out, t, 0.28, 0.9);
+    heartbeat(e, out, t + 0.28, 1.2);
+    tone(e, out, t + 0.28, { w: 'sawtooth', f: 46 * p, f2: 92 * p, sw: 0.6, lp: 420, q: 3, v: 0.5, a: 0.03, d: 0.35, dur: 1.4 });
+    for (let i = 0; i < 26; i++) nz(e, out, t + 0.3 + i * (0.022 + i * 0.0009), { f: rnd(5200, 7600) * p, q: 3, v: 0.32 * (1 - i / 30), d: 0.005, dur: 0.03 });
+    bell(e, out, t + 0.28, 45, 1.2, 0.8, { ratio: 1.41, index: 3, decay: 0.9 });
+    return 2;
+  },
+  rageOff(e, out, t, p) {
+    tone(e, out, t, { w: 'sawtooth', f: 180 * p, f2: 58 * p, sw: 0.6, lp: 700, v: 0.35, a: 0.02, d: 0.22, dur: 0.9 });
+    nz(e, out, t, { n: 'pink', f: 3200, f2: 380, sw: 0.6, q: 0.8, v: 0.5, a: 0.05, d: 0.16, dur: 0.8 });
+    return 1;
+  },
+  stomp(e, out, t, p) {
+    thump(e, out, t, 170 * p, 44 * p, 0.09, 1.1);
+    nz(e, out, t, { f: 700 * p, ft: 'lowpass', v: 1, d: 0.04 });
+    nz(e, out, t + 0.012, { f: 2300 * p, q: 1.1, v: 0.45, d: 0.02 });
+    return 0.5;
+  },
+  parry(e, out, t, p) {
+    metal(e, out, t, 1250 * p, 1, { ratios: [1, 1.53, 2.71, 4.2], decay: 0.28, fm: 1.4, click: 6000 });
+    tone(e, out, t, { f: 2700 * p, f2: 3300 * p, sw: 0.05, v: 0.18, d: 0.06 });
+    thump(e, out, t, 180 * p, 80, 0.03, 0.5);
+    return 1.1;
+  },
+  emptyClick(e, out, t, p) {
+    nz(e, out, t, { f: 3300 * p, q: 2.4, v: 1, d: 0.006 });
+    metal(e, out, t + 0.03, 1700 * p, 0.35, { ratios: [1, 2.3], decay: 0.02, click: 4200 });
+    return 0.25;
+  },
+  grenadeAim(e, out, t, p) {
+    metal(e, out, t, 3100 * p, 0.35, { ratios: [1, 2.4], decay: 0.05, click: 6000 });
+    tone(e, out, t + 0.03, { w: 'triangle', f: 420 * p, f2: 640 * p, sw: 0.09, v: 0.3, a: 0.01, d: 0.05 });
+    return 0.35;
+  },
+
+  // ---- attack tells
+  tellPale(e, out, t, p) {
+    tone(e, out, t, { w: 'triangle', f: 1480 * p, v: 0.34, d: 0.035 });
+    tone(e, out, t + 0.07, { w: 'triangle', f: 1980 * p, v: 0.4, d: 0.07 });
+    nz(e, out, t, { f: 6000 * p, q: 3, v: 0.2, d: 0.02 });
+    return 0.4;
+  },
+  tellRed(e, out, t, p) {
+    tone(e, out, t, { w: 'sawtooth', f: 105 * p, f2: 210 * p, sw: 0.34, lp: 1100, q: 4, v: 0.55, a: 0.02, hold: 0.28, dur: 0.4 });
+    tone(e, out, t, { w: 'square', f: 157 * p, f2: 330 * p, sw: 0.34, lp: 1500, v: 0.2, a: 0.02, hold: 0.28, dur: 0.4 });
+    metal(e, out, t, 700 * p, 0.35, { ratios: [1, 1.5, 2.6], decay: 0.12, click: 2600 });
+    return 0.6;
+  },
+  // Aim locked: the last beat before a shot you must not stand in front of.
+  aimLock(e, out, t, p) {
+    for (const dt of [0, 0.07]) tone(e, out, t + dt, { w: 'square', f: 1250 * p, lp: 4200, v: 0.24, a: 0.002, hold: 0.03, dur: 0.045 });
+    return 0.25;
+  },
+  // Wordless jeer: two rough low syllables.
+  taunt(e, out, t, p) {
+    const f = rnd(0.9, 1.1) * p;
+    voice(e, out, t, { f0: [[0, 122 * f], [0.12, 150 * f]], vowels: [[0, 'e'], [0.12, 'a']], dur: 0.15, env: [[0.015, 1], [0.1, 0.6]], v: 0.5, breath: 0.25, rough: 0.5, jitter: 9 });
+    voice(e, out, t + 0.2, { f0: [[0, 142 * f], [0.24, 98 * f]], vowels: [[0, 'a'], [0.24, 'uh']], dur: 0.28, env: [[0.02, 1], [0.18, 0.6]], v: 0.55, breath: 0.25, rough: 0.6, jitter: 9 });
+    return 0.6;
+  },
+
+  // ---- hit reactions
+  wallSplat(e, out, t, p) {
+    thump(e, out, t, 105 * p, 34 * p, 0.12, 1.2);
+    nz(e, out, t, { n: 'pink', f: 1700 * p, ft: 'lowpass', v: 1, d: 0.06 });
+    for (let i = 0; i < 6; i++) nz(e, out, t + 0.05 + rnd(0, 0.3), { f: rnd(900, 2800), q: 1.4, v: rnd(0.1, 0.3), d: 0.01 });
+    return 0.7;
+  },
+  armorHit(e, out, t, p) {
+    metal(e, out, t, 760 * p, 0.9, { ratios: [1, 1.83, 3.1, 4.9], decay: 0.09, click: 3800 });
+    thump(e, out, t, 210 * p, 90, 0.025, 0.5);
+    return 0.5;
+  },
+  armorBreak(e, out, t, p) {
+    metal(e, out, t, 430 * p, 1.1, { ratios: [1, 1.71, 2.93, 4.6, 7.1], decay: 0.35, fm: 2, click: 2800 });
+    nz(e, out, t, { f: 3200, ft: 'highpass', v: 0.9, d: 0.05 });
+    for (let i = 0; i < 6; i++) metal(e, out, t + 0.06 + rnd(0, 0.32), rnd(900, 2600) * p, rnd(0.2, 0.45), { ratios: [1, 2.2, 3.7], decay: rnd(0.03, 0.09) });
+    thump(e, out, t, 130 * p, 40, 0.1, 1);
+    return 1.4;
+  },
+  // Wide open for a finisher: a wobbling ring that asks for the last hit.
+  staggered(e, out, t, p) {
+    const g = e.gain(1, out);
+    const lfo = e.osc('sine', 7.5); const lg = e.gain(0.4); lfo.connect(lg); lg.connect(g.gain); lfo.start(t); lfo.stop(t + 0.9);
+    tone(e, g, t, { f: 880 * p, f2: 660 * p, sw: 0.6, v: 0.3, a: 0.01, d: 0.22, dur: 0.85 });
+    tone(e, g, t, { w: 'triangle', f: 1320 * p, f2: 990 * p, sw: 0.6, v: 0.16, a: 0.01, d: 0.2, dur: 0.85 });
+    return 1;
+  },
+
+  // ---- style meter
+  rankUp(e, out, t, p) {
+    [57, 64, 69].forEach((m, i) => pulseArp(e, out, t + i * 0.045, [m + 12 * Math.log2(p), m + 12 + 12 * Math.log2(p)], 0.12, 1.8, { rate: 1 / 44, cut: 5200 }));
+    nz(e, out, t, { f: 4500, q: 1.5, v: 0.25, a: 0.06, d: 0.05, dur: 0.24 });
+    bell(e, out, t + 0.1, 81 + 12 * Math.log2(p), 0.6, 0.7, { decay: 0.35 });
+    return 0.8;
+  },
+  rankDown(e, out, t, p) {
+    tone(e, out, t, { w: 'square', f: 330 * p, f2: 196 * p, sw: 0.18, lp: 1300, v: 0.3, a: 0.005, d: 0.09, dur: 0.4 });
+    return 0.45;
+  },
+
+  // ---- props and pickups
+  crateBreak(e, out, t, p) {
+    thump(e, out, t, 190 * p, 80, 0.04, 0.8);
+    nz(e, out, t, { f: 1300 * p, q: 0.9, v: 1.1, d: 0.03 });
+    for (let i = 0; i < 9; i++) nz(e, out, t + Math.pow(Math.random(), 1.4) * 0.34, { f: rnd(700, 2600) * p, q: 3, v: rnd(0.35, 0.8), d: rnd(0.006, 0.02) });
+    return 0.7;
+  },
+  // A drum about to go: gas whistling out and a quickening tick.
+  drumFuse(e, out, t, p) {
+    nz(e, out, t, { f: 3000 * p, f2: 6200 * p, sw: 0.5, q: 2, v: 0.6, a: 0.02, hold: 0.45, dur: 0.6 });
+    let tt = 0;
+    for (let i = 0; i < 7; i++) { nz(e, out, t + tt, { f: 2400 * p, q: 3, v: 0.7, d: 0.008 }); tt += 0.12 - i * 0.012; }
+    return 0.7;
+  },
+  energyUp(e, out, t, p) {
+    tone(e, out, t, { f: 420 * p, f2: 840 * p, sw: 0.14, v: 0.4, a: 0.01, d: 0.09 });
+    bell(e, out, t + 0.07, 76 + 12 * Math.log2(p), 0.5, 0.7, { ratio: 2, index: 1.2, decay: 0.3 });
+    bell(e, out, t + 0.14, 83 + 12 * Math.log2(p), 0.5, 0.6, { ratio: 2, index: 1.2, decay: 0.35 });
+    return 0.8;
+  },
+});
+
 // Per-sfx settings: v = random pitch variation (±), lim = max simultaneous voices,
 // room / big = reverb send amounts (default room 0.12).
 const SFX_CFG = {
@@ -1882,6 +2041,11 @@ const SFX_CFG = {
   siren: { big: 0.3, lim: 2 }, metalHit: { big: 0.2 }, glassBreak: { room: 0.3 }, slowmo: { big: 0.4 }, alarm: { room: 0.3, lim: 1 },
   uiMove: { room: 0, lim: 2 }, uiSelect: { room: 0.04 }, uiBack: { room: 0 }, pause: { room: 0.1 }, motorcycle: { lim: 2 }, carPass: { lim: 2 },
   engineIdle: { lim: 1 }, furnaceRoar: { lim: 2, big: 0.15 }, steamHiss: { lim: 3 }, heartbeat: { room: 0, lim: 2 }, bossSlash: { v: 0.04 },
+  dodge: { v: 0.08, lim: 2 }, perfectDodge: { big: 0.3, lim: 2 }, slide: { v: 0.06, lim: 2 }, finisher: { big: 0.4, lim: 2 }, rageOn: { big: 0.35, lim: 1 },
+  rageOff: { big: 0.25, lim: 1 }, stomp: { v: 0.06 }, parry: { big: 0.25, v: 0.04 }, emptyClick: { room: 0.04, lim: 2 }, grenadeAim: { room: 0.04, lim: 1 },
+  tellPale: { v: 0.03, lim: 2, room: 0.06 }, tellRed: { v: 0.04, lim: 2 }, aimLock: { lim: 2, room: 0.05 }, taunt: { v: 0.1, lim: 1, big: 0.1 },
+  wallSplat: { v: 0.06, lim: 2, big: 0.15 }, armorHit: { v: 0.08, lim: 3 }, armorBreak: { big: 0.2, lim: 2 }, staggered: { lim: 2 },
+  rankUp: { room: 0.06, lim: 2 }, rankDown: { room: 0.04, lim: 1 }, crateBreak: { v: 0.08, lim: 3 }, drumFuse: { v: 0.05, lim: 3 }, energyUp: { v: 0.03, lim: 3 },
 };
 const MAX_VOICES = 40;
 
