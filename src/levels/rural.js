@@ -79,16 +79,29 @@ export default {
   lightning: false,
   dusty: true,
   wet: null,
-  fog: { color: '#d9a77c', density: 0.0052 },
-  sky: { top: '#2f5f9e', horizon: '#ffb47a', bottom: '#b8805a', glow: '#ff8a3a', glowAmt: 0.55, moon: false, sunDir: [-0.42, 0.2, -0.88], sunColor: '#fff0c8', sunSize: 0.99935, stars: 0, clouds: 0.6, cloudColor: '#8f6a8a', cloudLit: '#ffd59a' },
-  hemi: { sky: '#9cc2ff', ground: '#8a6a40', intensity: 1.35 },
+  fog: { color: '#d9ae90', density: 0.0046 },
+  sky: { top: '#2b5696', mid: '#8ea6d2', horizon: '#ffb678', bottom: '#b8805a', glow: '#ff8a42', glowAmt: 0.6, moon: false, sunDir: [-0.38, 0.165, -0.88], sunColor: '#ffb66c', sunSize: 0.9996, sunAmt: 0.6, stars: 0, clouds: 0.75, cloudColor: '#9a7fa6', cloudLit: '#ffc48e' },
+  hemi: { sky: '#94b8ff', ground: '#946f4a', intensity: 2.3 },
   sun: { color: '#ffd29a', intensity: 3.3, dir: [-0.42, 0.42, -0.8] },
-  fill: { color: '#7fa6ff', intensity: 0.45, dir: [0.5, 0.4, 0.8] },
+  fill: { color: '#86a8ff', intensity: 0.9, dir: [0.5, 0.4, 0.8] },
   accents: { color: '#ffd9a8', ledges: 0.6 },
-  rim: { color: '#ffb46a', strength: 0.42 },
+  charLight: { key: '#cfe0ff', keyAmt: 1.0, bounce: '#b08a58', bounceAmt: 0.9 },
+  atmos: {
+    ambient: '#a89880',
+    mist: [
+      { z: -16, h: 11, color: '#ffe2b8', density: 0.4, speed: 0.5, scale: 0.6, glow: 0 },
+      { z: -0.9, h: 2.6, color: '#ffe0b4', density: 0.16, speed: 0.6, glow: 0 },
+      { z: 3.4, y: -0.1, h: 1.2, color: '#ffd8a4', density: 0.2, speed: 0.9, glow: 0 },
+      { z: 9, y: -0.1, h: 1.4, color: '#ffd8a4', density: 0.2, speed: 1.2, glow: 0 },
+    ],
+    motes: { count: 170, color: '#ffe2a8', gain: 1.1, size: 0.05, rise: 0.05, sway: 0.6, flicker: 0.5, lit: 0 },
+    shafts: { color: '#ffcf90', gain: 0.22, lean: -0.8, top: 11 },
+    front: 'rural', frontColor: '#1a130c',
+  },
+  rim: { color: '#ffc27a', strength: 0.55, dir: [-0.62, 0.5, -0.6] },
   envIntensity: 0.9,
   env: { bg: '#9fb8d8', room: '#6a5a48', panels: [{ color: '#ffd090', w: 20, h: 4, pos: [-6, 3, -8], i: 2.4 }, { color: '#8ab4ff', w: 30, h: 10, pos: [0, 10, 4], i: 1.2 }] },
-  grade: { exposure: 1.0, lift: [0.01, 0.005, 0.0], gain: [1.06, 1.0, 0.92], gamma: [1, 1, 1], sat: 1.08, contrast: 1.06, vignette: 0.4, grain: 0.045, ca: 0.0012, heat: 0.12, bloom: { strength: 0.55, radius: 0.5, threshold: 0.92 } },
+  grade: { exposure: 1.0, lift: [0.01, 0.005, 0.0], gain: [1.04, 1.0, 0.955], gamma: [1, 1, 1], sat: 1.08, contrast: 1.06, vignette: 0.4, grain: 0.045, ca: 0.0012, heat: 0.12, bloom: { strength: 0.55, radius: 0.5, threshold: 0.92 } },
   skyline: [],
   music: 'rural',
   ambience: 'wind',
@@ -110,13 +123,15 @@ export default {
     groundStrip(L, -2.2, 2.2, dirtMat, 5);
     const asphalt = TX.asphalt({ seed: 17 });
     const roadMat = new THREE.MeshStandardMaterial({ map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, color: '#c9c2b8', roughness: 1 });
-    groundStrip(L, 2.2, 12, roadMat, 7, -0.02);
-    const lane = new THREE.MeshStandardMaterial({ color: '#d9b030', roughness: 0.7 });
+    roadMat.color.multiplyScalar(1.7); // sun-bleached: its long evening shadows stay readable
+    // each lower strip starts under the one behind it, or the sky shines through the step
+    groundStrip(L, 1.6, 12, roadMat, 7, -0.02);
+    const lane = new THREE.MeshStandardMaterial({ color: '#b08a26', roughness: 0.8 });
     for (const z of [7.0, 7.25]) { const ln = new THREE.Mesh(new THREE.PlaneGeometry(420, 0.12), lane); ln.rotation.x = -Math.PI / 2; ln.position.set(150, -0.015, z); S.add(ln); }
     const grassSet = TX.grass({ seed: 81, dry: 0.65 });
     const grassMat = new THREE.MeshStandardMaterial({ map: grassSet.map, normalMap: grassSet.normalMap, roughness: 1, color: '#f0e0b0' });
     groundStrip(L, -80, -2.2, grassMat, 6);
-    groundStrip(L, 12, 60, grassMat, 6, -0.03);
+    groundStrip(L, 11.4, 60, grassMat, 6, -0.03);
     L.solid(-60, 360, -6, 0);
 
     // ---------------------------------------------------------- distant landscape

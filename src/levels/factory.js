@@ -42,20 +42,35 @@ export default {
   rain: false,
   lightning: false,
   metalFloor: true,
-  wet: { strength: 0.3, coverage: 0.22 },
+  wet: { strength: 0.9, coverage: 0.48 },
   fog: { color: '#120907', density: 0.017 },
   sky: { top: '#030202', horizon: '#241008', bottom: '#050302', glow: '#ff5a1a', glowAmt: 0.5, moon: false, sunDir: [0, -1, 0], sunColor: '#000000', sunSize: 0.9999, stars: 0, clouds: 0 },
   hemi: { sky: '#4a3430', ground: '#1e0f08', intensity: 1.9 },
   sun: { color: '#7f9cff', intensity: 2.6, dir: [-0.2, 0.95, -0.25] },
-  fill: { color: '#ff6a20', intensity: 0.35, dir: [0.4, 0.2, 0.8] },
+  fill: { color: '#8296cc', intensity: 1.4, dir: [0.3, 0.45, 0.85] },
   accents: { color: '#e0a868' },
-  rim: { color: '#ff7a30', strength: 0.36 },
+  charLight: { key: '#b9c8ee', keyAmt: 1.3, bounce: '#a0502c', bounceAmt: 0.9 },
+  atmos: {
+    ambient: '#2c2a34',
+    mist: [
+      { z: -0.9, h: 3.2, color: '#8f8a9c', density: 0.32, speed: 0.6, glow: 1 },
+      { z: 3.2, y: -0.15, h: 1.4, color: '#94889a', density: 0.28, speed: 0.9, glow: 1.2 },
+      { z: -2.6, y: 2, h: 10, color: '#6a7290', density: 0.3, speed: 0.4, glow: 0.6 },
+      { z: 9, y: -0.2, h: 1.7, color: '#94889a', density: 0.25, speed: 1.2, glow: 1 },
+    ],
+    // the windows' spill comes off the floor; the booth's lamp moves out of the actors' faces
+    lamps: { '#8fb4ff': { gain: 0.42, dy: 2.4, dz: -1.2 }, '#ffd8a0': { gain: 0.8, dy: 0.4, dz: 1.6 } },
+    cones: [{ match: '#ffa850', h: 5, r: 2.2, gain: 0.5 }],
+    motes: { count: 110, color: '#ff7a2c', gain: 4, size: 0.04, rise: 0.55, sway: 0.9, flicker: 0.85, lit: 0 },
+    front: 'factory', frontColor: '#060507',
+  },
+  rim: { color: '#a9c6ff', strength: 0.62 },
   envIntensity: 0.7,
   env: { bg: '#0a0504', room: '#120806', panels: [
     { color: '#ff6a10', w: 12, h: 3, pos: [0, -2, -8], i: 4 }, { color: '#ffb040', w: 4, h: 4, pos: [8, 2, 2], i: 3 },
     { color: '#6a8aff', w: 10, h: 2, pos: [-4, 8, -6], i: 1.5 },
   ] },
-  grade: { exposure: 1.12, lift: [0.02, 0.008, 0.0], gain: [1.06, 0.97, 0.9], gamma: [1, 1, 1], sat: 1.12, contrast: 1.1, vignette: 0.55, grain: 0.06, ca: 0.0018, heat: 0.55, bloom: { strength: 0.85, radius: 0.55, threshold: 0.8 } },
+  grade: { exposure: 1.3, lift: [0.012, 0.008, 0.008], gain: [1.04, 0.98, 0.94], gamma: [1, 1, 1], sat: 1.12, contrast: 1.07, vignette: 0.42, grain: 0.06, ca: 0.0018, heat: 0.55, bloom: { strength: 0.85, radius: 0.55, threshold: 0.8 } },
   skyline: [],
   music: 'factory',
   ambience: 'factory',
@@ -88,7 +103,7 @@ export default {
     L.wetMeshes = [floor];
     L.solid(-40, 290, -6, 0);
     // painted safety walkway lines
-    const lineMat = new THREE.MeshStandardMaterial({ color: '#c79a16', roughness: 0.6 });
+    const lineMat = new THREE.MeshStandardMaterial({ color: '#765a14', roughness: 0.7 });
     for (const z of [1.6, 2.8]) {
       const ln = new THREE.Mesh(new THREE.PlaneGeometry(300, 0.1), lineMat);
       ln.rotation.x = -Math.PI / 2;

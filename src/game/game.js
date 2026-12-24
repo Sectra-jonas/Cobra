@@ -1,7 +1,7 @@
 // Game orchestrator: owns the scene for the current level and runs gameplay.
 import * as THREE from 'three';
 import { World } from './physics.js';
-import { Particles } from '../core/particles.js';
+import { Particles, setParticleScale } from '../core/particles.js';
 import { LightPool } from '../core/lightpool.js';
 import { Sky, makeSkyline, Rain, Lightning, WetGround } from '../core/environment.js';
 import { CameraRig } from './camera.js';
@@ -15,7 +15,8 @@ import { Poses } from '../actors/rig.js';
 import { Traffic, Helicopter } from './ambient.js';
 import { LevelBuilder, loadProps } from './level.js';
 import { buildAccents } from './accents.js';
-import { rimUniforms } from '../actors/rig.js';
+import { buildAtmosphere } from './atmosphere.js';
+import { resolveQuality } from '../core/quality.js';
 import { input } from '../core/input.js';
 import { sound } from '../core/sound.js';
 
@@ -115,8 +116,10 @@ export class Game {
     this.world = new World();
     this.world.minX = def.minX ?? -6;
     this.world.maxX = def.length + 6;
+    const tier = this.renderer.quality ?? resolveQuality(this.renderer.gl);
+    setParticleScale(tier.particles);
     this.particles = new Particles(scene);
-    this.lights = new LightPool(scene, def.lightPool ?? 10);
+    this.lights = new LightPool(scene, def.lightPool ?? tier.lights);
     this.projectiles = new Projectiles(this);
     this.enemies = [];
     this.prams = [];
@@ -164,20 +167,18 @@ export class Game {
       fill.position.set(...def.fill.dir).multiplyScalar(50);
       scene.add(fill);
     }
-    rimUniforms.uRimColor.value.set(def.rim?.color || '#7fb6ff');
-    rimUniforms.uRimStrength.value = def.rim?.strength ?? 0.22;
 
     for (const sl of def.skyline || []) {
       const m = makeSkyline(scene, { x0: -160, x1: def.length + 120, ...sl, fogColor: def.fog.color, count: sl.count || 80 });
       this.levelUpdaters = this.levelUpdaters || [];
       (this.skylineMeshes ||= []).push(m);
     }
-    this.rain = def.rain ? new Rain(scene, def.rainOpts || {}) : null;
+    this.rain = def.rain ? new Rain(scene, { count: Math.round(6000 * tier.rain), ...def.rainOpts }) : null;
     this.lightning = def.lightning ? new Lightning(scene, this.sky) : null;
     if (this.lightning) this.lightning.onStrike = (dist) => {
       setTimeout(() => sound.thunder(dist), 300 + dist * 2200);
     };
-    this.wet = def.wet ? new WetGround(this.renderer.gl, { strength: def.wet.strength ?? 0.85, coverage: def.wet.coverage ?? 0.55, rain: def.rain ? 1 : 0 }) : null;
+    this.wet = def.wet ? new WetGround(this.renderer.gl, { strength: def.wet.strength ?? 0.85, coverage: def.wet.coverage ?? 0.55, rain: def.rain ? 1 : 0, scale: tier.reflections }) : null;
 
     // build
     const L = new LevelBuilder(this, def, this.props || {});
@@ -204,6 +205,7 @@ export class Game {
     for (const p of L.pickups) this.pickups.push(new Pickup(this, p.kind, p.x, p.y));
     this.particles.floorAt = (x, y) => { const g = this.world.groundAt(x, y); return isFinite(g) ? g : -20; };
     this.particles.onShellBounce = (it) => sound.sfx('shell', { x: it.x, volume: 0.25 });
+    this.atmosphere = buildAtmosphere(this, def, tier); // needs every lamp, pickup and prop of the level
 
     this.camRig.setBounds(this.world.minX, this.world.maxX);
     this.camRig.minY = 0;
@@ -684,7 +686,7 @@ export class Game {
         this.particles.splash(x, z > 0.8 ? 0 : (isFinite(gy) ? gy : 0), z, 2);
       }
     }
-    this.particles.setScale(this.renderer.height * this.renderer.pixelRatio / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))));
+    this.atmosphere?.update(dt, cam);
   }
 
   updatePointers() {

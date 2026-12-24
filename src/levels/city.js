@@ -133,9 +133,15 @@ function dimGlow(obj, k) {
   });
 }
 
+const LAMP_OUT = 1.9;
 function streetLamp(L, x, z = -0.75, flicker = false) {
   if (L.has('makeStreetLamp')) {
-    const lamp = L.place('makeStreetLamp', x, 0, z, { opts: { flicker }, lightScale: 0.8 });
+    // the atmosphere draws the light cone; the light itself hangs well in front of the facade,
+    // where it washes the street and the people instead of burning out the bricks behind it
+    const lamp = L.prop('makeStreetLamp', { flicker, cone: false });
+    const at = lamp?.userData.lights?.[0];
+    if (at) { at.pos.z += LAMP_OUT; at.intensity = 105; }
+    L.place(lamp, x, 0, z);
     if (lamp) dimGlow(lamp, 0.4);
     return lamp;
   }
@@ -197,6 +203,21 @@ export default {
   fill: { color: '#ff3a8a', intensity: 0.25, dir: [-0.6, 0.3, 0.5] },
   rim: { color: '#6cc4ff', strength: 0.5 },
   accents: { color: '#8fa8dd' },
+  charLight: { key: '#b4c6f0', keyAmt: 1.0, bounce: '#7a4a78', bounceAmt: 0.8 },
+  atmos: {
+    ambient: '#26304e',
+    mist: [
+      { z: -0.8, h: 3.6, color: '#7f9ad8', density: 0.34, speed: 0.5, glow: 1 },
+      { z: 3.2, y: -0.15, h: 1.5, color: '#8fa6dc', density: 0.30, speed: 0.8, glow: 1.2 },
+      { z: -13, h: 15, color: '#6a6fb0', density: 0.55, speed: 0.4, scale: 0.6, glow: 0 },
+      { z: 9, y: -0.2, h: 1.8, color: '#8fa6dc', density: 0.3, speed: 1.1, glow: 0.8 },
+    ],
+    cones: [{ match: '#ff9a48', h: 7.4, r: 2.7, gain: 0.5, dz: -1.9 }],
+    motes: { count: 0, color: '#ffffff', size: 0.045 },
+    searchlights: { color: '#a8c0ff', gain: 0.16, beams: [{ x: -34, z: -150, phase: 0.4 }, { x: -20, z: -150, phase: 2.1, speed: 0.17 }, { x: 58, z: -190, phase: 4, sweep: 0.35 }] },
+    traffic: { y: 12, z: -44, count: 80 },
+    front: 'city', frontColor: '#04060d',
+  },
   envIntensity: 0.8,
   env: { panels: [
     { color: '#ff2f8e', w: 6, h: 3, pos: [-8, 2, -6], i: 4 }, { color: '#2fd2ff', w: 6, h: 3, pos: [8, 3, -6], i: 4 },
@@ -246,8 +267,9 @@ export default {
     curb.position.set(130, 0.08, -0.55);
     S.add(curb);
     // lane markings (wet paint)
-    const lineMat = new THREE.MeshStandardMaterial({ color: '#c9a227', roughness: 0.35 });
-    const dashMat = new THREE.MeshStandardMaterial({ color: '#b9bcc4', roughness: 0.35 });
+    // worn: fresh paint would be the brightest thing in the lower half of the frame
+    const lineMat = new THREE.MeshStandardMaterial({ color: '#6e5718', roughness: 0.5 });
+    const dashMat = new THREE.MeshStandardMaterial({ color: '#5a5e68', roughness: 0.5 });
     for (const zz of [7.8, 8.05]) {
       const ln = new THREE.Mesh(new THREE.PlaneGeometry(420, 0.12), lineMat);
       ln.rotation.x = -Math.PI / 2;
