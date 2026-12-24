@@ -206,6 +206,7 @@ export default {
   charLight: { key: '#b4c6f0', keyAmt: 1.0, bounce: '#7a4a78', bounceAmt: 0.8 },
   atmos: {
     ambient: '#26304e',
+    windows: { gain: 0.9, dy: 0.7, dz: 2.6 }, // shop light falls on the pavement, not back onto the glass
     mist: [
       { z: -0.8, h: 3.6, color: '#7f9ad8', density: 0.34, speed: 0.5, glow: 1 },
       { z: 3.2, y: -0.15, h: 1.5, color: '#8fa6dc', density: 0.30, speed: 0.8, glow: 1.2 },

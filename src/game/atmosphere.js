@@ -10,6 +10,7 @@
 //   atmos: {
 //     ambient: '#..',                 light on smoke, dust and rain away from any lamp
 //     lamps: { '#hex': { gain, dy, dz } }  adjusts every light source of that colour
+//     windows: { gain, dy, dz }       the same for lamps set into a facade at street level
 //     mist: [{ z, y, h, color, density, speed, glow }], nearest-to-most-important first
 //     cones: [{ match, h, r, gain }]  which light sources get a visible cone (by source colour)
 //     motes: { count, color, size, rise, sway, flicker, lit }
@@ -460,6 +461,7 @@ export function buildAtmosphere(game, def, tier) {
     const hex = new THREE.Color(css).getHex();
     for (const s of game.lights.sources) if (s.color.getHex() === hex) { s.intensity *= o.gain ?? 1; s.pos.y += o.dy ?? 0; s.pos.z += o.dz ?? 0; }
   }
+  if (A.windows) for (const s of game.lights.sources) if (s.pos.z < -1 && s.pos.z > -1.7 && s.pos.y < 2.2) { s.intensity *= A.windows.gain; s.pos.y += A.windows.dy; s.pos.z += A.windows.dz; }
   game.lights.bakeField(-100, len + 60);
   fieldUniforms.uFieldAmb.value.set(A.ambient || '#8088a0');
 

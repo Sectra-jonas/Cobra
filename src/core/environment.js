@@ -146,7 +146,7 @@ export function makeSkyline(scene, { x0 = -50, x1 = 400, z = -80, count = 60, mi
     vertexShader: /* glsl */`
       varying vec3 vW;
       varying vec3 vN;
-      varying vec3 vSeed;
+      flat varying vec3 vSeed; // interpolated, it would drift by an ulp and flip the hashes
       varying vec3 vScale;
       #include <fog_pars_vertex>
       void main() {
@@ -165,7 +165,7 @@ export function makeSkyline(scene, { x0 = -50, x1 = 400, z = -80, count = 60, mi
       uniform vec3 uFogCol, uHaze;
       varying vec3 vW;
       varying vec3 vN;
-      varying vec3 vSeed;
+      flat varying vec3 vSeed;
       varying vec3 vScale;
       #include <fog_pars_fragment>
       float h21(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
