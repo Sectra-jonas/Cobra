@@ -8,7 +8,7 @@
   </defs>
   <path fill="url(#b)" d="M0 0h512v512H0z"/>
   <g fill="none" stroke="url(#n)" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke-width="26" d="M256 92C166 92 104 140 104 206c0 76 74 116 152 212 78-96 152-136 152-212 0-66-62-114-152-114z"/>
+    <path stroke-width="26" d="M256 86L352 118C400 134 420 164 420 204c0 74-104 98-164 220C196 302 92 278 92 204c0-40 20-70 68-86z"/>
     <path stroke-width="15" opacity=".85" d="M154 262c26 34 64 62 102 106 38-44 76-72 102-106"/>
     <path stroke-width="11" opacity=".6" d="M182 254c20 24 48 44 74 73 26-29 54-49 74-73"/>
   </g>

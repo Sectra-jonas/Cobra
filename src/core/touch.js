@@ -17,14 +17,14 @@ const svg = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>
 const ICON = {
   // a sight whose vertical ticks are a pair of fangs
   gun: svg('<path class="l" stroke-width="3.8" d="M14 11a17 17 0 0 0 0 26M34 11a17 17 0 0 1 0 26"/><path d="M19.6 3h8.8L24 17zM19.6 45h8.8L24 31zM24 20.2l3.8 3.8-3.8 3.8-3.8-3.8z"/>'),
-  headbutt: svg('<path fill-rule="evenodd" d="M4 26C4 16.500 10.500 9 19.500 9 27 9 32 14 32 21l2.500 6.500-3.500 1v4.500c0 3-1.800 4.500-4.500 4.500H23V43H9.500v-8C6 32.500 4 29.500 4 26zM18.500 19.500c.4 4.500 2.500 6.500 6 6.500h6.700l1-6.500z"/><path d="M36.500 14.500L43 4l-1 11.500zM38 21l9.500-1.800-8.600 6.300zM29.500 9.500L31.500 1l3 9.500z"/>'),
-  knife: svg('<path d="M18 26L39 5c4 7 2 13-3 18L24 33z"/><path class="l" stroke-width="3.6" d="M13.500 24.500l11 11"/><path class="l" stroke-width="5.6" d="M15 34l-7 7"/>'),
-  jump: svg('<path d="M24 5l17 17-5.400 5.400L24 15.800 12.400 27.400 7 22z"/><path opacity=".62" d="M24 21.500l11 11-4.600 4.600-6.400-6.400-6.400 6.400-4.600-4.600z"/><path class="l" opacity=".62" stroke-width="3.400" d="M13 42.500h22"/>'),
-  dodge: svg('<path d="M27.500 7.500L44 24 27.500 40.500l-5.600-5.600L32.800 24 21.900 13.100z"/><path class="l" stroke-width="3.800" d="M9 15.500h8.500M4 24h17M9 32.500h8.500" opacity=".7"/>'),
-  grenade: svg('<path d="M14.500 22.500c4-3.300 15-3.300 19 0 4.300 4 4.800 10.200 2 15C33 42 29 45 24 45s-9-3-11.500-7.500c-2.800-4.800-2.300-11 2-15z"/><path d="M18.500 11h11v7h-11z"/><path class="l" stroke-width="3.200" d="M30 12.500c6 .3 9.500 4 10.200 10.500"/><circle class="l" stroke-width="2.800" cx="12.500" cy="10.500" r="5"/><path class="k" d="M12 31.500h24M20 22v20M28 22v20"/>'),
+  headbutt: svg('<path d="M4 26C4 16.5 10.5 9 19.5 9c7 0 11.8 4.5 12.4 10.5H18.5c.4 4.5 2.5 6.5 6 6.5h9.3l.7 1.5-3.5 1v4.5c0 3-1.8 4.5-4.5 4.5H23V43H9.5v-8C6 32.5 4 29.5 4 26z"/><path d="M36.5 14.5L43 4l-1 11.5zM38 21l9.5-1.8-8.6 6.3zM29.5 9.5L31.5 1l3 9.5z"/>'),
+  knife: svg('<path d="M18 26L39 5c4 7 2 13-3 18L24 33z"/><path class="l" stroke-width="3.6" d="M13.5 24.5l11 11"/><path class="l" stroke-width="5.6" d="M15 34l-7 7"/>'),
+  jump: svg('<path d="M24 5l17 17-5.4 5.4L24 15.8 12.4 27.4 7 22z"/><path opacity=".62" d="M24 21.5l11 11-4.6 4.6-6.4-6.4-6.4 6.4-4.6-4.6z"/><path class="l" opacity=".62" stroke-width="3.4" d="M13 42.5h22"/>'),
+  dodge: svg('<path d="M27.5 7.5L44 24 27.5 40.5l-5.6-5.6L32.8 24 21.9 13.1z"/><path class="l" stroke-width="3.8" d="M9 15.5h8.5M4 24h17M9 32.5h8.5" opacity=".7"/>'),
+  grenade: svg('<path d="M14.5 22.5c4-3.3 15-3.3 19 0 4.3 4 4.8 10.2 2 15C33 42 29 45 24 45s-9-3-11.5-7.5c-2.8-4.8-2.3-11 2-15z"/><path d="M18.5 11h11v7h-11z"/><path class="l" stroke-width="3.2" d="M30 12.5c6 .3 9.5 4 10.2 10.5"/><circle class="l" stroke-width="2.8" cx="12.5" cy="10.5" r="5"/><path class="k" d="M12 31.5h24M20 22v20M28 22v20"/>'),
   // a drop of blood with a snake's slit pupil
-  rage: svg('<path fill-rule="evenodd" d="M24 2.500C32.500 14 39 21 39 30a15 15 0 0 1-30 0C9 21 15.500 14 24 2.500zM24 17c-3.600 4.600-5 8.400-5 12.300s1.400 7.700 5 12.200c3.600-4.500 5-8.300 5-12.200S27.600 21.600 24 17z"/>'),
-  pause: svg('<path d="M15.500 11h7l-2 26h-7zM28.500 11h7l-2 26h-7z"/>'),
+  rage: svg('<path fill-rule="evenodd" d="M24 2.5C32.5 14 39 21 39 30a15 15 0 0 1-30 0C9 21 15.5 14 24 2.5zM24 17c-3.6 4.6-5 8.4-5 12.3s1.4 7.7 5 12.2c3.6-4.5 5-8.3 5-12.2S27.6 21.6 24 17z"/>'),
+  pause: svg('<path d="M15.5 11h7l-2 26h-7zM28.5 11h7l-2 26h-7z"/>'),
 };
 
 // The action cluster, in px at scale 1, measured from the bottom right safe corner. FIRE sits
@@ -62,12 +62,12 @@ body[data-mode="game"][data-device="touch"] .tc { opacity: calc(var(--to, .85) *
 .tc svg .l { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .tc svg .k { fill: none; stroke: rgba(8,10,20,.62); stroke-width: 2.2; }
 .tc .ico { transition: transform .3s; }
-.tc .lbl { inset: auto -8px 13% -8px; border-radius: 0; text-align: center; font: 500 max(11px, calc(var(--d) * .165))/1 var(--font-display, sans-serif); letter-spacing: .07em; text-indent: .07em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); opacity: 0; transition: opacity .3s; }
+.tc .lbl { inset: auto -8px 13% -8px; border-radius: 0; text-align: center; font: 500 max(11px, calc(var(--d) * .165))/1 var(--font-display, sans-serif); letter-spacing: .05em; text-indent: .05em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); opacity: 0; transition: opacity .3s; }
 .tc-btn.learn .lbl { opacity: .95; }
 .tc-btn.learn .ico { transform: translateY(-9%) scale(.86); }
 .tc-fire .face { background: radial-gradient(circle at 50% 22%, rgba(255,150,180,.42), rgba(196,20,74,.38) 50%, rgba(70,2,30,.5) 100%); border-color: rgba(255,160,190,.75); }
 .tc-fire .lit { background: radial-gradient(circle, rgba(255,238,220,.75) 0%, rgba(255,84,120,.5) 62%, rgba(255,200,210,.9) 100%); }
-.tc-fire .ico svg { left: 25%; top: 25%; width: 50%; height: 50%; opacity: 0; }
+.tc-fire .ico svg { left: 23%; top: 23%; width: 54%; height: 54%; opacity: 0; }
 .tc-fire[data-w="gun"] svg:nth-child(1), .tc-fire[data-w="headbutt"] svg:nth-child(2), .tc-fire[data-w="knife"] svg:nth-child(3) { opacity: 1; }
 .tc-grenade { color: #e6efbd; }
 .tc-rage { color: #a5ecff; }
@@ -102,11 +102,11 @@ body[data-mode="game"][data-device="touch"] .tc { opacity: calc(var(--to, .85) *
 .tc-stick .face { background: radial-gradient(circle, rgba(10,13,24,.34) 0 38%, rgba(20,26,44,.28) 60%, rgba(120,190,255,.16) 88%, rgba(6,8,16,.34) 100%); }
 .tc-stick .knob { left: 50%; top: 50%; right: auto; bottom: auto; width: var(--k); height: var(--k); margin: calc(var(--k) / -2); will-change: transform; background: radial-gradient(circle at 50% 26%, rgba(255,255,255,.62), rgba(150,176,220,.5) 45%, rgba(40,52,84,.62) 100%); border: 1.5px solid rgba(255,255,255,.6); box-sizing: border-box; box-shadow: 0 0 0 2px rgba(4,6,12,.32); }
 .tc-stick .knob::after { content: ''; position: absolute; inset: 24%; border-radius: 50%; border: 1.5px solid rgba(12,18,34,.38); }
-.tc-stick.back, .tc-stick.back .knob { transition: transform .2s cubic-bezier(.2,.8,.3,1), opacity .3s; }
-.tc .chev { inset: 0; border-radius: 0; opacity: .5; transition: opacity .15s; }
+body[data-mode] .tc.tc-stick.back, .tc-stick.back .knob { transition: transform .2s cubic-bezier(.2,.8,.3,1), opacity .3s; }
+.tc .chev, .tc .arm { position: absolute; inset: 0; border-radius: 0; }
+.tc .chev { opacity: .5; }
 .tc .chev::before { content: ''; position: absolute; left: 50%; top: 7%; width: 9px; height: 9px; margin-left: -5.75px; border: solid #eaf2ff; border-width: 2.5px 0 0 2.5px; border-radius: 1px; transform: rotate(45deg); }
 .tc .chev.r { transform: rotate(90deg); } .tc .chev.d { transform: rotate(180deg); } .tc .chev.l { transform: rotate(-90deg); }
-.tc .chev.on { opacity: 1; }
 .tc-stick.climb .chev.u, .tc-stick.climb .chev.d, .tc-dpad.climb .chev.u, .tc-dpad.climb .chev.d { animation: tc-climb .9s ease-in-out infinite; }
 @keyframes tc-climb { 50% { opacity: .15; } }
 .tc-dpad { --dim: .72; } .tc-dpad.live { --dim: 1; }
@@ -114,8 +114,8 @@ body[data-mode="game"][data-device="touch"] .tc { opacity: calc(var(--to, .85) *
 .tc-dpad .cross { will-change: transform; transition: transform .08s; border-radius: 0; }
 .tc-dpad .cross svg { left: 8%; top: 8%; width: 84%; height: 84%; }
 .tc-dpad .cross .cs { fill: rgba(150,176,220,.3); stroke: rgba(236,243,255,.6); stroke-width: .7; }
-.tc-dpad .arm { opacity: 0; border-radius: 0; transition: opacity .1s; }
-.tc-dpad .arm::before { content: ''; position: absolute; left: 36.500%; top: 8.500%; width: 27%; height: 30%; border-radius: 9px 9px 4px 4px; background: linear-gradient(180deg, rgba(255,255,255,.8), rgba(120,205,255,.35)); }
+.tc-dpad .arm { opacity: 0; transition: opacity .1s; }
+.tc-dpad .arm::before { content: ''; position: absolute; left: 36.5%; top: 8.5%; width: 27%; height: 30%; border-radius: 9px 9px 4px 4px; background: linear-gradient(180deg, rgba(255,255,255,.8), rgba(120,205,255,.35)); }
 .tc-dpad .arm.on { opacity: .85; transition-duration: .02s; }
 .tc-dpad .arm.r { transform: rotate(90deg); } .tc-dpad .arm.d { transform: rotate(180deg); } .tc-dpad .arm.l { transform: rotate(-90deg); }
 .tc-dpad .chev::before { top: 15%; }
@@ -123,7 +123,7 @@ body[data-mode="game"][data-device="touch"] .tc { opacity: calc(var(--to, .85) *
 `;
 
 const RING = '<span class="ring"><b><i></i></b><b><i></i></b></span>';
-const AIMER = `<span class="aimer"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path d="M44.200 -22.500A49.600 49.600 0 0 1 44.200 22.500L40.600 20.700A45.600 45.600 0 0 0 40.600 -20.700z" opacity=".8"/><path d="M50.500 -8.500L60 0 50.500 8.500Q53 0 50.500 -8.500z"/></svg></span><span class="nub"></span>`;
+const AIMER = `<span class="aimer"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path d="M44.2 -22.5A49.6 49.6 0 0 1 44.2 22.5L40.6 20.7A45.6 45.6 0 0 0 40.6 -20.7z" opacity=".8"/><path d="M48.6 -10L60 0 48.6 10z"/></svg></span><span class="nub"></span>`;
 const CHEVRONS = '<span class="chev u"></span><span class="chev r"></span><span class="chev d"></span><span class="chev l"></span>';
 
 class TouchControls {
@@ -153,7 +153,7 @@ class TouchControls {
     const button = (a, d) => `<div class="tc tc-btn tc-${a}${d.label ? ' learn' : ''}" data-a="${a}" aria-hidden="true">${d.halo || ''}<span class="body"><span class="face"></span><span class="lit"></span><span class="ico">${d.icon}</span><span class="lbl">${d.label || ''}</span></span>${d.ring ? RING : ''}${d.drag ? AIMER : ''}${a === 'grenade' ? '<span class="badge"></span>' : ''}</div>`;
     root.innerHTML = `<div class="safe"></div>
       <div class="tc tc-stick" aria-hidden="true"><span class="face"></span>${CHEVRONS}<span class="knob"></span></div>
-      <div class="tc tc-dpad" aria-hidden="true"><span class="face"></span><span class="cross">${svg('<path class="cs" d="M19 1.500h10q2.500 0 2.500 2.500v12.500H44q2.500 0 2.500 2.500v10q0 2.500-2.500 2.500H31.500V44q0 2.500-2.500 2.500H19q-2.500 0-2.500-2.500V31.500H4q-2.500 0-2.500-2.500V19q0-2.500 2.500-2.500h12.500V4q0-2.500 2.500-2.500z"/>')}<span class="arm u"></span><span class="arm r"></span><span class="arm d"></span><span class="arm l"></span>${CHEVRONS}</span></div>
+      <div class="tc tc-dpad" aria-hidden="true"><span class="face"></span><span class="cross">${svg('<path class="cs" d="M19 1.5h10q2.5 0 2.5 2.5v12.5H44q2.5 0 2.5 2.5v10q0 2.5-2.5 2.5H31.5V44q0 2.5-2.5 2.5H19q-2.5 0-2.5-2.5V31.5H4q-2.5 0-2.5-2.5V19q0-2.5 2.5-2.5h12.5V4q0-2.5 2.5-2.5z"/>')}<span class="arm u"></span><span class="arm r"></span><span class="arm d"></span><span class="arm l"></span>${CHEVRONS}</span></div>
       ${Object.entries(BUTTONS).map(([a, d]) => button(a, a === 'rage' ? { ...d, halo: '<span class="halo"></span>' } : d)).join('')}
       <button type="button" class="tc tc-btn tc-pause" data-a="pause" aria-label="Pause"><span class="body"><span class="face"></span><span class="lit"></span><span class="ico">${ICON.pause}</span></span></button>`;
     ui.appendChild(root);
@@ -190,7 +190,6 @@ class TouchControls {
     // no text loupe, callout, double-tap zoom, rubber-banding or emulated mouse during play
     const block = (e) => { if (input.mode === 'game' && e.cancelable && !input.ownsTap(e.target)) e.preventDefault(); };
     for (const t of ['touchstart', 'touchmove', 'touchend']) window.addEventListener(t, block, { passive: false });
-    window.addEventListener('contextmenu', (e) => { if (this.pointers.size) e.preventDefault(); });
     document.addEventListener('selectstart', (e) => { if (input.mode === 'game') e.preventDefault(); });
     input.onRelease(() => this.reset());
     const relayout = () => {
@@ -232,7 +231,7 @@ class TouchControls {
       const d = b.def;
       if (b === this.pause) {
         // always at the top right, where the HUD keeps a corner free for it
-        b.r = 22; b.slop = 12; b.x = w - safe.r - 32; b.y = safe.t + 32;
+        b.r = 24; b.slop = 10; b.x = w - safe.r - 32; b.y = safe.t + 32;
       } else {
         b.r = d.r * s; b.slop = d.slop * s;
         b.x = swap ? left - d.x * s : right + d.x * s;
@@ -448,9 +447,9 @@ class TouchControls {
   output(nx, ny) {
     const t = input.touchMove;
     const m = Math.min(1, Math.hypot(nx, ny));
-    if (m < 0.15) { t.x = t.y = 0; return; }
+    if (m < (t.x || t.y ? 0.1 : 0.15)) { t.x = t.y = 0; return; }
     // leaving the dead zone starts at a walk, not at zero, and full speed comes before the rim
-    const v = Math.min(1, 0.35 + (m - 0.15) * 1.15);
+    const v = Math.min(1, 0.35 + Math.max(0, m - 0.15) * 1.15);
     const a = Math.atan2(Math.abs(ny), Math.abs(nx)) / DEG; // 0 = level, 90 = straight up or down
     // A thumb pivots, so "right" drifts up and down as it travels: level means level until the
     // angle is clearly meant. "Up" also jumps, so away from ladders it takes a steeper push.
