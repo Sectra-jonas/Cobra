@@ -149,6 +149,7 @@ export default {
     L.burger(24, 4.8, 'knife');
     if (L.has('makeMailboxRural')) L.place('makeMailboxRural', 33, 0, -1.4);
     L.encounter(16, [{ type: 'thug', dx: 16 }, { type: 'biker', x: 60, facing: -1, delay: 1.5 }]);
+    L.crate(13.5); L.drum(33); L.crate(36.2);
 
     // ---------------------------------------------------------- 2. the farm (40–100)
     L.checkpoint(40);
@@ -171,7 +172,12 @@ export default {
     if (L.has('makeTree')) L.place('makeTree', 97, 0, -0.4, { opts: { kind: 'oak', seed: 21, scale: 1 } });
     L.door(62);
     L.encounter(46, [{ type: 'granny', dx: 16 }, { type: 'knifer', x: 60, y: 4.2, delay: 1 }]);
-    L.encounter(76, [{ type: 'axeman', dx: 15 }, { type: 'gunner', x: 90, y: 7.45, delay: 0.6 }, { type: 'thug', x: 62, emerge: true, delay: 1.6 }]);
+    // first locked fight: the farmyard, with the windmill as a perch and fuel standing about
+    L.crate(55.5); L.drum(71.4); L.crate(74.6); L.drum(84); L.drum(85.4); L.crate(94.5); L.drum(97.5);
+    L.encounter(88, [
+      { type: 'axeman', dx: 14 }, { type: 'thug', dx: -13, delay: 0.8 },
+      { type: 'gunner', x: 90, y: 7.45, wave: 2 }, { type: 'biker', x: 120, facing: -1, delay: 0.8, wave: 2 }, { type: 'axeman', dx: 14, elite: true, delay: 2.2, wave: 2 },
+    ], { lock: 12.5, banner: 'HARVEST TIME', sub: 'The farm belongs to them now' });
 
     // ---------------------------------------------------------- 3. the fields (100–150)
     L.checkpoint(100);
@@ -189,6 +195,7 @@ export default {
     L.ingrid(125, 4);
     L.encounter(112, [{ type: 'biker', x: 150, facing: -1 }, { type: 'bazooka', x: 108, y: 4.05, delay: 0.8 }, { type: 'thug', dx: 14, delay: 1.4 }]);
     L.encounter(138, [{ type: 'grabber', dx: 14 }, { type: 'knifer', dx: 17, delay: 0.6 }]);
+    L.crate(103.5); L.drum(112.8); L.crate(121); L.drum(130); L.crate(133.5); L.drum(146); L.crate(150.5);
 
     // ---------------------------------------------------------- 4. water tower & silo (150–200)
     L.checkpoint(152);
@@ -206,8 +213,17 @@ export default {
     if (L.has('makeTree')) L.place('makeTree', 197, 0, -0.6, { opts: { kind: 'dead', seed: 31 } });
     L.encounter(160, [{ type: 'bomber', x: 166, y: 7.75, delay: 0.3 }, { type: 'axeman', dx: 16, delay: 0.5 }, { type: 'biker', x: 205, facing: -1, delay: 2 }]);
 
+    // second locked fight: riders circling the silo
+    L.drum(174.5); L.crate(178); L.drum(186); L.drum(187.4); L.crate(196.5);
+    L.encounter(181, [
+      { type: 'thug', dx: 14 }, { type: 'knifer', dx: -14, delay: 0.8 },
+      { type: 'biker', dx: 24, facing: -1, wave: 2 }, { type: 'gunner', dx: 14, elite: true, delay: 1, wave: 2 },
+      { type: 'biker', dx: -24, facing: 1, wave: 3 }, { type: 'grabber', dx: 14, delay: 0.8, wave: 3 }, { type: 'bomber', dx: -14, delay: 1.6, wave: 3 },
+    ], { lock: 13, banner: 'IRON CIRCLE', sub: 'Listen for the engines' });
+
     // ---------------------------------------------------------- 5. the motel (200–260)
     L.checkpoint(204);
+    L.drum(212.4); L.crate(218.5); L.drum(226.5); L.crate(233, T1); L.drum(238.2, T1); L.glass(241); L.crate(247);
     if (L.has('makeMotel')) L.place('makeMotel', 228, 0, -3.0, { opts: { width: 28 } });
     else motelFallback(L, 228, 28);
     if (L.has('makeDiner')) L.place('makeDiner', 252, 0, -3.2);
@@ -218,7 +234,8 @@ export default {
     L.door(216); L.door(223); L.door(230); L.door(237);
     L.encounter(222, [
       { type: 'gunner', x: 236, y: T1 + 0.05 }, { type: 'thug', x: 216, emerge: true, delay: 0.6 }, { type: 'thug', x: 230, emerge: true, delay: 1.5 },
-      { type: 'biker', x: 262, facing: -1, delay: 2.4 }, { type: 'bazooka', x: 214, y: T1 + 0.05, delay: 3.5 }, { type: 'knifer', dx: 13, delay: 4.8 },
+      { type: 'biker', x: 262, facing: -1, wave: 2 }, { type: 'bazooka', x: 217, y: T1 + 0.05, delay: 1.2, wave: 2 }, { type: 'knifer', dx: 13, delay: 2.4, wave: 2 },
+      { type: 'thug', x: 223, emerge: true, elite: true, wave: 3 }, { type: 'axeman', dx: 14, delay: 0.7, wave: 3 }, { type: 'gunner', x: 230, y: T1 + 0.05, delay: 1.8, wave: 3 },
     ], { lock: 14, banner: 'MOTEL SHOOTOUT', sub: 'They were waiting for you' });
 
     // ---------------------------------------------------------- road out

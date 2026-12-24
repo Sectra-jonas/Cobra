@@ -132,6 +132,7 @@ export default {
     if (L.has('makeWarningLight')) { L.place('makeWarningLight', 10, 0, -0.6, { lightScale: 0.35, opts: { pole: 3.4 } }); L.place('makeWarningLight', 40, 0, -0.6, { lightScale: 0.35, opts: { pole: 3.4 } }); }
     L.door(6);
     L.encounter(16, [{ type: 'axeman', dx: 16 }, { type: 'thug', x: 6, emerge: true, delay: 1.5 }]);
+    L.crate(12); L.drum(25); L.drum(26.4); L.crate(34.5); L.crate(21, T1);
 
     // ---------------------------------------------------------- 2. conveyor line (40–90)
     L.checkpoint(42);
@@ -167,7 +168,13 @@ export default {
     catwalk(L, 122, 133, T1);
     ladder(L, 133.6, 0, T1);
     L.ingrid(127, T1);
-    L.encounter(96, [{ type: 'axeman', dx: 14 }, { type: 'axeman', dx: 17, delay: 0.5 }, { type: 'bazooka', x: 116, y: T1 + 0.05, delay: 1.5 }]);
+    // first locked fight: shift change in the furnace hall
+    L.drum(86); L.crate(90); L.drum(98.5); L.crate(103); L.drum(109.5); L.drum(110.9);
+    L.encounter(100, [
+      { type: 'axeman', dx: 13 }, { type: 'axeman', dx: -13, delay: 0.7 },
+      { type: 'knifer', dx: 13, wave: 2 }, { type: 'thug', dx: -13, elite: true, delay: 0.9, wave: 2 },
+      { type: 'bomber', dx: 13, wave: 3 }, { type: 'axeman', dx: -13, elite: true, delay: 1, wave: 3 },
+    ], { lock: 12, banner: 'SHIFT CHANGE', sub: 'The night crew clocks in' });
     L.encounter(120, [{ type: 'grabber', dx: 14 }, { type: 'thug', dx: -12, delay: 1 }]);
 
     // ---------------------------------------------------------- 4. crane bay (140–196)
@@ -187,8 +194,17 @@ export default {
     if (L.has('makeControlBooth')) L.place('makeControlBooth', 192, 0, -1.9);
     L.ingrid(176, 0);
     if (L.has('makeWarningLight')) { L.place('makeWarningLight', 160, 0, -0.6, { lightScale: 0.35, opts: { pole: 3.6 } }); L.place('makeWarningLight', 194, 0, -0.6, { lightScale: 0.35, opts: { pole: 4, color: '#ff2a1a' } }); }
-    L.encounter(150, [{ type: 'bomber', x: 166, y: T1 + 0.05 }, { type: 'axeman', dx: 15, delay: 0.6 }, { type: 'gunner', x: 146, y: T2 + 0.05, delay: 1.4 }]);
-    L.encounter(178, [{ type: 'thug', dx: 12 }, { type: 'axeman', dx: 14, delay: 0.7 }, { type: 'knifer', dx: -12, delay: 1.5 }], { lock: 12, banner: 'THEY KNOW YOU\'RE HERE', sub: 'Clear the bay' });
+    L.crate(116); L.drum(136.6); L.drum(146.5); L.crate(150.5); L.drum(158.5); L.crate(149, T2); L.crate(164, T1);
+    // second locked fight, under the crane
+    L.encounter(150, [
+      { type: 'axeman', dx: 13 }, { type: 'gunner', x: 146, y: T2 + 0.05, delay: 1 },
+      { type: 'grabber', dx: -13, wave: 2 }, { type: 'thug', dx: 13, delay: 0.6, wave: 2 }, { type: 'gunner', dx: 13, elite: true, delay: 1.6, wave: 2 },
+    ], { lock: 12.5, banner: 'UNDER THE CRANE', sub: 'Watch the catwalk above you' });
+    L.drum(174.5); L.crate(179); L.crate(191.5); L.drum(193);
+    L.encounter(178, [
+      { type: 'thug', dx: -12 }, { type: 'axeman', dx: -13, delay: 0.7 }, { type: 'knifer', dx: -12, delay: 1.5 },
+      { type: 'axeman', dx: -13, elite: true, wave: 2 }, { type: 'bazooka', x: 168, y: T1 + 0.05, delay: 1, wave: 2 }, { type: 'thug', dx: -13, delay: 1.6, wave: 2 },
+    ], { lock: 12, banner: 'THEY KNOW YOU\'RE HERE', sub: 'Clear the bay' });
 
     // ---------------------------------------------------------- the gate
     const gateMat = mat('corrugatedRed');
@@ -227,5 +243,8 @@ export default {
     if (fh) { fh.visible = false; S.add(fh); game.finaleHook = fh; }
     // the Night Slasher waits on the right-hand catwalk
     game.boss = new Boss(game, 226, T1 + 0.05, ARENA);
+    // fuel for the brave: comes back a while after it went up
+    for (const x of [204.5, 213, 217.8, 233.5]) L.drum(x, 0, { respawn: 16 });
+    L.crate(207, 0, { respawn: 24, drop: 'energy' }); L.crate(228, 0, { respawn: 24, drop: 'energy' });
   },
 };
