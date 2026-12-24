@@ -66,9 +66,10 @@ INSTRUMENT = r"""async () => {
   P.wrap(R.gl.shadowMap, 'render', 'pass.shadow');
   P.wrap(R.renderPass, 'render', 'pass.main');
   P.wrap(R.bloom, 'render', 'pass.bloom');
+  P.wrap(R.composer.ao, 'render', 'pass.ao');
+  P.wrap(R.composer.dof, 'render', 'pass.dof');
+  P.wrap(R.composer.shafts, 'render', 'pass.shafts');
   P.wrap(R.final, 'render', 'pass.final');
-  P.wrap(R.output, 'render', 'pass.output');
-  P.wrap(R.sanitize, 'render', 'pass.sanitize');
   P.wrap(g.hud, 'update', 'hud.update');
   P.wrapProto(en.Enemy, 'Enemy'); P.wrapProto(en.Pram, 'Pram'); P.wrapProto(pk.Pickup, 'Pickup');
   P.wrapProto(pl.Player, 'Player'); P.wrapProto(cb.Projectiles, 'Proj'); P.wrapProto(pa.Particles, 'Particles');
