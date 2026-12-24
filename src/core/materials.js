@@ -43,8 +43,10 @@ function fromSet(set, params = {}) {
   delete p.useEmissive;
   delete p.emissiveColor;
   delete p.normalScale;
+  delete p.gain;
   const m = new THREE.MeshStandardMaterial(p);
   if (params.normalScale !== undefined) m.normalScale.set(params.normalScale, params.normalScale);
+  if (params.gain) m.color.multiplyScalar(params.gain); // brighter than the map alone
   return m;
 }
 
@@ -77,8 +79,8 @@ const factories = {
   paintBlack: () => new THREE.MeshPhysicalMaterial({ color: '#0a0b0d', roughness: 0.25, metalness: 0.6, clearcoat: 1, clearcoatRoughness: 0.08 }),
   // --- rural
   woodBarnRed: () => fromSet(TX.wood({ color: '#8a2b1f', seed: 41, weathered: 0.55, planks: 8 }), { roughness: 1, normalScale: 1.3 }),
-  woodWeathered: () => fromSet(TX.wood({ color: '#7a6450', seed: 43, weathered: 0.8, planks: 6 }), { roughness: 1, normalScale: 1.3 }),
-  woodDark: () => fromSet(TX.wood({ color: '#4a3324', seed: 45, weathered: 0.3, planks: 5 }), { roughness: 1, normalScale: 1.3 }),
+  woodWeathered: () => fromSet(TX.wood({ color: '#7a6450', seed: 43, weathered: 0.8, planks: 6 }), { roughness: 1, normalScale: 1.3, gain: 2.1 }),
+  woodDark: () => fromSet(TX.wood({ color: '#4a3324', seed: 45, weathered: 0.3, planks: 5 }), { roughness: 1, normalScale: 1.3, gain: 1.7 }),
   woodPlankFloor: () => fromSet(TX.wood({ color: '#6b4c32', seed: 47, weathered: 0.4, planks: 8, vertical: false }), { roughness: 1 }),
   hay: () => fromSet(TX.hay({ seed: 71 }), { roughness: 1, normalScale: 1.5 }),
   grass: () => fromSet(TX.grass({ seed: 81, dry: 0.45 }), { roughness: 1 }),
