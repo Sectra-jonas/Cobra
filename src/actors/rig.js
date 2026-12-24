@@ -9,7 +9,7 @@
 // character faces ±x in the world while turned ~20° toward the camera.
 import * as THREE from 'three';
 import * as TX from '../core/textures.js';
-import { rimUniforms, charMat, physMat } from './charmat.js';
+import { rimUniforms, charMat, physMat, beginRole } from './charmat.js';
 import { Body, SkinBuilder, piece, capGeo, handGeo, mirrorX, footwearGeo, tubeGeo, gridGeo, packWeights, mergeAll, plain, clamp, lerp, sstep, gauss, vn } from './anatomy.js';
 import { HeadShape, paintFace, earGeo, eyesGeo, eyeTexture, hairlineFn } from './head.js';
 import { buildHair, buildBeard, hairTextures, aviatorGeo, roundGlassesGeo, capGeo as baseballCapGeo, helmetGeo, bandanaGeo, hoodGeo, scarfGeo, maskGeo } from './hair.js';
@@ -162,6 +162,7 @@ export class Rig {
    */
   constructor(spec = {}) {
     this.spec = spec;
+    beginRole(spec.kind); // its materials carry this kind's edge hue
     const H = spec.height || 1.85;
     const S = H / 1.85;
     this.scale = S;
