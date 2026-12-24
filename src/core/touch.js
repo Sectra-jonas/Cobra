@@ -50,6 +50,7 @@ const CSS = `
 .tc { position: absolute; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); padding: 0; border: 0; background: none; color: #f2f6ff; pointer-events: none; will-change: transform, opacity;
   opacity: 0; visibility: hidden; transition: opacity .22s, visibility 0s linear .22s; }
 body[data-mode="game"][data-device="touch"] .tc { opacity: calc(var(--to, .85) * var(--dim, 1)); visibility: visible; transition: opacity .22s; }
+#touch.cine .tc { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s linear .4s; }
 .tc > * { position: absolute; inset: 0; border-radius: 50%; }
 .tc .face { background: radial-gradient(circle at 50% 22%, rgba(196,214,255,.24), rgba(30,36,58,.36) 46%, rgba(6,8,16,.5) 100%); border: 1.5px solid rgba(226,236,255,.42); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.28), 0 0 0 1px rgba(2,3,8,.35); box-sizing: border-box; }
 .tc .lit { opacity: 0; background: radial-gradient(circle, rgba(255,255,255,.5) 0%, rgba(150,215,255,.36) 62%, rgba(255,255,255,.75) 100%); transition: opacity .2s; }
@@ -123,7 +124,7 @@ body[data-mode] .tc.tc-stick.back, .tc-stick.back .knob { transition: transform 
 `;
 
 const RING = '<span class="ring"><b><i></i></b><b><i></i></b></span>';
-const AIMER = `<span class="aimer"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path d="M44.2 -22.5A49.6 49.6 0 0 1 44.2 22.5L40.6 20.7A45.6 45.6 0 0 0 40.6 -20.7z" opacity=".8"/><path d="M48.6 -10L60 0 48.6 10z"/></svg></span><span class="nub"></span>`;
+const AIMER = `<span class="aimer"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path d="M44.2 -22.5A49.6 49.6 0 0 1 44.2 22.5L40.6 20.7A45.6 45.6 0 0 0 40.6 -20.7z"/><path d="M48.6 -10L60 0 48.6 10z"/></svg></span><span class="nub"></span>`;
 const CHEVRONS = '<span class="chev u"></span><span class="chev r"></span><span class="chev d"></span><span class="chev l"></span>';
 
 class TouchControls {
@@ -397,7 +398,7 @@ class TouchControls {
     if (!p.aiming) { p.aiming = true; b.el.classList.add('aim'); }
     this.aimVec.x = dx / d;
     this.aimVec.y = -dy / d;
-    input.touchAim = this.aimVec;
+    input.setTouchAim(this.aimVec);
     b.aim = { a: Math.atan2(dy, dx), x: dx / AIM_LEASH * b.r * 0.6, y: dy / AIM_LEASH * b.r * 0.6 };
     this.redraw();
   }
@@ -407,7 +408,7 @@ class TouchControls {
     b.el.classList.remove('aim');
     b.aim = null;
     for (const o of this.pointers.values()) if (o !== p && o.aiming) return;
-    input.touchAim = null;
+    input.setTouchAim(null);
   }
 
   // ------------------------------------------------------------- movement
@@ -532,6 +533,8 @@ class TouchControls {
   /**
    * Game state shown on the controls; call it every frame, only changes touch the page.
    * { rage: 0..1, rageActive, grenades, dodge: 0..1 (1 = ready), weapon, nearLadder }
+   * plus cinematic: true while a scene plays inside the level, which clears the picture; thumbs
+   * already down stay in effect for when control comes back.
    */
   setContext(c) {
     if (!this.root) return;
@@ -571,6 +574,8 @@ class TouchControls {
       if (s.weapon) this.pop(this.fire);
       s.weapon = w;
     }
+    const cine = !!c.cinematic;
+    if (cine !== s.cine) { this.root.classList.toggle('cine', cine); s.cine = cine; }
     const ladder = !!c.nearLadder;
     if (ladder !== s.ladder) {
       this.nearLadder = s.ladder = ladder;

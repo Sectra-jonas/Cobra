@@ -196,7 +196,7 @@ function frame(now) {
   input.update();
   if (game && game.player && mode === 'game') {
     const P = game.player;
-    touch.setContext({ rage: P.rage, rageActive: P.rageT > 0, grenades: P.grenades, dodge: P.dodgeReady, weapon: P.weapon, nearLadder: P.body.climbing || !!game.world?.ladderAt(P.body.x, P.body.y + 0.1, 0.5) });
+    touch.setContext({ rage: P.rage, rageActive: P.rageT > 0, grenades: P.grenades, dodge: P.dodgeReady, weapon: P.weapon, nearLadder: P.body.climbing || !!game.world?.ladderAt(P.body.x, P.body.y + 0.1, 0.5), cinematic: game.state !== 'play' || renderer.letterbox > 0.5 });
   }
   if (input.pressed('c64') && mode !== 'boot' && !(menus && menus.mode === 'name')) renderer.c64 = !renderer.c64;
   if (game && game.scene) {

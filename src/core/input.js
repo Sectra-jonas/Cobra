@@ -64,7 +64,8 @@ class Input {
     this.touchLatched = new Set();
     this.repressed = new Set();       // touch actions lifted and pressed again between two frames
     this.touchMove = { x: 0, y: 0 };  // analog stick, y down (screen space); set by the touch layer
-    this.touchAim = null;             // { x, y } unit vector, y up, while the fire button is dragged
+    this.touchAim = null;             // { x, y } unit vector, y up, while an aiming button is dragged
+    this.aimFrames = 0;               // frames the aim outlives the drag, see setTouchAim
     this.moveX = 0;                   // -1..1, analog on sticks
     this.moveY = 0;                   // -1..1, y down
     this.pad = null;
@@ -114,7 +115,7 @@ class Input {
         if (!(e.buttons & bit)) this.keys.delete(key);
         else if (this.mode === 'game' && this.keys.size && !this.keys.has(key) && [...this.keys].some((k) => k.startsWith('Mouse'))) { this.keys.add(key); this.latched.add(key); }
       }
-      if (e.type === 'pointermove') this.trackMouse(e);
+      if (e.type === 'pointermove' && !this.mouseIsTouch) this.trackMouse(e);
     };
     for (const t of ['pointermove', 'pointerup', 'pointercancel']) window.addEventListener(t, mouseState);
     window.addEventListener('contextmenu', (e) => { if (this.mode === 'game') e.preventDefault(); });
@@ -181,6 +182,15 @@ class Input {
     if (on) { this.touchLatched.add(action); this.anyKeyPressed = true; this.setDevice('touch'); }
   }
 
+  /**
+   * For the touch layer: the dragged aim, or null once the thumb lifts. The aim then lasts for
+   * the one frame that reads the button's release, so that a grenade thrown by letting go flies
+   * where it was pointed.
+   */
+  setTouchAim(v) {
+    if (v) { this.touchAim = v; this.aimFrames = 0; } else if (this.touchAim) this.aimFrames = 2;
+  }
+
   readPad() {
     const s = {};
     this.pad = null;
@@ -204,6 +214,7 @@ class Input {
   }
 
   update() {
+    if (this.aimFrames > 0 && --this.aimFrames === 0) this.touchAim = null;
     const { s, mx, my } = this.readPad();
     const tm = this.touchMove;
     this.prev = this.cur;
