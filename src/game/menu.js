@@ -40,7 +40,7 @@ export class Menus {
     this.mode = null;
     this.screen = null;
     this.rep = {};
-    this.lock = 0;
+    this.lockEnd = 0;
     this.settings = new SettingsScreen({
       canFullscreen: !!platform?.canFullscreen?.(),
       isFullscreen: () => !!platform?.isFullscreen?.(),
@@ -76,7 +76,9 @@ export class Menus {
 
   get difficulty() { return settings.get('difficulty'); }
   get paused() { return this.game.state === 'paused'; }
-  get busy() { return this.lock > 0; }
+  get busy() { return performance.now() < this.lockEnd; }
+  /** Ignores input for a moment. Clock time, so a slow device is not locked for longer. */
+  lock(s) { this.lockEnd = performance.now() + s * 1000; }
 
   // ---------------------------------------------------------------- frame
   /**
@@ -91,7 +93,7 @@ export class Menus {
     this.el.innerHTML = html;
     this.el.classList.add('on');
     this.el.classList.toggle('dim', opts.dim !== false);
-    this.lock = opts.lock ?? 0.12;
+    this.lock(opts.lock ?? 0.12);
     this.rep = {};
     this.paintHints();
     focusItem((opts.focus && this.el.querySelector(opts.focus)) || navItems(this.el).find((e) => !e.matches('.back, .tabs *')) || navItems(this.el)[0]);
@@ -299,7 +301,7 @@ export class Menus {
       if (r.p) r.pts.textContent = worth(r.row, r.p);
     }
     this.endTally(false);
-    this.lock = 0.15;
+    this.lock(0.15);
   }
 
   gameOver(def, score) {
@@ -364,19 +366,20 @@ export class Menus {
   update(dt) {
     if (!this.mode) return;
     if (this.screen.tally) this.tickTally(dt);
-    if (this.lock > 0) { this.lock -= dt; return; }
+    if (this.busy) return;
     // letters are also WASD, Space and Enter: while a name is typed, typed() has the keyboard
     const typing = this.mode === 'name' && input.device === 'keyboard';
     for (const d of ['up', 'down', 'left', 'right']) {
       if (typing) break;
       if (input.pressed(d)) { this.rep[d] = 0.38; this.move(d); } else if (!input.down(d)) this.rep[d] = 0;
       else if ((this.rep[d] -= dt) <= 0) { this.rep[d] = this.screen.scroll ? 0.05 : 0.09; this.move(d); }
-      if (this.lock > 0 || !this.mode) return;
+      if (this.busy || !this.mode) return;
     }
     this.shoulders();
     if (typing) return;
     // Esc is back and pause, Start is pause and confirm: while paused, Start always resumes
-    if (input.pressed('back')) this.goBack();
+    if (this.mode === 'name' && input.pressed('pause')) this.submitName();
+    else if (input.pressed('back')) this.goBack();
     else if (this.paused && input.pressed('pause')) this.act('resume');
     else if (input.pressed('confirm')) this.confirm();
   }

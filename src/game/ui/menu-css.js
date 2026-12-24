@@ -42,6 +42,7 @@ export const MENU_CSS = `
 @media (max-height: 340px) { [data-title=split] .m-main .m-list { justify-content: flex-start; overflow-y: auto; touch-action: pan-y; padding-block: 6px; } }
 [data-title=center] .m-main .m-list { left: 0; right: 0; top: calc(var(--logo-b) + ${u(74)}); align-items: center; }
 [data-title=center] .m-main .it { min-height: ${u(56)}; padding-inline: ${u(30)}; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding-top: .28em; } [data-title=center] .m-main .it small { font-size: 14px; }
+[data-layout=tablet][data-title=center] .m-main .it { font-size: 34px; min-height: 64px; } [data-layout=tablet][data-title=center] .m-main .it.big { font-size: 42px; min-height: 76px; }
 [data-title=center] .m-main .it:focus { transform: scale(1.05); }
 .m-credit { position: absolute; bottom: calc(var(--in-bottom) + 2px); font-size: ${type(15, 12)}; letter-spacing: .1em; color: #a3adc4; text-shadow: 0 1px 3px #000; }
 [data-title=left] .m-credit { left: calc(var(--in-left) + ${u(36)}); } [data-title=split] .m-credit { left: calc(var(--in-left) + 6px); width: 46vw; line-height: 1.25; } [data-title=center] .m-credit { left: 16px; right: 16px; text-align: center; }
@@ -175,10 +176,11 @@ ${port} .m-pause { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-inl
 .tally .tr span { color: #c3ccdf; } .tally .tr b { font-weight: 500; color: #fff; } .tally .tr em { font-style: normal; color: #8fe4ff; margin-left: .7em; }
 .tally .tr.total { font-size: ${type(34, 24)}; border-bottom: 0; } .tally .tr.total b { font-weight: 600; } .tally .tr.total span { color: #fff; }
 .result { display: grid; grid-template-columns: 1fr auto; gap: ${u(34)}; align-items: center; }
-.rank { width: ${u(190)}; text-align: center; opacity: 0; } .rank.in { opacity: 1; }
+.sheet:not(.full) .m-body { scrollbar-width: none; }
+.rank { min-width: ${u(190)}; text-align: center; opacity: 0; } .rank.in { opacity: 1; }
 .rank b { display: block; font-size: ${type(170, 92)}; line-height: .82; font-weight: 700; color: #ffe14d; padding-top: .1em; transform: skewX(-8deg); text-shadow: 0 ${u(4)} 0 #7a4a00, 0 0 ${u(30)} rgba(255,180,40,.55); }
-.rank span { font-size: ${type(19, 13)}; letter-spacing: .16em; color: #c3ccdf; } .rank .new { display: block; color: #9dffa8; margin-top: 6px; }
-:is(${land}, ${port}) .rank { width: 110px; } ${land} .rank b { font-size: 80px; line-height: .9; } ${land} .rank .new { margin-top: 0; } ${land} .tally .tr { min-height: 27px; padding-top: 5px; } ${port} .result { grid-template-columns: 1fr; } ${port} .rank { justify-self: center; width: 200px; }
+.rank span { font-size: ${type(19, 13)}; letter-spacing: .16em; color: #c3ccdf; } .rank .new { display: block; white-space: nowrap; color: #9dffa8; margin-top: 6px; }
+:is(${land}, ${port}) .rank { min-width: 110px; } ${land} .rank b { font-size: 80px; line-height: .9; } ${land} .rank .new { margin-top: 0; } ${land} .tally .tr { min-height: 27px; padding-top: 5px; } ${port} .result { grid-template-columns: 1fr; } ${port} .rank { justify-self: center; }
 .sheet p { font-size: ${type(22, 17)}; line-height: 1.22; letter-spacing: .01em; color: #cfd7e8; margin: 0 0 .7em; max-width: 68ch; }
 .sheet p.lead { font-family: var(--font-type); font-size: ${type(21, 16)}; color: #f3e9da; line-height: 1.4; }
 .win h2 { font-size: ${type(84, 48)}; } .win .m-head { align-items: flex-end; } .over { font-size: ${type(24, 18)}; color: #c3ccdf; } .over strong { color: #fff; font-weight: 600; }

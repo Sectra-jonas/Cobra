@@ -144,22 +144,28 @@ export class SettingsScreen {
     for (const el of root.querySelectorAll('[data-row]')) { const r = this.row(el.dataset.row); if (r) this.paint(el, r); }
   }
 
-  /** Drags on a slider track; `scroller` may still scroll vertically (touch-action: pan-y). */
+  /** Drags on a slider track; the page may still scroll vertically (touch-action: pan-y). */
   drag(e) {
     const track = e.target.closest('.sld');
     if (!track) return;
     const el = track.closest('.row'), r = this.row(el.dataset.row), box = track.getBoundingClientRect();
     const [a, b] = r.range;
     const at = (x) => this.apply(el, r, a + ((x - box.left) / box.width) * (b - a));
-    const move = (ev) => { if (ev.pointerId === e.pointerId) at(ev.clientX); };
+    // a finger may be starting a scroll: the slider only takes hold once it moves sideways
+    let live = e.pointerType === 'mouse';
+    const move = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      const dx = Math.abs(ev.clientX - e.clientX);
+      live = live || (dx > 8 && dx > Math.abs(ev.clientY - e.clientY));
+      if (live) at(ev.clientX);
+    };
     const end = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
+      if (!live && ev.type === 'pointerup') at(ev.clientX); // a tap on the track
       for (const [t, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) window.removeEventListener(t, f);
     };
     for (const [t, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) window.addEventListener(t, f);
-    // a finger may be starting a scroll: it only takes hold once it moves sideways
-    if (e.pointerType === 'mouse') at(e.clientX);
-    else track.addEventListener('click', (ev) => at(ev.clientX), { once: true });
+    if (live) at(e.clientX);
   }
 
   reset() {

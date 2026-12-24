@@ -26,6 +26,8 @@ const LINES = [
 ];
 
 const TAGLINE = 'CRIME IS A DISEASE. HE\'S THE CURE.';
+// title camera: x it hovers around and how far it drifts (he stands at x = 3.4)
+const TITLE_CAM = { left: [1.3, 1.7], split: [7, 1.2], center: [3.4, 0.5] };
 const LOGO_W = 3.96; // width of the logo model at scale 1
 
 const CSS = `
@@ -877,8 +879,9 @@ export class Director {
     // logo glides to its place above or beside the menu
     this.placeLogo(this.slamAt(), this.titleAt(), ease(clamp01(t / 1.6)));
     animateLogo(this.logo, t + 10, 'hold');
-    // slow neon dolly
-    const sx = -3 + Math.sin(t * 0.05) * 9 + 6;
+    // slow neon dolly, kept to the stretch where Cobretti stands clear of the logo and the menu
+    const [at, sway] = TITLE_CAM[layout.title.side];
+    const sx = at + Math.sin(t * 0.07) * sway;
     const camPos = V(sx, 2.3 + Math.sin(t * 0.13) * 0.3, 12.5);
     const camLook = V(sx + 1.2, 2.9, 0);
     g.camRig.override = { pos: camPos, look: camLook, fov: 32, blendTime: 0.0001 };

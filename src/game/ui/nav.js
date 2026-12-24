@@ -39,6 +39,8 @@ export function moveFocus(root, dir) {
   }
   best = best || (vert ? far : null);
   if (!best) return false;
+  // a row of tabs is entered at the open tab, wherever the selection came from
+  if (best.matches('[role=tab]') && !cur.matches('[role=tab]')) best = root.querySelector('[role=tab][aria-selected=true]') || best;
   focusItem(best);
   return true;
 }
