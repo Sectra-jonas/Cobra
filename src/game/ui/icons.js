@@ -39,14 +39,14 @@ const windows = (x, y, cols, rows, c, seed) => {
   return s;
 };
 const LEVEL_ART = {
-  city: art(`<path d="M0 0h320v180H0z" fill="#0b0a1c"/><path d="M0 60h320v80H0z" fill="#2a0f38"/><path d="M0 95h320v45H0z" fill="#571547"/>
-    <circle cx="236" cy="40" r="17" fill="#d9e4ff"/><circle cx="229" cy="36" r="15" fill="#0b0a1c" opacity=".35"/>
-    <path d="M0 140V70h34v-16h26v30h22V46h30v52h20V62h40v24h18V38h32v60h24V72h30v18h24V58h20v82z" fill="#120d26"/>
-    ${windows(6, 78, 4, 5, '#ffb45a', 1)}${windows(88, 54, 3, 8, '#7fd7ff', 2)}${windows(138, 70, 4, 6, '#ffb45a', 3)}${windows(196, 46, 3, 9, '#ff7ab8', 4)}${windows(252, 80, 3, 5, '#ffb45a', 6)}
-    <path d="M0 140h320v40H0z" fill="#07070f"/><path d="M0 141h320v1.6H0z" fill="#ff2f8e"/><path d="M0 162h70v2H0zM100 162h70v2h-70zM200 162h70v2h-70z" fill="#d9a62f"/>
-    <path d="M22 148h48v2H22zM120 150h70v2h-70zM236 147h52v2h-52z" fill="#2fd2ff" opacity=".55"/><path d="M148 156h38v2h-38zM30 168h60v2H30z" fill="#ff2f8e" opacity=".5"/>
-    <path d="M250 104h44v20h-44z" fill="#0b0a1c" stroke="#2fd2ff" stroke-width="2"/><path d="M256 114h8m4 0h6m4 0h10" stroke="#ff2f8e" stroke-width="3"/>
-    <g stroke="#9fc4ff" stroke-opacity=".28"><path d="M20 0L4 60M70 10L50 84M130 0l-22 78M176 20l-18 66M222 0l-20 70M286 14l-20 72M310 0l-14 50M96 90L84 134M258 90l-10 40"/></g>`),
+  city: art(`<path d="M0 0h320v180H0z" fill="#1b1442"/><path d="M0 34h320v106H0z" fill="#3a1a5c"/><path d="M0 70h320v70H0z" fill="#6c1f69"/><path d="M0 104h320v36H0z" fill="#b52d6d"/>
+    <circle cx="236" cy="34" r="17" fill="#e6ecff"/><path d="M0 140V92h22V76h26v20h30V70h20v22h40V80h30v24h34V84h26v14h32V74h24v20h36v46z" fill="#43205c"/>
+    <path d="M0 140V60h30v26h14v54zM54 140V34h8v-8h20v8h8v106zM104 140V78h34v62zM148 140V48h36v92zM196 140V88h30v52zM240 140V56h34v84zM286 140V72h34v68z" fill="#130d2b"/>
+    ${windows(4, 66, 4, 7, '#ffc06a', 1)}${windows(60, 42, 4, 10, '#7fd7ff', 2)}${windows(109, 84, 4, 4, '#ffc06a', 3)}${windows(153, 54, 4, 7, '#ff8cc4', 4)}${windows(201, 94, 3, 3, '#ffc06a', 5)}${windows(245, 62, 4, 4, '#7fd7ff', 6)}${windows(292, 78, 4, 6, '#ffc06a', 7)}
+    <path d="M154 116h26v13h-26z" fill="#130d2b" stroke="#ff2f8e" stroke-width="2"/><path d="M159 122.500h5m3 0h9" stroke="#ffd977" stroke-width="2.5"/><path d="M244 104h28v16h-28z" fill="#130d2b" stroke="#2fd2ff" stroke-width="2"/><path d="M249 112h6m3 0h9" stroke="#ff8cc4" stroke-width="2.5"/>
+    <path d="M0 140h320v40H0z" fill="#0d0a1e"/><path d="M0 140h320v1.600H0z" fill="#ff5ba6"/><path d="M0 162h70v2H0zM100 162h70v2h-70zM200 162h70v2h-70zM300 162h20v2h-20z" fill="#d9a62f"/>
+    <path d="M22 148h48v2H22zM234 147h52v2h-52z" fill="#2fd2ff" opacity=".6"/><path d="M146 150h42v2h-42zM30 170h60v2H30z" fill="#ff2f8e" opacity=".6"/>
+    <g stroke="#c8d8ff" stroke-opacity=".3"><path d="M20 0L4 60M70 10L50 84M130 0l-22 78M196 10l-18 66M222 0l-20 70M286 14l-20 72M310 0l-14 50M96 90L84 134M228 70l-14 50"/></g>`),
   rural: art(`<path d="M0 0h320v180H0z" fill="#51294f"/><path d="M0 34h320v100H0z" fill="#a3423f"/><path d="M0 66h320v70H0z" fill="#e87838"/><path d="M0 96h320v44H0z" fill="#ffb14e"/>
     <circle cx="112" cy="104" r="30" fill="#ffe9a8"/><path d="M0 122l40-16 46 12 52-20 60 18 50-14 72 18v30H0z" fill="#8a3f34"/><path d="M0 134l70-8 90 8 80-8 80 8v46H0z" fill="#4a2620"/>
     <path d="M216 134v-30l22-16 22 16v30z" fill="#2a1512"/><path d="M230 134v-16h16v16z" fill="#ffb14e" opacity=".6"/>
