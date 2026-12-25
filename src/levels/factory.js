@@ -186,6 +186,8 @@ export default {
     ladder(L, 113.4, 0, T1);
     if (L.has('makeIngots')) { L.place('makeIngots', 117, 0, 0, { opts: { hot: false, layers: 3, seed: 4 } }); L.place('makeIngots', 119.5, 0, -2.4, { colliders: false, opts: { hot: true, layers: 4, seed: 6 } }); }
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 127, 0, 0, { opts: { width: 6, depth: 3 } });
+    // a step between the tank and that deck: on a narrow screen one leap would be into the unseen
+    catwalk(L, 96.8, 100.7, T2);
     else L.world.addHazard(124, 130, -1, 0.6, 'molten');
     catwalk(L, 122, 133, T1);
     ladder(L, 133.6, 0, T1, -0.4, 133);
@@ -211,7 +213,7 @@ export default {
     catwalk(L, 158, 170, T1);
     ladder(L, 170.6, 0, T1, -0.4, 170);
     if (L.has('makePipes')) L.place('makePipes', 168, 0, -1.6, { opts: { length: 14, count: 5, y: 1.0, walkable: false, seed: 7 } });
-    if (L.has('makeCrateStack')) { L.place('makeCrateStack', 175, 0, 0, { opts: { cols: 2, seed: 8 } }); L.place('makeCrateStack', 180, 0, 0, { opts: { cols: 3, seed: 11, drums: false } }); }
+    if (L.has('makeCrateStack')) { L.place('makeCrateStack', 175, 0, 0, { opts: { cols: 2, seed: 8 } }); L.place('makeCrateStack', 179.2, 0, 0, { opts: { cols: 2, seed: 11, drums: false } }); } // leaves a run-up to the pool
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 186.3, 0, 0, { opts: { width: 4.4, depth: 3 } });
     else L.world.addHazard(184, 188.6, -1, 0.6, 'molten');
     if (L.has('makeControlBooth')) L.place('makeControlBooth', 192, 0, -1.9);
