@@ -3033,7 +3033,7 @@ export function makeScaffold(opts = {}) {
   }
   for (let l = 0; l <= levels * 2; l++) {
     const y = (l * lh) / 2 + (l === 0 ? 0.25 : 0);
-    for (const z of l === 1 ? [zi] : [zi, zo]) T(v3(-W / 2, y, z), v3(W / 2, y, z)); // no front rail across the chests in the street
+    for (const z of l % 2 ? [zi] : [zi, zo]) T(v3(-W / 2, y, z), v3(W / 2, y, z)); // halfway up it stays at the back, off the heads
     for (const x of xs) { T(v3(x, y - 0.06, zi - 0.1), v3(x, y - 0.06, zo + 0.1), 0.022); k.box(clamp, 0.07, 0.07, 0.07, x, y, zo); }
   }
   for (let b = 0; b < nb; b++) for (let l = 0; l < levels; l++) {

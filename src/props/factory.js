@@ -1591,7 +1591,7 @@ export function makeGantryCrane({ span = 16, y = 9.6, columns = true, hookY = 4.
       ibeam(b, st, 'y', ry - 0.63, x, (ry - 0.63) / 2, -2.0, 0.5, 0.4, 0.03, 0.02);
       b.add(hazard2(), stripeUV(B(0.52, 1.5, 0.42, x, 0.75, fz), 0.4));
       b.add(iron, B(0.8, 0.05, 0.7, x, 0.025, fz), 1);
-      b.add(st, cylBetween(V(x, ry - 3.0, fz), V(x, ry - 0.7, 0.4), 0.05, 0.05, 6), 1);
+      b.add(st, cylBetween(V(x, ry - 3.0, fz), V(x, ry - 0.7, -1.5), 0.05, 0.05, 6), 1);
     }
   }
   // underhung trolley hoist
