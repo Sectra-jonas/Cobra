@@ -1120,7 +1120,7 @@ export function legIK(o, side, z, y, pitch, x = 0) {
   o['th' + side + 'Z'] = Math.asin(clamp(x / Math.max(d, 1e-3), -1, 1)) * (side === 'L' ? 1 : -1);
   return o;
 }
-const LEG_KEYS = ['thLX', 'knLX', 'ftLX', 'thLZ', 'thRX', 'knRX', 'ftRX', 'thRZ'];
+const LEG_KEYS = ['thLX', 'knLX', 'ftLX', 'thLZ', 'thRX', 'knRX', 'ftRX', 'thRZ'], LEG_WAS = {};
 // ground height for the ankle in leg units given the pose's pelvis drop
 export const groundY = (o) => -2 - (o.hipsY || 0) / LEG;
 
@@ -1191,7 +1191,7 @@ export const Poses = {
   },
   // On top of idle: feet apart, knees soft, weight forward (facing f = 1 / -1), by weight w.
   braced(o, f, w = 1) {
-    const N = f > 0 ? 'R' : 'L', F = f > 0 ? 'L' : 'R', was = {};
+    const N = f > 0 ? 'R' : 'L', F = f > 0 ? 'L' : 'R', was = LEG_WAS;
     for (const k of LEG_KEYS) was[k] = o[k];
     o.hipsY = lerp(o.hipsY, -0.055, w);
     o.hipsZ = lerp(o.hipsZ, 0, w); o.hipsPX = lerp(o.hipsPX, 0, w);
