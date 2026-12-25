@@ -9,10 +9,11 @@ const CSS = 'position:fixed;inset:0;z-index:200;display:grid;place-items:center;
  *                only lived on the GPU and resolves to true when play can go on
  */
 export function guardContext(canvas, hooks) {
-  let box = null;
-  const close = () => { box?.remove(); box = null; canvas.focus?.(); };
+  let box = null, had = null; // had: the menu item or button selected before
+  const close = () => { box?.remove(); box = null; canvas.focus?.(); if (had?.isConnected) had.focus(); };
   const show = () => {
     if (box) return;
+    had = document.activeElement;
     box = document.createElement('div');
     box.setAttribute('role', 'alertdialog');
     box.setAttribute('aria-label', 'The picture was lost');
