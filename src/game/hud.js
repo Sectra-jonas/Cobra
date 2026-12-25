@@ -153,6 +153,7 @@ const CSS = `
 .h-toast { position: absolute; left: 50%; bottom: calc(var(--in-bottom) + ${u(74)}); transform: translate(-50%, 10px); max-width: calc(100vw - 32px); text-align: center; font-size: ${type(23, 13)}; line-height: 1.1; letter-spacing: .1em; color: #fff; opacity: 0; transition: opacity .25s, transform .25s; background: rgba(4,6,14,.74); padding: .36em 1em .2em; border-left: 3px solid var(--neon-b); text-wrap: balance; }
 .h-toast.on { opacity: 1; transform: translate(-50%, 0); }
 .h-toast.tip { line-height: 1.5; padding: .22em .9em .1em; }
+.h-toast span { display: inline-block; }
 .h-toast kbd { font-size: .92em; margin: 0 .16em; padding: .22em .5em .02em; letter-spacing: .04em; }
 .h-loc { position: absolute; left: calc(var(--in-left) + ${u(8)}); bottom: calc(var(--in-bottom) + ${u(86)}); font-family: var(--font-type); font-size: ${type(21, 13)}; line-height: 1.25; letter-spacing: .1em; color: #f6f1e6; text-shadow: 0 1px 2px #000, 0 0 10px #000, 0 0 16px #000; opacity: 0; transition: opacity .6s; white-space: nowrap; }
 .h-loc.on { opacity: 1; }
@@ -228,6 +229,7 @@ const CSS = `
 .ui-tight .h-banner { top: calc(var(--in-top) + ${u(188)}); }
 .ui-tight .h-toast { bottom: auto; top: calc(var(--in-top) + ${u(310)}); }
 .ui-tight .h-ing .txt, .ui-tight .h-kbar { display: none; }
+.ui-tight .h-obj { left: 54%; } /* the health side is the wider one */
 @media (max-width: 640px) { [data-layout=land] .h-wpn:not(.fists) .h-wname, [data-layout=land] .fists .h-wbody { display: none; } [data-layout=land] .h-obj { gap: 8px; } }
 #hud.bossing::before { height: calc(var(--in-top) + ${u(200)}); }
 [data-layout=port] .bossing .h-banner { top: calc(var(--in-top) + 150px); }
@@ -562,6 +564,7 @@ export class HUD {
     if (this.bannerT > 0 || this.toastT > 0 || (layout.kind !== 'land' && layout.kind !== 'port')) return;
     this.n.note.firstChild.textContent = text;
     this.n.note.classList.add('on');
+    this.n.loc.classList.remove('on'); // same place
     this.noteT = time;
   }
 
@@ -665,11 +668,12 @@ export class HUD {
     this.live.textContent = text;
   }
 
-  // '[J / CLICK]' -> two keycaps with a slash between them; '[← →]' -> one cap per arrow
+  // '[J / CLICK]' -> two keycaps with a slash between them; '[← →]' -> one cap per arrow. A long
+  // tip breaks at its dash.
   caps(text) {
     const cls = { gamepad: 'pad', touch: 't' }[input.device] || '';
     const cap = (s) => `<kbd class="${cls}">${s}</kbd>`;
-    return text.replace(/\[(.+?)\]/g, (m, names) => names.split(' / ').map((s) => (/^[←→↑↓ ]+$/.test(s) ? s.split(' ').map(cap).join('') : cap(s))).join(' / '));
+    return text.split(' — ').map((s, i, a) => `<span>${s}${a[i + 1] ? ' —' : ''}</span>`).join(' ').replace(/\[(.+?)\]/g, (m, names) => names.split(' / ').map((s) => (/^[←→↑↓ ]+$/.test(s) ? s.split(' ').map(cap).join('') : cap(s))).join(' / '));
   }
 
   /** Floating score text at a screen position. */

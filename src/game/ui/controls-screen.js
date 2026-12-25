@@ -92,6 +92,6 @@ export class ControlsScreen {
     const rows = PAGES[this.tab || input.device]();
     return `<div class="ctl">${rows.map(([keysHtml, name, how]) => `<div class="k"><span>${keysHtml}</span><div><b>${name}</b>${how ? `<i>${how}</i>` : ''}</div></div>`).join('')}</div>
       <div class="tips"><p class="tipbox"><b>COLD BLOOD</b> Fighting fills the blue gauge. Set it off and the whole world slows down, except you.</p>
-      <p class="tipbox"><b>BURGERS</b> Each one hides a weapon, some of them up on the roofs. Weapons wear out: watch the duck. Find all four burgers, get Ingrid and thin out the gang to move on.</p></div>`;
+      <p class="tipbox"><b>BURGERS</b> Each hides a weapon, some up on the roofs. The duck shows how worn it is. Find all four, get Ingrid and thin out the gang to move on.</p></div>`;
   }
 }

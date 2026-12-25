@@ -43,7 +43,7 @@ body:not([data-mode=game]) .touch { visibility: hidden; }
 [data-title=split] .m-main .it { min-height: 44px; padding-top: 10px; font-size: ${type(25, 21)}; } [data-title=split] .m-main .it.big { font-size: ${type(30, 25)}; }
 @media (max-height: 340px) { [data-title=split] .m-main .m-list { justify-content: flex-start; overflow-y: auto; touch-action: pan-y; padding-block: 6px; } }
 [data-title=center] .m-main .m-list { left: 0; right: 0; top: calc(var(--logo-b) + ${u(74)}); align-items: center; }
-[data-title=center] .m-main .it { min-height: ${u(56)}; padding-inline: ${u(30)}; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding-top: .28em; } [data-title=center] .m-main .it small { font-size: 14px; }
+[data-title=center] .m-main .it { min-height: ${u(56)}; padding-inline: ${u(30)}; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding-top: .28em; } [data-title=center] .m-main .it small { font-size: 14px; padding-bottom: 7px; }
 [data-layout=tablet][data-title=center] .m-main .it { font-size: 34px; min-height: 64px; } [data-layout=tablet][data-title=center] .m-main .it.big { font-size: 42px; min-height: 76px; }
 [data-title=center] .m-main .it:focus { transform: scale(1.05); }
 .m-credit { position: absolute; bottom: calc(var(--in-bottom) + 2px); font-size: ${type(15, 12)}; letter-spacing: .1em; color: #a3adc4; text-shadow: 0 1px 3px #000; }
@@ -132,7 +132,7 @@ ${port} .row.sw-row { grid-template-columns: 1fr auto; } ${port} .sld { flex: 1;
 .pick:focus { box-shadow: 0 0 0 3px var(--neon-a), 0 10px 30px rgba(255,47,142,.35); transform: translateY(-3px); }
 .pick .tx { padding: ${u(14)} ${u(16)} ${u(12)}; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .pick b { font-size: ${type(30, 22)}; font-weight: 600; letter-spacing: .02em; color: #fff; padding-top: .1em; line-height: .95; }
-.pick p { margin: 0; font-size: ${type(20, 15)}; line-height: 1.08; color: #c3ccdf; }
+.pick p { margin: 0; font-size: ${type(20, 15)}; line-height: 1.08; color: #c3ccdf; text-wrap: balance; }
 .pick .heads { display: flex; gap: 5px; height: ${u(26)}; } .pick .heads span { width: ${u(26)}; opacity: .22; color: #ff6b7a; } .pick .heads .on { opacity: 1; }
 .pick .cur { margin-top: auto; font-size: ${type(17, 13)}; letter-spacing: .12em; color: #8fe4ff; }
 .pick .art { position: relative; height: ${u(150)}; flex: none; overflow: hidden; }
@@ -184,7 +184,7 @@ ${port} .m-pause { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-inl
 .rank span { font-size: ${type(19, 13)}; letter-spacing: .16em; color: #c3ccdf; } .rank .new { display: block; white-space: nowrap; color: #9dffa8; margin-top: 6px; }
 :is(${land}, ${port}) .rank { min-width: 110px; } ${land} .rank b { font-size: 80px; line-height: .9; } ${land} .rank .new { margin-top: 0; } ${land} .tally .tr { min-height: 27px; padding-top: 5px; } ${port} .result { grid-template-columns: 1fr; } ${port} .rank { justify-self: center; }
 .sheet p { font-size: ${type(22, 17)}; line-height: 1.22; letter-spacing: .01em; color: #cfd7e8; margin: 0 0 .7em; max-width: 68ch; }
-.sheet p.lead { font-family: var(--font-type); font-size: ${type(21, 16)}; color: #f3e9da; line-height: 1.4; }
+.sheet p.lead { font-family: var(--font-type); font-size: ${type(21, 16)}; color: #f3e9da; line-height: 1.4; text-wrap: balance; }
 .win h2 { font-size: ${type(84, 48)}; } .win .m-head { align-items: flex-end; } .over { font-size: ${type(24, 18)}; color: #c3ccdf; } .over strong { color: #fff; font-weight: 600; }
 
 /* ---- hi-scores and name entry */
