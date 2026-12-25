@@ -65,10 +65,10 @@ kbd.t { border-radius: 99px; background: rgba(255,255,255,.1); border: 1.5px sol
 .m-head { display: flex; align-items: center; gap: ${u(16)}; padding: ${u(18)} ${u(28)} ${u(10)}; flex: none; }
 .m-head h2 { margin: 0; font-size: ${type(46, 30)}; line-height: .9; font-weight: 600; letter-spacing: .03em; color: #fff; padding-top: .1em; }
 .m-head .sub { font-size: ${type(20, 14)}; letter-spacing: .12em; color: #8fe4ff; padding-top: .5em; margin-left: auto; text-align: right; }
-.back { display: flex !important; align-items: center; gap: 8px; min-width: 48px; min-height: 48px; padding: 0 12px 0 10px !important; margin-left: -10px !important; font-size: ${type(20, 15)} !important; letter-spacing: .1em; color: #d5dcef !important; }
-.back svg { width: 20px; height: 20px; } .back span { padding-top: .15em; }
-.back::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; background: rgba(255,255,255,.08); transform: skewX(-12deg); }
-.back:focus::before { background: #d8156f; } .back:focus { color: #fff !important; }
+.menu .back { display: flex !important; align-items: center; gap: 8px; min-width: 48px; min-height: 48px; padding: 0 12px 0 10px !important; margin-left: -10px !important; font-size: ${type(20, 15)} !important; letter-spacing: .1em; color: #d5dcef !important; }
+.menu .back svg { width: 20px; height: 20px; } .menu .back span { padding-top: .15em; }
+.menu .back::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; background: rgba(255,255,255,.08); transform: skewX(-12deg); }
+.menu .back:focus::before { background: #d8156f; } .menu .back:focus { color: #fff !important; }
 .m-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; padding: ${u(6)} ${u(28)} ${u(22)}; scrollbar-width: thin; scrollbar-color: #59627f transparent; -webkit-overflow-scrolling: touch; }
 .m-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: ${u(18)}; padding: ${u(12)} ${u(28)} ${u(16)}; border-top: 1px solid rgba(255,255,255,.08); }
 .m-foot:has(> .hint:only-child:empty) { display: none; }
@@ -79,7 +79,7 @@ kbd.t { border-radius: 99px; background: rgba(255,255,255,.1); border: 1.5px sol
 ${land} .sheet.slim:not(.full) { width: 520px; }
 :is(${land}, ${port}) .m-head { padding: 6px 16px 4px; gap: 0 12px; min-height: 56px; } ${land} .m-head h2 { font-size: 28px; }
 ${port} .m-head { flex-wrap: wrap; } ${port} .m-head h2 { font-size: 32px; } ${port} .m-head .sub { flex-basis: 100%; margin: 0; text-align: left; padding: 0 0 6px; }
-:is(${land}, ${port}) .back { margin-left: -6px !important; }
+:is(${land}, ${port}) .menu .back { margin-left: -6px !important; }
 :is(${land}, ${port}) .m-body { padding: 4px 16px 14px; }
 :is(${land}, ${port}) .m-foot { padding: 8px 20px 10px; }
 ${port} .m-foot .btn { flex: 1 1 auto; min-width: 0; padding-inline: 14px !important; }

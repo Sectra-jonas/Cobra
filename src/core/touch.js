@@ -103,7 +103,7 @@ body[data-mode="game"][data-device="touch"] .tc { opacity: calc(var(--to, .85) *
 .tc-stick .face { background: radial-gradient(circle, rgba(10,13,24,.34) 0 38%, rgba(20,26,44,.28) 60%, rgba(120,190,255,.16) 88%, rgba(6,8,16,.34) 100%); }
 .tc-stick .knob { left: 50%; top: 50%; right: auto; bottom: auto; width: var(--k); height: var(--k); margin: calc(var(--k) / -2); will-change: transform; background: radial-gradient(circle at 50% 26%, rgba(255,255,255,.62), rgba(150,176,220,.5) 45%, rgba(40,52,84,.62) 100%); border: 1.5px solid rgba(255,255,255,.6); box-sizing: border-box; box-shadow: 0 0 0 2px rgba(4,6,12,.32); }
 .tc-stick .knob::after { content: ''; position: absolute; inset: 24%; border-radius: 50%; border: 1.5px solid rgba(12,18,34,.38); }
-body[data-mode] .tc.tc-stick.back, .tc-stick.back .knob { transition: transform .2s cubic-bezier(.2,.8,.3,1), opacity .3s; }
+body[data-mode] .tc.tc-stick.easing, .tc-stick.easing .knob { transition: transform .2s cubic-bezier(.2,.8,.3,1), opacity .3s; }
 .tc .chev, .tc .arm { position: absolute; inset: 0; border-radius: 0; }
 .tc .chev { opacity: .5; }
 .tc .chev::before { content: ''; position: absolute; left: 50%; top: 7%; width: 9px; height: 9px; margin-left: -5.75px; border: solid #eaf2ff; border-width: 2.5px 0 0 2.5px; border-radius: 1px; transform: rotate(45deg); }
@@ -419,7 +419,7 @@ class TouchControls {
     p.kind = 'stick';
     if (this.isDpad) { p.ox = this.S.x; p.oy = this.S.y; this.sector = -1; }
     const el = this.isDpad ? this.dpad : this.stick;
-    el.classList.remove('back');
+    el.classList.remove('easing');
     el.classList.add('live');
     this.steer(p);
   }
@@ -490,7 +490,7 @@ class TouchControls {
     const m = this.move;
     if (this.mover) return;
     m.ox = m.oy = m.kx = m.ky = 0;
-    this.stick.classList.toggle('back', ease);
+    this.stick.classList.toggle('easing', ease);
     this.stick.classList.remove('live');
     this.dpad.classList.remove('live');
     this.sector = -1;
