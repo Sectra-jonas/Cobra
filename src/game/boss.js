@@ -34,7 +34,7 @@ export class Boss {
     this.rig = createCharacter('slasher');
     game.scene.add(this.rig.root);
     this.body = { x, y, vx: 0, vy: 0, w: 0.7, h: 1.95, onGround: false, ground: null, dropTimer: 0 };
-    this.hp = MAX_HP * game.difficulty.enemyHp;
+    this.hp = MAX_HP * Math.max(0.95, game.difficulty.enemyHp); // on the easiest setting his blows are softer, he is not
     this.maxHp = this.hp;
     this.alive = true;
     this.state = 'dormant';
@@ -49,6 +49,7 @@ export class Boss {
     this.runPhase = 0;
     this.aura = 0;
     this.last = null;
+    this.shown = new Set();    // big moves Cobra has met so far
     this.waves = [];
     this.name = 'THE NIGHT SLASHER';
   }
@@ -158,13 +159,14 @@ export class Boss {
     if (far) opts.push(['leap', 3], ['throw', seen ? 2 : 0]);
     else {
       if (adx < 3.4) opts.push(['slash', 5]);
-      if (adx > 2 && adx < 9.5) opts.push(['lunge', 3]);
-      if (adx > 3.5 && seen) opts.push(['throw', 2.4]);
+      if (adx > 1.3 && adx < 9.5) opts.push(['lunge', 3]);
+      if (adx > 2.8 && seen) opts.push(['throw', 2.4]);
       opts.push(['leap', adx > 5 ? 3 : 1.2]);
-      if (this.phase === 3) opts.push(['whirl', 2.6]);
+      if (this.phase === 3) opts.push(['whirl', this.shown.has('whirl') || adx > 7 ? 2.6 : 40]); // opens the last phase
     }
-    // never the same big move twice running
-    for (const o of opts) if (o[0] === this.last && opts.length > 1) o[1] *= 0.15;
+    for (const o of opts) if (!this.shown.has(o[0])) o[1] *= 2.5;    // what he has not shown yet comes sooner
+    // never the same big move twice running, unless it is the leap that takes him to Cobra's floor
+    for (const o of opts) if (o[0] === this.last && opts.length > 1 && !(far && o[0] === 'leap')) o[1] *= 0.15;
     let r = Math.random() * opts.reduce((s, o) => s + o[1], 0);
     for (const o of opts) { r -= o[1]; if (r <= 0) return o[0]; }
     return opts[0][0];
@@ -216,6 +218,7 @@ export class Boss {
         if (this.cool <= 0 && g.player.alive && g.player.control && b.onGround) {
           const s = this.pick(adx, dy);
           this.last = s;
+          this.shown.add(s);
           this.setState(s);
         }
         break;
