@@ -167,6 +167,7 @@ export class Player {
     this.body.vx = this.body.vy = 0;
     this.body.onGround = false;
     this.lift = 0;
+    if (this.safeX === undefined) { this.safeX = x; this.safeY = y; } // until he has stood on better ground
     this.rig.root.position.set(x, y, 0);
   }
 
