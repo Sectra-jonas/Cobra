@@ -154,7 +154,7 @@ export class Projectiles {
     game.scene.add(this.group);
     this.tracers = new Quads(this.group, tracerTexture(), TRACERS);
     this.flashes = new Quads(this.group, flashTexture(), FLASHES);
-    this.bursts = Array.from({ length: FLASHES }, () => ({ t: 1, life: 0.05, x: 0, y: 0, z: 0, c: 1, s: 0, size: 1, flip: 1 }));
+    this.bursts = Array.from({ length: FLASHES }, () => ({ t: 1, life: 0.05, body: null, x: 0, y: 0, z: 0, c: 1, s: 0, size: 1, flip: 1 }));
     this.pools = {};
     for (const kind in POOL) {
       const proto = MAKE[kind]();
@@ -255,12 +255,13 @@ export class Projectiles {
     return p;
   }
 
-  /** Muzzle burst at a barrel's crown, along the unit vector (dx, dy). */
-  muzzle(x, y, z, dx, dy, size = 1) {
+  /** Muzzle burst at a barrel's crown, along the unit vector (dx, dy). It moves with `body` if given. */
+  muzzle(x, y, z, dx, dy, size = 1, body = null) {
     let b = this.bursts[0];
     for (const o of this.bursts) if (o.t > b.t) b = o;
     b.t = 0; b.life = 0.045 + Math.random() * 0.02;
-    b.x = x; b.y = y; b.z = z; b.c = dx; b.s = dy;
+    b.body = body;
+    b.x = body ? x - body.x : x; b.y = body ? y - body.y : y; b.z = z; b.c = dx; b.s = dy;
     b.size = size * (0.85 + Math.random() * 0.35);
     b.flip = Math.random() < 0.5 ? -1 : 1;
   }
@@ -316,7 +317,8 @@ export class Projectiles {
     for (const b of this.bursts) {
       if (b.t >= b.life) continue;
       const k = 1 - b.t / b.life, len = b.size * (0.75 + 0.35 * (1 - k));
-      F.put(b.x + b.c * len * 0.34, b.y + b.s * len * 0.34, b.z, b.c, b.s, len, len * 0.8, 7 * k + 1, 5 * k + 0.6, 3 * k + 0.2, b.flip);
+      const x = b.x + (b.body ? b.body.x : 0), y = b.y + (b.body ? b.body.y : 0);
+      F.put(x + b.c * len * 0.34, y + b.s * len * 0.34, b.z, b.c, b.s, len, len * 0.8, 7 * k + 1, 5 * k + 0.6, 3 * k + 0.2, b.flip);
       b.t += dt;
     }
     F.end();

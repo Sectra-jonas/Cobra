@@ -925,7 +925,7 @@ export class Player {
     const ang = Math.atan2(this.aim.y, this.aim.x) + (W.spread || 0) * (Math.random() * 2 - 1);
     const dx = Math.cos(ang), dy = Math.sin(ang);
     g.projectiles.spawn({ kind: 'bullet', owner: 'player', x: m.x, y: m.y, z: m.z, vx: dx * W.speed, vy: dy * W.speed, dmg: W.dmg * this.dmgScale, fromX: b.x + this.chest.x, fromY: b.y + this.chest.y });
-    g.projectiles.muzzle(m.x, m.y, m.z, dx, dy, big ? 1.05 : 0.72);
+    g.projectiles.muzzle(m.x, m.y, m.z, dx, dy, big ? 1.05 : 0.72, b);
     if (big) g.particles.smoke(m.x + dx * 0.15, m.y + dy * 0.15, m.z, { vx: dx * 1.2, vy: 0.5 + dy, size: 0.14, size1: 0.8, life: 0.6, color: [0.6, 0.58, 0.56, 0.22] });
     g.particles.shell(m.x - dx * 0.25, m.y - dy * 0.25 + 0.04, m.z, this.facing);
     g.lights.flash(m.x + dx * 0.7, m.y + dy * 0.7, 1.1, '#ffb35a', big ? 70 : 45, 9, 0.06); // ahead of the barrel: his face must not white out
