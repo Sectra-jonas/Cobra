@@ -73,7 +73,7 @@ vibration, screen shake, reduced flashing, damage numbers and an FPS readout.
   little health left, or on the hardest difficulty, it kills.
 - Enemies from the original: bouncers in shades, knife throwers, gunmen, **bazooka women**,
   **pram-pushing ladies** (jump the pram!), axe men, bikers, bombers and kidnappers.
-- 3 lives, bonus lives at 10,000 and every 20,000 points.
+- 3 lives, a bonus life at 20,000 points and another every 60,000 after that.
 - Three playfields: **the City** (night), **the Rural area** (day) and **the Factory**,
   where you confront **the Night Slasher**.
 

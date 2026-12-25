@@ -33,6 +33,7 @@ export const DIFFICULTY = {
   cobra: { id: 'cobra', name: 'COBRA', damage: 1.5, enemyHp: 1.2, enemySpeed: 1.1, enemyCooldown: 0.75, playerDamage: 0.9, spawn: 1.3 },
 };
 
+const LIFE_FIRST = 20000, LIFE_STEP = 60000; // points: about one life a section, so that losing one counts
 const WAVE_REST = 1.2; // s between the last man but one going down and the next wave
 
 function makeEnvMap(renderer, colors) {
@@ -136,7 +137,7 @@ export class Game {
     this.difficulty = DIFFICULTY[this.difficultyName];
     this.score = 0;
     this.lives = 3;
-    this.nextLife = 10000;
+    this.nextLife = LIFE_FIRST;
     this.levelIndex = 0;
     this.totalKills = 0;
   }
@@ -605,7 +606,7 @@ export class Game {
     }
     while (this.score >= this.nextLife) {
       this.lives++;
-      this.nextLife += 20000;
+      this.nextLife += LIFE_STEP;
       sound.sfx('extraLife');
       this.hud.toast('EXTRA LIFE!');
     }
