@@ -116,7 +116,8 @@ export class Game {
     try {
       this.envRT = makeEnvMap(this.renderer.gl, this.def.env || {}); // the old one went with the context
       this.scene.environment = this.envRT.texture;
-      await this.warmGpu([], []);
+      const { extra, rigs } = this.pooled; // people, cars and pickups still to come went with it as well
+      await this.warmGpu(extra.filter((o) => !o.parent), rigs);
     } finally { if (loadId === this.loadId) this.loading = false; } // or a level load has taken over
     return true;
   }
@@ -316,7 +317,8 @@ export class Game {
     if (!await next(0.15)) return null;
     const foes = prewarmEnemies(this, def.boss ? SUMMONS : []);
     if (!await next(0.2)) return null;
-    await this.warmGpu([...foes.extra, ...(this.traffic?.pool || []), projectileWarmSet(), pickupWarmSet()], [...foes.rigs, this.ingrid.rig]);
+    this.pooled = { extra: [...foes.extra, ...(this.traffic?.pool || []), projectileWarmSet(), pickupWarmSet()], rigs: [...foes.rigs, this.ingrid.rig] };
+    await this.warmGpu(this.pooled.extra, this.pooled.rigs);
     if (loadId !== this.loadId) return null;
     this.loading = false;
     this.state = 'play';
@@ -448,6 +450,7 @@ export class Game {
       for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
       scene.remove(tmp);
       tmp.clear(); // a pooled rig that still had a parent would be left out next time
+      if (this.wet) this.wet.camPos = null; // the puddles still mirror what was only shown for this: draw them anew
     }
     this.onProgress?.(1);
     this.warmMs = Math.round(performance.now() - t0);
