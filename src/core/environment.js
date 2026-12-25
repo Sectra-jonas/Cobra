@@ -115,7 +115,7 @@ export class Sky {
     });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), mat);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -10;
+    this.mesh.renderOrder = 50; // after everything opaque: only the sky that shows is shaded
     scene.add(this.mesh);
   }
   update(dt, camera) {

@@ -12,6 +12,13 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v || 0));
 // flash ceiling and pulse depth with "flashes" switched off (photosensitive players)
 const CALM_FLASH = 0.12;
 
+// Opaque draw order: near things first in steps of 8 m, so most of what is hidden is rejected before
+// it is lit; within a step by material, which saves program changes. three's own order puts the
+// material first and shades the city two to three times over.
+const LAYER = 8;
+const nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder
+  || Math.floor(a.z / LAYER) - Math.floor(b.z / LAYER) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
+
 // Looks a level may tune in its `grade` on top of the classic fields.
 const LOOK = { ao: 0.9, dof: 1, shafts: 0.2, streaks: 0.14, halation: 0.35 };
 
@@ -22,6 +29,7 @@ export class Renderer {
     r.toneMappingExposure = 1.0;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = true;
+    r.setOpaqueSort(nearFirst);
     container.appendChild(r.domElement);
     r.domElement.tabIndex = 0;
     this.gl = r;
