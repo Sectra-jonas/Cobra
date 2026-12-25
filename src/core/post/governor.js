@@ -9,6 +9,9 @@
 // - Not every slow frame is the GPU's fault (busy CPU, iOS low power mode capping at 30 Hz): if
 //   shading far fewer pixels buys nothing, the picture gets its resolution back and stays there.
 // - At the lowest resolution it sheds the optional passes one at a time (`shed` = how many).
+// - Ten seconds with nothing left to give (`stuck`): the tier itself is too much for the device,
+//   and Renderer.reviewQuality() acts on that before the next level.
+const STUCK = 10000;
 const STEP = 0.05;
 const quant = (v) => Math.round(v / STEP) * STEP;
 
@@ -28,8 +31,11 @@ export class FrameGovernor {
     this.riseWait = 8000;   // ms of calm needed before trying more pixels
     this.capped = 0;        // > 0: an interval no resolution change can beat, ms
     this.trial = null;      // the state before a run of drops, to judge whether they helped
+    this.floor = 0;         // ms at the minimum with everything shed, less what went well since
     this.reset(1500);
   }
+
+  get stuck() { return this.floor >= STUCK; }
 
   /** New limits without a fresh start (browser zoom, another monitor). */
   limit(min, max) {
@@ -52,6 +58,9 @@ export class FrameGovernor {
     if (!(ms > 0)) return false;
     if (ms > 250) { this.reset(); return false; } // hidden tab, level load, a debugger
     if (this.settle > 0) { this.settle -= ms; return false; }
+    const down = this.ratio <= this.min + 0.01 && this.shed >= this.optional;
+    // good times make up for bad ones
+    this.floor = down ? Math.min(STUCK * 2, this.floor + ms) : Math.max(0, this.floor - ms * 0.5);
     this.sinceChange += ms;
     this.win.push(ms);
     const n = this.win.length;

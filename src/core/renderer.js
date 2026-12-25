@@ -2,7 +2,7 @@
 // screen effects the game triggers. The passes themselves live in post/ (see post/chain.js).
 import * as THREE from 'three';
 import { settings } from './settings.js';
-import { TIERS, resolveQuality, detectTier, ratioCap } from './quality.js';
+import { TIERS, resolveQuality, autoTier, chosenTier, lowerAutoTier, ratioCap } from './quality.js';
 import { PostChain } from './post/chain.js';
 import { FrameGovernor } from './post/governor.js';
 import { guardContext } from './post/contextloss.js';
@@ -64,7 +64,7 @@ export class Renderer {
     this.measure();
     this.setGrade({ exposure: 1 });
     this.applyQuality();
-    settings.on('quality', (v) => this.applyQuality(v === 'auto' ? detectTier(r.getContext()) : v));
+    settings.on('quality', (v) => this.applyQuality(v === 'auto' ? autoTier(r.getContext()) : v));
     settings.on('flashes', (v) => { this.flashes = v; });
 
     // The container's box is what counts, whatever changed it (window, iOS toolbars, rotation):
@@ -113,6 +113,16 @@ export class Renderer {
     this.resize();
     this.composer.prime();
     return tier;
+  }
+
+  /**
+   * Called before a level is built: takes the automatic choice one tier down if the last level ran
+   * at the lowest resolution without its optional passes and was still slow. Never during play,
+   * where the new lights and shadows would have to be compiled.
+   */
+  reviewQuality() {
+    if (!this.governor.stuck || chosenTier() || !lowerAutoTier(this.gl.getContext())) return;
+    this.applyQuality();
   }
 
   /** Caches the CSS size and keeps the camera in step. The canvas stretches by CSS until resize(). */

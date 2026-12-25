@@ -35,6 +35,10 @@ export const ratioCap = (tier, w, h, dpr) => Math.min(dpr, 2.5, Math.max(tier.ma
 
 export const isTouchDevice = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
+// Mobile GPUs that carry `high` on a tablet's screen. The name says it, the core count does not:
+// budget tablets have eight cores too.
+const STRONG_MOBILE = /adreno \(tm\) (6[56]\d|7[3-9]\d|8[2-9]\d)|mali-g(7[6-9]\b|7\d\d|61\d)|immortalis|xclipse/;
+
 /** Picks a tier from the GPU name and device class. `gl`: a WebGL2 context. */
 export function detectTier(gl) {
   let gpu = '';
@@ -53,16 +57,35 @@ export function detectTier(gl) {
     // page (import maps: iOS 16.4) has a GPU for medium, and the resolution adapts from there
     if (/apple/.test(gpu)) return tablet && cores >= 8 ? 'high' : 'medium';
     if (mem <= 3 || cores <= 4) return 'low';
-    return tablet && cores >= 8 ? 'high' : 'medium';
+    return tablet && cores >= 8 && STRONG_MOBILE.test(gpu) ? 'high' : 'medium';
   }
   if (/nvidia|geforce|rtx|quadro|radeon (rx|pro)|apple m\d|apple gpu|arc\b/.test(gpu)) return 'high';
   if (/intel|uhd|iris|radeon|vega|mali|adreno|powervr/.test(gpu)) return cores >= 8 ? 'medium' : 'low';
   return cores >= 8 ? 'high' : 'medium';
 }
 
-/** The tier in force: ?quality= wins, then the setting, then detection. */
-export function resolveQuality(gl) {
+// Steps the detected tier has been lowered because the device could not hold it. Kept for the
+// session, so that a reload does not start with the stutter again.
+const LOWERED = 'cobra.tierDrop';
+let lowered = 0;
+try { lowered = Math.min(3, parseInt(sessionStorage.getItem(LOWERED), 10) || 0); } catch (e) { /* storage blocked */ }
+
+/** The tier for the `auto` setting. */
+export const autoTier = (gl) => TIER_NAMES[Math.max(0, TIERS[detectTier(gl)].tier - lowered)];
+
+/** What the player or the address asks for: a tier name, or null for `auto`. */
+export function chosenTier() {
   const q = new URLSearchParams(location.search).get('quality');
-  const name = TIERS[q] ? q : TIERS[settings.get('quality')] ? settings.get('quality') : detectTier(gl);
-  return TIERS[name];
+  return TIERS[q] ? q : TIERS[settings.get('quality')] ? settings.get('quality') : null;
 }
+
+/** Lowers the automatic choice by one tier from now on. False when it is at the lowest already. */
+export function lowerAutoTier(gl) {
+  if (autoTier(gl) === TIER_NAMES[0]) return false;
+  lowered++;
+  try { sessionStorage.setItem(LOWERED, lowered); } catch (e) { /* storage blocked */ }
+  return true;
+}
+
+/** The tier in force: ?quality= wins, then the setting, then detection. */
+export const resolveQuality = (gl) => TIERS[chosenTier() || autoTier(gl)];

@@ -179,6 +179,7 @@ export class Game {
     this.world = new World();
     this.world.minX = def.minX ?? -6;
     this.world.maxX = def.length + 6;
+    this.renderer.reviewQuality?.(); // `auto` may step down here, and only here
     const tier = this.renderer.quality ?? resolveQuality(this.renderer.gl);
     setParticleScale(tier.particles);
     if (setRelief(tier.relief)) evictTextures(this.oldTextures); // clones would hold on to the old size
