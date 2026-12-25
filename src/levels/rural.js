@@ -113,7 +113,8 @@ export default {
   ingridTrigger: 105,
   exitText: 'The Mercury is waiting past the motel',
   outroText: 'Next stop: the steel mill',
-  traffic: { kinds: ['makePickupTruck', 'makeSedan80s', 'makePickupTruck'], lanes: [{ z: 9.5, dir: 1, speed: 18 }, { z: 5, dir: -1, speed: 16 }], interval: [8, 16], lights: false, dust: true },
+  traffic: { kinds: ['makeSedan80s'], lanes: [{ z: 9.5, dir: 1, speed: 18 }], // low and far off, see city.js
+    interval: [8, 16], lights: false, dust: true },
 
   build(L, game) {
     const S = L.scene;

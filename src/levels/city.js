@@ -236,10 +236,11 @@ export default {
   enemyPool: [['thug', 4], ['knifer', 3], ['gunner', 2.2], ['granny', 1.4], ['bazooka', 1], ['biker', 0.9], ['grabber', 0.8], ['axeman', 0.6]],
   maxAlive: 4,
   spawnInterval: 3.4,
-  safeStart: 14,
+  safeStart: 45, // the two men at x 18 open the level, not a stray shot from the dark
   ingridTrigger: 95,
   exitText: 'Get Ingrid to the Mercury — head east',
-  traffic: { kinds: ['makeSedan80s', 'makeSedan80s', 'makePoliceCar', 'makeGangVan'], lanes: [{ z: 11, dir: 1, speed: 15 }, { z: 6.5, dir: -1, speed: 13 }], interval: [9, 18], lights: true, spray: true },
+  // low cars on the far side of the road only: a van, or anything nearer, wipes across the fight
+  traffic: { kinds: ['makeSedan80s', 'makeSedan80s', 'makePoliceCar'], lanes: [{ z: 12, dir: 1, speed: 15 }], interval: [9, 18], lights: true, spray: true },
   helicopter: { z: -46, y: 32, speed: 6 },
 
   build(L, game) {
