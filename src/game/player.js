@@ -44,7 +44,7 @@ const MELEE = {
 const CHAIN = ['headbutt', 'elbow', 'kick'];
 const CHAIN_WINDOW = 0.4;                  // s after a blow in which the next one follows on
 
-const FINISH = { dur: 0.72, hit: 0.5, reach: 1.5 };
+const FINISH = { dur: 0.72, hit: 0.5, reach: 2.3, heal: 6 }; // reach: a little more than the elbow knocks him back
 const RAGE_TIME = 5, RAGE_WORLD = 0.42, RAGE_SELF = 0.94, RAGE_DMG = 1.5;
 const THROW_V = 14.5, FUSE = 1.3, DOTS = 24;
 
@@ -880,6 +880,7 @@ export class Player {
     if (!this.ranged) {
       // holding the button keeps the chain going on the ground; in the air every kick is its own press
       const air = !this.body.onGround && this.coyote <= 0;
+      if (air && this.stompT > 0) return; // still bouncing off the last one: the press waits its turn
       if (pressed || (!air && (held || (auto && this.meleeTarget(1.35))))) this.startMelee();
       return;
     }
@@ -1062,8 +1063,8 @@ export class Player {
     let best = null, bd = FINISH.reach;
     for (const t of this.foes) {
       if (!t.alive || !t.canFinish || t.isProp || !t.body) continue;
-      const d = Math.abs(t.body.x - b.x) + (Math.sign(t.body.x - b.x) === this.facing ? 0 : 0.4);
-      if (d < bd && Math.abs(t.body.y - b.y) < 0.9) { bd = d; best = t; }
+      const d = Math.abs(t.body.x - b.x) + (Math.sign(t.body.x - b.x) === this.facing ? 0 : 0.9);
+      if (d < bd && Math.abs(t.body.y - b.y) < 0.9 && !this.game.world.blocked(b.x, b.y + 0.6, t.body.x, t.body.y + 0.6)) { bd = d; best = t; }
     }
     return best;
   }
@@ -1259,11 +1260,14 @@ export class Player {
     const g = this.game, b = this.body;
     this.fireBuffer = 0;
     this.facing = Math.sign(t.body.x - b.x) || this.facing;
-    const dir = this.facing, x0 = t.body.x, tx = b.x + dir * 0.7;
+    const dir = this.facing, x0 = t.body.x, go = Math.max(0, Math.abs(x0 - b.x) - 0.9); // steps in to grab him
     this.landT = this.skidT = 0;
     const a = this.action = {
       type: 'finisher', t: 0, dur: FINISH.dur, lockFacing: true, dir, hitDone: false,
-      drive: (dt) => { b.vx = approach(b.vx, 0, 80 * dt); },
+      drive: (dt) => {
+        if (a.t < 0.15 && g.world.groundAt(b.x + dir * 0.45, b.y + 0.1) > b.y - 0.6) b.vx = dir * go / 0.15;
+        else b.vx = approach(b.vx, 0, 80 * dt);
+      },
       run: () => {
         const k = a.t / a.dur;
         this.contactGrace = 0.3;
@@ -1273,7 +1277,7 @@ export class Player {
           if (t.stateT > 0.2) t.stateT = 0.2; // he does not get to recover meanwhile
           t.facing = -dir;
           t.body.vx = 0;
-          t.body.x = lerp(x0, tx, smoothstep(k, 0, 0.2));
+          t.body.x = lerp(x0, b.x + dir * 0.7, smoothstep(k, 0, 0.24));
         }
         if (!a.hitDone && k >= FINISH.hit) {
           a.hitDone = true;
@@ -1282,7 +1286,7 @@ export class Player {
           t.hit(boss ? 120 : 999, { x: hx, y: hy, dir, kind: 'finisher', move: 'finisher', owner: 'player', push: 11, launch: 7.5, stun: 1.2 });
           this.dealt(t, 100, 'melee', false);
           this.addRage(0.2);
-          this.hp = Math.min(this.maxHp, this.hp + 12);
+          this.hp = Math.min(this.maxHp, this.hp + FINISH.heal);
           sound.sfx('finisher', { x: b.x });
           sound.sfx('headbutt', { x: b.x });
           g.slowMo(0.34, 0.28);
