@@ -166,6 +166,17 @@ function finish(t, recipe, srgb, repeat) {
   return t;
 }
 
+// The GPU wants the bottom row first. Letting WebGL flip pixel arrays is slow and on its way out.
+function flipRows(px, w) {
+  const row = w * 4, hold = new Uint8ClampedArray(row);
+  for (let a = 0, b = px.length - row; a < b; a += row, b -= row) {
+    hold.set(px.subarray(a, a + row));
+    px.copyWithin(a, b, b + row);
+    px.set(hold, b);
+  }
+  return px;
+}
+
 // Texture from a recipe's pixel array (RGBA, rows from the top like a canvas).
 function pixelTexture(recipe, part, w, h, srgb, repeat = true, halves = false) {
   const t = new THREE.DataTexture(null, w, h);
@@ -175,10 +186,9 @@ function pixelTexture(recipe, part, w, h, srgb, repeat = true, halves = false) {
     get data() { // read once per upload
       const px = recipe.image(part);
       recipe.drop(part);
-      return px;
+      return flipRows(px, this.width);
     },
   };
-  t.flipY = true;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
