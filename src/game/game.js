@@ -17,7 +17,7 @@ import { LevelBuilder, loadProps } from './level.js';
 import { buildAccents } from './accents.js';
 import { buildAtmosphere } from './atmosphere.js';
 import { resolveQuality } from '../core/quality.js';
-import { texturesIn, uploadTextures, evictTextures, breathe } from '../core/textures.js';
+import { texturesIn, uploadTextures, evictTextures, setRelief, breathe } from '../core/textures.js';
 import { input } from '../core/input.js';
 import { sound } from '../core/sound.js';
 import { settings } from '../core/settings.js';
@@ -181,6 +181,7 @@ export class Game {
     this.world.maxX = def.length + 6;
     const tier = this.renderer.quality ?? resolveQuality(this.renderer.gl);
     setParticleScale(tier.particles);
+    if (setRelief(tier.relief)) evictTextures(this.oldTextures); // clones would hold on to the old size
     this.renderer.gl.shadowMap.type = tier.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.particles = new Particles(scene);
     this.lights = new LightPool(scene, def.lightPool ?? tier.lights);
