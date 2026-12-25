@@ -93,6 +93,17 @@ export class Game {
     this.onLevelComplete = null;
     this.onGameOver = null;
     this.onVictory = null;
+    renderer.onContextLost = () => { if (this.state === 'play') this.togglePause(); };
+    renderer.onContextRestored = () => this.restoreGpu();
+  }
+
+  // After a lost WebGL context three.js uploads geometry and textures again by itself; only what
+  // was rendered on the GPU (the environment map) must be remade. True = play can go on.
+  async restoreGpu() {
+    if (!this.scene || this.loading || this.state !== 'paused') return false;
+    this.scene.environment = makeEnvMap(this.renderer.gl, this.def.env || {});
+    await this.warmGpu([], []);
+    return true;
   }
 
   newGame(difficulty = 'zombie') {
@@ -209,7 +220,7 @@ export class Game {
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(def.sun.color, def.sun.intensity);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(this.renderer.quality?.shadowSize ?? 2048);
     const sc = sun.shadow.camera;
     sc.left = -26; sc.right = 26; sc.top = 18; sc.bottom = -12; sc.near = 1; sc.far = 140;
     sun.shadow.bias = -0.0005;

@@ -97,6 +97,30 @@ the first time mid-game freezes it. Rules:
   the chaos bot and must report `programs a -> a` (no runtime compiles), no geometry/texture
   growth and `runtime character builds: 0`, plus frame-time percentiles and the worst frames.
 
+## Post-processing (`src/core/post/`)
+
+`Renderer` owns the canvas, the quality tier and the effect triggers; `post/chain.js` runs the
+passes: scene (HDR, MSAA) -> AO -> depth of field -> bloom pyramid (streaks, halation and light
+shafts are added inside it) -> one final pass (`post/final.js`: distortions, sharpen or FXAA,
+ACES, sRGB, grade, film layer).
+
+- Which passes exist is fixed by the tier (`quality.js`) and compiled by `chain.prime()` in
+  `applyQuality`. During play passes are only skipped, never recompiled: put new screen effects
+  behind a branch on a uniform in the final pass so that they cost nothing while idle.
+- The scene target follows the dynamic resolution (`renderer.pixelRatio`, chosen by
+  `post/governor.js` from real frame intervals); the canvas and the bloom keep a fixed size, and
+  the final pass upscales and sharpens. Anything measured in scene pixels (point sprites) must
+  use `renderer.pixelRatio`, not `gl.getPixelRatio()`.
+- Level looks go through `grade`: exposure, lift, gamma, gain, sat, contrast, vignette, grain, ca,
+  heat, lensRain, bloom { strength, radius, threshold }, and optionally ao, dof, shafts, streaks,
+  halation (0..1, defaults in `renderer.js`).
+- Effects for the game: `doFlash`, `hurt`, `shockAt(x, y, amount)` (world space), `punch(amount)`,
+  `speed`, `rageLook`, `lowHealth` (0..1, smoothed inside), `focusZ`. They honour the reduced
+  flashing setting.
+- Depth of field keeps z = focusZ +-3 m sharp. Something drawn without depth over the scene (the
+  title logo) must set `renderer.depthFx = 0` while it is up, or it takes the blur of whatever is
+  behind it.
+
 ## Readability (every platform and ladder must be visible)
 
 Night levels are lit for mood by practicals (lamps, neon, windows); between them roofs, decks
