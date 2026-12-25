@@ -20,10 +20,13 @@ const CSS = `
 #hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--font-display); color: var(--hud-fg); z-index: 5; transition: opacity .5s; line-height: 1; }
 #hud.hidden { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
 #hud svg { display: block; width: 100%; height: 100%; }
-#hud .grp { position: absolute; will-change: transform; }
+/* a scene inside the level keeps only its titles; the pause menu gets a clear picture */
+#hud.cine :is(.grp, .h-arrow, .h-toast, .h-note, .h-loc, .h-fx), #hud.cine::before { opacity: 0; }
+#hud.paused { opacity: 0; transition: opacity .15s; }
+#hud .grp { position: absolute; will-change: transform; transition: opacity .4s; }
 #hud * { box-sizing: border-box; }
 /* one soft gradient behind the top strip keeps it legible over neon and daylight alike */
-#hud::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--in-top) + ${u(140)}); background: linear-gradient(180deg, rgba(3,5,12,.82), rgba(3,5,12,.6) 40%, rgba(3,5,12,.22) 75%, transparent); }
+#hud::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--in-top) + ${u(140)}); background: linear-gradient(180deg, rgba(3,5,12,.82), rgba(3,5,12,.6) 40%, rgba(3,5,12,.22) 75%, transparent); transition: opacity .4s; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- vitals */
@@ -51,7 +54,7 @@ const CSS = `
 .m-rage .shine { width: 30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.95), transparent); transform: translateX(-110%); }
 .h-rage { color: #9fc3d8; font-size: ${type(16)}; letter-spacing: .1em; display: flex; align-items: center; gap: .35em; white-space: nowrap; text-shadow: 0 1px 3px #000; }
 .h-rage .ico { width: 1.15em; height: 1.15em; color: #5b7f95; margin-top: -.2em; }
-.h-rage kbd { font: 600 .95em/1.2 var(--font-display); color: #04121c; background: #aeeeff; border-radius: 2px; padding: .1em .45em 0; letter-spacing: .04em; }
+.h-rage kbd { font: 600 .95em/1.2 var(--font-display); color: #04121c; background: #aeeeff; border: 0; border-radius: 2px; padding: .14em .5em .02em; min-width: 0; letter-spacing: 0; text-shadow: none; }
 .h-rage kbd:empty { display: none; }
 .h-ragebox.ready .h-rage, .h-ragebox.on .h-rage { color: #eafcff; }
 .h-ragebox.ready .ico, .h-ragebox.on .ico { color: #7fe6ff; }
@@ -93,7 +96,7 @@ const CSS = `
 
 /* ---- score and style */
 .h-score { right: var(--in-right); top: var(--in-top); text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
-.ui-touch .h-score { right: calc(var(--in-right) + 58px); }
+.ui-touch .h-score { right: calc(var(--in-right) + 64px); }
 .h-digits { font-size: ${type(50, 24)}; line-height: .82; font-weight: 600; letter-spacing: .03em; font-variant-numeric: tabular-nums; color: #f3f7ff; background: linear-gradient(180deg, #fff 0 38%, #a9bce6 52%, #f3f7ff 60%, #cdd9f5); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; will-change: transform; transform-origin: 100% 50%; }
 .h-hi { font-size: ${type(16)}; letter-spacing: .16em; color: #b9c3da; margin-top: .3em; text-shadow: 0 1px 3px #000; font-variant-numeric: tabular-nums; }
 .h-combo { font-size: ${type(28, 14)}; font-weight: 600; color: #ff8ac4; text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .2s; letter-spacing: .04em; }
@@ -130,7 +133,7 @@ const CSS = `
 /* ---- boss */
 .h-boss { left: 50%; top: var(--in-top); width: min(${u(580)}, calc(100vw - 2 * var(--in-left) - ${u(760)})); transform: translateX(-50%); display: none; }
 #hud.bossing .h-boss { display: block; }
-.h-boss .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: ${u(5)}; }
+.h-brow { display: flex; justify-content: space-between; align-items: center; margin-bottom: ${u(5)}; }
 .h-boss .name { font-size: ${type(25, 13)}; letter-spacing: .16em; font-weight: 600; color: #ffb3b3; text-shadow: 0 0 12px rgba(255,40,60,.8), 0 1px 3px #000; white-space: nowrap; }
 .h-pips { display: flex; gap: ${u(7)}; }
 .h-pips i { width: ${u(11)}; height: ${u(11)}; transform: rotate(45deg); background: #ff3b4a; box-shadow: 0 0 0 1px rgba(0,0,0,.7), 0 0 8px rgba(255,59,74,.8); }
@@ -149,6 +152,9 @@ const CSS = `
 .h-banner .s:empty { display: none; }
 .h-toast { position: absolute; left: 50%; bottom: calc(var(--in-bottom) + ${u(74)}); transform: translate(-50%, 10px); max-width: calc(100vw - 32px); text-align: center; font-size: ${type(23, 13)}; line-height: 1.1; letter-spacing: .1em; color: #fff; opacity: 0; transition: opacity .25s, transform .25s; background: rgba(4,6,14,.74); padding: .36em 1em .2em; border-left: 3px solid var(--neon-b); text-wrap: balance; }
 .h-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.h-toast.tip { line-height: 1.5; padding: .22em .9em .1em; }
+.h-toast span { display: inline-block; }
+.h-toast kbd { font-size: .92em; margin: 0 .16em; padding: .22em .5em .02em; letter-spacing: .04em; }
 .h-loc { position: absolute; left: calc(var(--in-left) + ${u(8)}); bottom: calc(var(--in-bottom) + ${u(86)}); font-family: var(--font-type); font-size: ${type(21, 13)}; line-height: 1.25; letter-spacing: .1em; color: #f6f1e6; text-shadow: 0 1px 2px #000, 0 0 10px #000, 0 0 16px #000; opacity: 0; transition: opacity .6s; white-space: nowrap; }
 .h-loc.on { opacity: 1; }
 .h-loc small { display: block; font-size: .72em; letter-spacing: .2em; color: #ff9a9a; margin-top: .3em; min-height: 1.2em; }
@@ -160,8 +166,9 @@ const CSS = `
 .pop.dmg.crit b { font-size: ${type(34, 19)}; color: #ffd21f; }
 
 /* ---- off-screen pointers */
-.h-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; will-change: transform; --c: #ff8ac4; --s: max(1px, var(--u)); }
+.h-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; will-change: transform; transition: opacity .2s; --c: #ff8ac4; --s: max(1px, var(--u)); }
 .h-arrow.on { display: block; }
+#hud:has(.h-banner.on) .h-arrow { opacity: 0; } /* a title has the picture to itself */
 .h-arrow b { position: absolute; left: calc(var(--s) * -18); top: calc(var(--s) * -18); width: calc(var(--s) * 36); height: calc(var(--s) * 36); box-sizing: border-box; display: grid; place-items: center; padding: 6px; color: var(--c); background: rgba(4,6,14,.82); border: 2px solid var(--c); border-radius: 50%; animation: h-pulse 1.1s ease-in-out infinite; }
 .h-arrow i { position: absolute; left: 0; top: 0; margin: calc(var(--s) * -8) 0 0 calc(var(--s) * -6); border: calc(var(--s) * 8) solid transparent; border-right: 0; border-left: calc(var(--s) * 12) solid var(--c); will-change: transform; }
 .h-arrow.exit { --c: #7dff8a; } .h-arrow.burger { --c: #ffb347; }
@@ -187,7 +194,7 @@ const CSS = `
 [data-layout=land] .h-wbody { min-width: 0; row-gap: 5px; } [data-layout=land] .h-rail { width: ${u(70)}; height: 6px; }
 [data-layout=land] .h-duck span { width: 20px; height: 20px; margin: -13px 0 0 -11px; }
 [data-layout=land] .h-nade { padding-left: ${u(9)}; font-size: ${type(22, 15)}; } [data-layout=land] .h-nade .ico { width: ${u(20)}; height: ${u(20)}; }
-[data-layout=land] .h-boss { left: calc(var(--in-left) + ${u(236)}); right: calc(var(--in-right) + 58px + ${u(136)}); width: auto; max-width: 400px; margin-inline: auto; transform: none; } [data-layout=land] .h-boss .meter { height: ${u(11)}; }
+[data-layout=land] .h-boss { left: calc(var(--in-left) + ${u(260)}); right: calc(var(--in-right) + 64px + ${u(136)}); width: auto; max-width: 400px; margin-inline: auto; transform: none; } [data-layout=land] .h-boss .meter { height: ${u(11)}; }
 [data-layout=land] .h-boss .name { font-size: ${type(19, 13)}; letter-spacing: .1em; }
 [data-layout=land] .h-banner { top: 74px; } [data-layout=land] .h-banner .t { font-size: ${type(46, 30)}; } [data-layout=land] .h-banner .s { font-size: ${type(17, 13)}; letter-spacing: .08em; }
 [data-layout=land] .h-toast { bottom: calc(var(--in-bottom) + 48px); font-size: ${type(17, 13)}; max-width: min(320px, 38vw); }
@@ -203,33 +210,32 @@ const CSS = `
 [data-layout=port] .h-word b { font-size: ${type(20, 15)}; } [data-layout=port] .h-word em { font-size: ${type(20, 14)}; }
 [data-layout=port] .h-style { margin-top: ${u(5)}; } [data-layout=port] .h-decay { margin-top: 2px; height: 3px; min-width: ${u(80)}; }
 [data-layout=port] .h-obj { left: var(--in-left); top: calc(var(--in-top) + 62px); transform: none; font-size: ${type(18, 13)}; gap: ${u(13)}; }
-[data-layout=port] .h-wpn { left: auto; right: var(--in-right); bottom: auto; top: calc(var(--in-top) + 58px); transform: none; }
+[data-layout=port] .h-wpn { left: auto; right: var(--in-right); bottom: auto; top: calc(var(--in-top) + 62px); transform: none; }
 [data-layout=port] .h-wpn .plate { height: 32px; padding: 0 10px 0 8px; gap: ${u(8)}; }
 [data-layout=port] .h-wico { width: ${u(24)}; height: ${u(24)}; }
 [data-layout=port] .h-wbody { min-width: 0; } [data-layout=port] .h-rail { width: ${u(56)}; height: 6px; }
 [data-layout=port] .h-wpn:not(.fists) .h-wname, [data-layout=port] .fists .h-wbody { display: none; }
 [data-layout=port] .h-duck span { width: 20px; height: 20px; margin: -13px 0 0 -11px; }
 [data-layout=port] .h-nade { padding-left: ${u(8)}; font-size: ${type(21, 14)}; } [data-layout=port] .h-nade .ico { width: ${u(19)}; height: ${u(19)}; }
-[data-layout=port] .h-note { top: calc(var(--in-top) + 96px); }
+[data-layout=port] .h-note { top: calc(var(--in-top) + 100px); }
 [data-layout=port] .h-boss { width: auto; left: var(--in-left); right: var(--in-right); top: calc(var(--in-top) + 100px); transform: none; }
 [data-layout=port] .h-boss .name { font-size: ${type(19, 14)}; }
 [data-layout=port] .h-banner { top: calc(var(--in-top) + 136px); } [data-layout=port] .h-banner .t { font-size: ${type(50, 30)}; } [data-layout=port] .h-banner .s { font-size: ${type(18, 14)}; letter-spacing: .07em; }
-[data-layout=port] .h-toast { bottom: auto; top: calc(var(--in-top) + 226px); font-size: ${type(18, 14)}; width: max-content; }
+[data-layout=port] .h-toast { bottom: auto; top: calc(var(--in-top) + 164px + ${u(68)}); font-size: ${type(18, 14)}; width: max-content; }
 [data-layout=port] .h-loc { top: calc(var(--in-top) + 150px); }
 /* tablets: the chip shrinks to fit between the thumbs; upright, the strip has room for icons only */
 [data-layout=tablet] .h-wpn .plate { gap: ${u(10)}; padding: 0 ${u(16)} 0 ${u(12)}; } [data-layout=tablet] .h-rail { width: ${u(96)}; } [data-layout=tablet] .h-wbody { min-width: 0; }
 .ui-tight .h-boss { top: calc(var(--in-top) + ${u(122)}); width: 70vw; }
-.ui-tight .h-banner { top: calc(var(--in-top) + ${u(176)}); }
+.ui-tight .h-banner { top: calc(var(--in-top) + ${u(188)}); }
 .ui-tight .h-toast { bottom: auto; top: calc(var(--in-top) + ${u(310)}); }
 .ui-tight .h-ing .txt, .ui-tight .h-kbar { display: none; }
+.ui-tight .h-obj { left: 54%; } /* the health side is the wider one */
 @media (max-width: 640px) { [data-layout=land] .h-wpn:not(.fists) .h-wname, [data-layout=land] .fists .h-wbody { display: none; } [data-layout=land] .h-obj { gap: 8px; } }
 #hud.bossing::before { height: calc(var(--in-top) + ${u(200)}); }
 [data-layout=port] .bossing .h-banner { top: calc(var(--in-top) + 150px); }
 /* phones: one cobra and a count instead of a row of heads; labels go, icons stay */
 :is([data-layout=land], [data-layout=port]) :is(.h-hi, .h-kbar, .h-slots, .h-ing .txt, .h-rowlives, .h-dash) { display: none; }
 :is([data-layout=land], [data-layout=port]) .h-rage .txt { display: none; }
-:is([data-layout=land], [data-layout=port]) .h-ragebox.ready .h-rage .txt { display: inline; }
-:is([data-layout=land], [data-layout=port]) .h-ragebox.ready ~ .h-minilives { display: none; }
 :is([data-layout=desk], [data-layout=tablet]) :is(.h-minilives, .h-bcount) { display: none; }
 .h-minilives { display: flex; align-items: center; gap: 2px; font-size: ${type(20, 13)}; font-weight: 600; text-shadow: 0 1px 3px #000; }
 .h-minilives > span:last-child { display: inline-block; }
@@ -289,7 +295,7 @@ export class HUD {
         <div class="h-chip h-kills" id="h-chipk">${ico('skull')}<div class="meter h-kbar"><i id="h-kbar"></i></div><b id="h-kills">0/0</b><span class="h-tick">${ICONS.check}</span></div>
       </div>
       <div class="h-note" id="h-note"><span></span></div>
-      <div class="grp h-boss" id="h-boss"><div class="row"><span class="name" id="h-bossname">THE NIGHT SLASHER</span><span class="h-pips" id="h-pips"></span></div>
+      <div class="grp h-boss" id="h-boss"><div class="h-brow"><span class="name" id="h-bossname">THE NIGHT SLASHER</span><span class="h-pips" id="h-pips"></span></div>
         <div class="meter"><i class="trail" id="h-bosstrail"></i><i class="fill" id="h-bossfill"></i><span id="h-bossmarks"></span></div></div>
       <div class="grp h-score" id="h-scorebox"><div class="h-digits" id="h-score">000000</div><div class="h-hi" id="h-hi">HI 050000</div>
         <div class="h-style" id="h-style"><div class="h-word" id="h-word"><b id="h-stylename">COILED</b><em id="h-stylemult">×2</em></div><div class="meter h-decay"><i id="h-decay"></i></div></div>
@@ -317,6 +323,8 @@ export class HUD {
     this.scoreT = 0;
     this.bannerT = 0;
     this.toastT = 0;
+    this.tipHold = 0;                // while > 0 a tip is being read and status lines wait
+    this.queued = null;
     this.noteT = 0;
     this.rageMax = 1;
     this.arrowKinds = {};
@@ -352,22 +360,41 @@ export class HUD {
     this.pop = 0;
 
     layout.onChange((l) => this.resize(l));
-    settings.on('touchScale', () => this.resize(layout));
     input.onDevice?.(() => this.keys());
     this.keys();
   }
 
   $(id) { return this.el.querySelector('#' + id); }
 
-  show(v) { this.el.classList.toggle('hidden', !v); }
+  show(v) {
+    this.el.classList.toggle('hidden', !v);
+    if (!v) return;
+    // a fresh start: nothing left over from the last scene or level
+    this.cine(false);
+    this.dim(false);
+    this.n.toast.classList.remove('on');
+    this.toastT = this.tipHold = 0;
+    this.queued = null;
+  }
+
+  /** While a scene plays inside the level only banners show. */
+  cine(on) { if (this.scene !== on) { this.scene = on; this.el.classList.toggle('cine', on); } }
+
+  /** Clears the picture for the pause menu; messages carry on where they were. */
+  dim(on) { this.el.classList.toggle('paused', on); }
 
   resize(l) {
     // where off-screen pointers may sit: clear of the strip on top and of the thumbs below
     const port = l.kind === 'port', phone = port || l.kind === 'land';
-    const t = l.top + (port ? 96 : phone ? 60 : 92 * l.u) + 34;
-    const thumbs = Math.max(port ? l.h * 0.38 : 0, 240 * settings.get('touchScale')) + 32 + l.bottom;
+    const t = l.top + (port ? 96 : phone ? 60 : 122 * l.u) + 34;
     const m = 42 * Math.max(1, l.u);
-    this.edge = { l: l.left + m, r: l.right + m, t, b: l.touch ? Math.min(thumbs, l.h - t - 8) : 110 * l.u };
+    const e = this.edge = { l: l.left + m, r: l.right + m, t, tb: port ? l.top + 172 : t, b: 110 * l.u }; // tb: under a boss's bar
+    if (l.touch) {
+      const box = l.thumbs;
+      e.b = Math.min(Math.max(port ? l.h * 0.38 + 32 : 0, (box ? box.h : 240 + l.bottom) + 28), l.h - t - 8);
+      // a phone on its side has no height left above the buttons: stay beside them
+      if (box && l.kind === 'land') { const side = box.swap ? 'l' : 'r'; e[side] = Math.max(m, box.w + 28); }
+    }
     if (this.said) this.fit(...this.said);
   }
 
@@ -380,7 +407,7 @@ export class HUD {
     const { el, n } = this;
     const on = [n.banner, n.toast, n.note, n.arrow, n.barrow, n.style, n.combo, n.loc];
     this.fit('COBRA', 'NIGHT');
-    n.toast.textContent = 'CHECKPOINT';
+    n.toast.innerHTML = this.caps('CHECKPOINT [SPACE]');
     n.note.firstChild.textContent = 'GANG';
     el.classList.remove('hidden');
     el.classList.add('bossing');
@@ -449,6 +476,7 @@ export class HUD {
     this.styleRank(s);
 
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) n.banner.classList.remove('on'); }
+    if (this.tipHold > 0 && (this.tipHold -= dt) <= 0 && this.queued) { const [text, time] = this.queued; this.queued = null; this.toast(text, time); }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) n.toast.classList.remove('on'); }
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) n.note.classList.remove('on'); }
   }
@@ -469,7 +497,6 @@ export class HUD {
       c.ready = ready;
       n.ragebox.classList.toggle('on', on);
       n.ragebox.classList.toggle('ready', ready);
-      n.ragetxt.textContent = ready && layout.w < 760 ? 'READY' : 'COLD BLOOD';
     }
   }
 
@@ -537,6 +564,7 @@ export class HUD {
     if (this.bannerT > 0 || this.toastT > 0 || (layout.kind !== 'land' && layout.kind !== 'port')) return;
     this.n.note.firstChild.textContent = text;
     this.n.note.classList.add('on');
+    this.n.loc.classList.remove('on'); // same place
     this.noteT = time;
   }
 
@@ -623,13 +651,31 @@ export class HUD {
     }, 45);
   }
 
-  toast(text, time = 2) {
-    this.n.toast.textContent = text;
-    this.n.toast.classList.add('on');
+  /**
+   * One line of news. A tip (`tip`: true) may name controls in brackets, 'HOLD [SPACE]', which
+   * are drawn as keycaps; it gets time to be read, and the latest status line waits for it. One
+   * that it cuts short comes back afterwards.
+   */
+  toast(text, time = 2, tip = false) {
+    if (!tip && this.tipHold > 0) { this.queued = [text, time]; return; }
+    const box = this.n.toast;
+    if (tip && this.toastT > 0.6 && !box.classList.contains('tip')) this.queued = [box.textContent, Math.max(1.2, this.toastT)];
+    this.tipHold = tip ? Math.min(2.4, time) : 0;
+    if (tip) { box.innerHTML = this.caps(text); text = text.replace(/[[\]]/g, ''); } else box.textContent = text;
+    box.classList.toggle('tip', tip);
+    box.classList.add('on');
     this.toastT = time;
     this.n.note.classList.remove('on');
     this.noteT = 0;
     this.live.textContent = text;
+  }
+
+  // '[J / CLICK]' -> two keycaps with a slash between them; '[← →]' -> one cap per arrow. A long
+  // tip breaks at its dash.
+  caps(text) {
+    const cls = { gamepad: 'pad', touch: 't' }[input.device] || '';
+    const cap = (s) => `<kbd class="${cls}">${s}</kbd>`;
+    return text.split(' — ').map((s, i, a) => `<span>${s}${a[i + 1] ? ' —' : ''}</span>`).join(' ').replace(/\[(.+?)\]/g, (m, names) => names.split(' / ').map((s) => (/^[←→↑↓ ]+$/.test(s) ? s.split(' ').map(cap).join('') : cap(s))).join(' / '));
   }
 
   /** Floating score text at a screen position. */
@@ -709,11 +755,15 @@ export class HUD {
       a.className = `h-arrow on ${kind}`;
       a.firstChild.innerHTML = ICONS[kind] || ICONS.heart;
     }
-    const e = this.edge, pos = (this.arrowPos[id] ||= { x: 0, y: 0, r: 0 });
-    const x = Math.round(Math.min(w - e.r, Math.max(e.l, sx)));
-    let y = Math.round(Math.min(h - e.b, Math.max(e.t, sy)));
+    const e = this.edge, top = this.c.boss ? e.tb : e.t, pos = (this.arrowPos[id] ||= { x: 0, y: 0, r: null });
+    let x = Math.round(Math.min(w - e.r, Math.max(e.l, sx)));
+    let y = Math.round(Math.min(h - e.b, Math.max(top, sy)));
     const other = id === 'h-barrow' && this.arrowKinds['h-arrow'] && this.arrowPos['h-arrow'];
-    if (other && Math.abs(other.x - x) < 46 && Math.abs(other.y - y) < 46) y = other.y + (other.y + 50 > h - e.b ? -50 : 50);
+    if (other && Math.abs(other.x - x) < 46 && Math.abs(other.y - y) < 46) { // both the same way: under it, over it or beside it
+      if (other.y + 50 <= h - e.b) y = other.y + 50;
+      else if (other.y - 50 >= top) y = other.y - 50;
+      else x = other.x + (other.x > w / 2 ? -50 : 50);
+    }
     const r = Math.round(Math.atan2(sy - y, sx - x) * 50) / 50;
     if (pos.x !== x || pos.y !== y) { pos.x = x; pos.y = y; a.style.transform = `translate(${x}px, ${y}px)`; }
     if (pos.r !== r) { pos.r = r; a.lastChild.style.transform = `rotate(${r}rad) translateX(calc(var(--s) * 27))`; }

@@ -12,6 +12,8 @@ import { layout } from './game/ui/layout.js';
 import { progress } from './game/ui/progress.js';
 import testLevel from './levels/test.js';
 
+window.bootStarted?.(); // everything above has arrived: see index.html
+
 const q = new URLSearchParams(location.search);
 const app = document.getElementById('app');
 const ui = document.getElementById('ui');
@@ -26,10 +28,7 @@ function bootError(e, text) {
   console.error(e);
   boot.hidden = false;
   boot.classList.remove('done', 'ready');
-  boot.querySelector('.bar').hidden = true;
-  boot.querySelector('.t').innerHTML = `<div style="font-family:var(--font-display);font-size:28px;letter-spacing:.04em;color:#fff;max-width:18em;line-height:1.1;padding:0 20px">${text}</div>
-    <button type="button" class="interactive" style="margin-top:22px;min-height:48px;padding:0 24px;font:600 22px var(--font-display);letter-spacing:.06em;color:#fff;background:#b8125f;border:0;pointer-events:auto;cursor:pointer">RELOAD</button>`;
-  boot.querySelector('button').onclick = () => location.reload();
+  if (window.bootSay) window.bootSay('COBRA CANNOT START', text, true); else boot.querySelector('.t').textContent = text;
 }
 
 let renderer = null, hud = null, game = null, director = null, menus = null, loading = null;
@@ -182,7 +181,7 @@ function wireGame() {
       menus.onContinue = () => { game.newGame(menus.difficulty); run = []; loadAndPlay(index); };
       menus.gameOver(levels[index], score);
     };
-    card(() => { if (menus.qualifies(score)) menus.nameEntry(score, ask, 'GAME OVER'); else ask(); });
+    card(() => { if (menus.qualifies(score)) menus.nameEntry(score, ask); else ask(); });
   };
   game.onVictory = (stats) => victory(stats);
   menus.onStart = (diff, index = 0) => {
@@ -221,6 +220,7 @@ async function start() {
   const [list, platform, touchModule] = await Promise.all([q.get('level') === 'test' ? [testLevel] : loadLevels(), optional('./core/platform.js'), optional('./core/touch.js')]);
   levels = list.length ? list : [testLevel];
   touch = touchModule?.touch || null;
+  if (touch) { touch.onLayout = (box) => layout.setThumbs(box); if (touch.box) layout.setThumbs(touch.box); }
   wirePlatform(platform);
   setBoot(0.35);
   game = new Game(renderer, hud, levels);
@@ -278,10 +278,12 @@ window.addEventListener('pointerdown', () => beginIntro());
 
 // ------------------------------------------------------------------ loop
 
-// What the on-screen controls show: one object, refilled every frame.
+// What the on-screen controls show: one object, refilled every frame. The HUD steps aside with them.
 const ctx = { rage: 0, rageActive: false, grenades: 0, dodge: 1, weapon: 'headbutt', nearLadder: false, cinematic: false };
 function feedTouch() {
   const P = game.player;
+  ctx.cinematic = game.state !== 'play' || renderer.letterbox > 0.5; // a scene inside the level: clear the picture
+  if (game.state !== 'paused') hud.cine(ctx.cinematic);
   if (!touch || !P?.body) return;
   ctx.rage = P.rage || 0;
   ctx.rageActive = P.rageT > 0;
@@ -289,7 +291,6 @@ function feedTouch() {
   ctx.dodge = P.dodgeReady ?? 1;
   ctx.weapon = P.weapon;
   ctx.nearLadder = !!(P.body.climbing || game.world?.ladderAt?.(P.body.x, P.body.y + 0.1, 0.5));
-  ctx.cinematic = game.state !== 'play' || renderer.letterbox > 0.5; // a scene inside the level: clear the picture
   touch.setContext(ctx);
 }
 
@@ -328,8 +329,8 @@ try {
   try { input.buildTouch(ui); } catch (e) { console.error(e); } // keyboard and pad still work
   layout.refresh();
   app.querySelector('canvas')?.setAttribute('aria-label', 'COBRA game view');
-} catch (e) { renderer = null; bootError(e, 'COBRA NEEDS WEBGL 2, AND THIS BROWSER WOULD NOT START IT. TRY ANOTHER BROWSER, OR TURN HARDWARE ACCELERATION ON.'); }
+} catch (e) { renderer = null; bootError(e, 'It needs WebGL 2, and this browser would not start it. Try another browser, or turn hardware acceleration on.'); }
 if (renderer) {
-  start().catch((e) => bootError(e, 'THE GAME COULD NOT START. CHECK THE CONNECTION AND TRY AGAIN.'));
+  start().catch((e) => bootError(e, 'Check the connection and try again.'));
   requestAnimationFrame(frame);
 }

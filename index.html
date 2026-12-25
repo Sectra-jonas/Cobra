@@ -61,10 +61,19 @@
   #boot .ok { color: var(--neon-b); font-size: 12px; letter-spacing: .5em; margin-bottom: 14px; text-shadow: 0 0 10px rgba(47,210,255,.5); }
   #boot .go { font-family: var(--font-display); font-weight: 600; font-size: clamp(30px, 6vw, 56px); line-height: 1; letter-spacing: .26em; padding-left: .26em; color: #fff;
     text-shadow: 0 0 10px var(--neon-a), 0 0 30px rgba(255,47,142,.6); animation: boot-in .6s ease-out both, boot-pulse 1.2s ease-in-out .6s infinite; }
+  /* before the first module arrives there is nothing to measure: the bar sweeps */
+  #boot.wait .bar i { width: 34%; animation: boot-seek 1.5s cubic-bezier(.5,0,.5,1) infinite; }
+  @keyframes boot-seek { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  /* messages: no connection, old browser, no WebGL */
+  #boot .say { font-family: var(--font-display); letter-spacing: .02em; padding: 0 24px; max-width: 480px; box-sizing: border-box; }
+  #boot .say b { display: block; font-weight: 600; font-size: clamp(30px, 7vw, 46px); line-height: .95; letter-spacing: .04em; color: #fff; text-shadow: 0 0 10px var(--neon-a), 0 0 30px rgba(255,47,142,.5); text-wrap: balance; }
+  #boot .say p { margin: 14px 0 0; font-size: 20px; line-height: 1.2; color: #c3ccdf; text-wrap: balance; }
+  #boot .say button { margin: 24px 0 6px; min-width: 180px; min-height: 52px; padding: .14em 30px 0; font: 600 26px/1 var(--font-display); letter-spacing: .06em; color: #fff; background: linear-gradient(180deg, #e01d78, #a80d53); border: 0; box-shadow: 0 0 0 1px rgba(255,255,255,.22); transform: skewX(-12deg); cursor: pointer; pointer-events: auto; }
+  #boot.failed .bar { display: none; }
   #boot .sub { font-size: 11px; letter-spacing: .3em; color: var(--muted); opacity: .75; margin-top: 18px; }
   @keyframes boot-in { 0% { opacity: 0; transform: scale(1.3); filter: brightness(3); } 55% { opacity: 1; } 100% { transform: none; filter: none; } }
   @keyframes boot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; text-shadow: 0 0 4px rgba(255,47,142,.4); } }
-  @media (prefers-reduced-motion: reduce) { #boot .go { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #boot .go { animation: none; } #boot.wait .bar i { animation: none; width: 0; } }
   :focus-visible { outline: 2px solid var(--neon-b); outline-offset: 2px; }
   [hidden] { display: none !important; }
 </style>
@@ -72,7 +81,30 @@
 <body>
 <div id="app"></div>
 <div id="ui"></div>
-<div id="boot"><div><div class="t" role="status" aria-live="polite">LOADING THE CITY</div><div class="bar"><i id="bootbar"></i></div></div></div>
-<script type="module" src="./src/main.js"></script>
+<div id="boot" class="wait"><div><div class="t" role="status" aria-live="polite">LOADING THE CITY</div><div class="bar"><i id="bootbar"></i></div></div></div>
+<script>
+  // Runs without modules or a connection, so there is always something to read and to press.
+  // bootSay: a message on the boot screen; `final` when nothing is loading any more.
+  (function () {
+    var boot = document.getElementById('boot'), t = boot.querySelector('.t'), waiting = t.innerHTML, started = false;
+    window.bootSay = function (head, text, final) {
+      t.innerHTML = '<div class="say"><b></b><p></p><button type="button">RELOAD</button></div>';
+      t.querySelector('b').textContent = head;
+      t.querySelector('p').textContent = text;
+      t.querySelector('button').onclick = function () { location.reload(); };
+      boot.classList.toggle('failed', !!final);
+    };
+    window.bootFail = function () { if (!started) window.bootSay('NO CONNECTION TO THE CITY', 'Part of the game could not be downloaded. Check the connection and try again.', true); };
+    var slow = setTimeout(function () { window.bootSay('STILL ON THE WAY', 'The connection is slow. The game starts by itself as soon as it is here.'); }, 25000);
+    window.bootStarted = function () { started = true; clearTimeout(slow); boot.className = ''; t.innerHTML = waiting; };
+    // a script this browser cannot read never gets as far as reporting it
+    window.addEventListener('error', function (e) { if (!started && e.message && !boot.classList.contains('failed')) window.bootSay('COBRA CANNOT START', 'This browser could not run it. Reload the page, or try another browser.', true); });
+    if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) {
+      clearTimeout(slow);
+      window.bootSay('THIS BROWSER IS TOO OLD', 'COBRA needs a newer one. Update your browser or your device, then come back.', true);
+    }
+  })();
+</script>
+<script type="module" src="./src/main.js" onerror="bootFail()"></script>
 </body>
 </html>

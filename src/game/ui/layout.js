@@ -11,6 +11,7 @@ import { isTouchDevice } from '../../core/quality.js';
 class Layout {
   constructor() {
     this.subs = new Set();
+    this.thumbs = null; // { w, h, swap }: the corner the on-screen buttons take, from core/touch.js
     this.probe = document.createElement('div');
     this.probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
     document.body.appendChild(this.probe);
@@ -51,6 +52,13 @@ class Layout {
     st.setProperty('--logo-w', `${Math.round(this.title.w)}px`);
     st.setProperty('--logo-b', `${Math.round(this.title.y + this.title.w * 0.19)}px`);
     for (const fn of this.subs) fn(this);
+  }
+
+  /** The on-screen buttons have moved (or appeared: a laptop's first touch makes it a touch screen). */
+  setThumbs(box) {
+    this.thumbs = box;
+    this.key = '';
+    this.refresh();
   }
 
   onChange(fn) { this.subs.add(fn); fn(this); return () => this.subs.delete(fn); }

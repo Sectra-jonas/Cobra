@@ -34,9 +34,10 @@ const PADMAP = {
 // prompt labels per device, for tutorials and menus
 const GLYPHS = {
   keyboard: { move: '\u2190 \u2192', jump: 'SPACE', fire: 'J / CLICK', grenade: 'K / RIGHT-CLICK', dodge: 'SHIFT', rage: 'Q', up: '\u2191', down: '\u2193', pause: 'ESC', confirm: 'ENTER', back: 'ESC', aim: 'MOUSE' },
-  gamepad: { move: 'STICK', jump: 'A', fire: 'X / RT', grenade: 'Y / LT', dodge: 'B / RB', rage: 'LB', up: 'UP', down: 'DOWN', pause: 'START', confirm: 'A', back: 'B', aim: 'RIGHT STICK' },
-  touch: { move: 'STICK', jump: 'JUMP', fire: 'FIRE', grenade: 'GRENADE', dodge: 'DODGE', rage: 'COLD BLOOD', up: 'STICK UP', down: 'STICK DOWN', pause: 'PAUSE', confirm: 'TAP', back: 'BACK', aim: 'DRAG FIRE' },
+  gamepad: { move: 'LEFT STICK', jump: 'A', fire: 'X / RT', grenade: 'Y / LT', dodge: 'B / RB', rage: 'LB', up: 'STICK \u2191', down: 'STICK \u2193', pause: 'MENU', confirm: 'A', back: 'B', aim: 'RIGHT STICK' },
+  touch: { move: 'STICK', jump: 'JUMP', fire: 'FIRE', grenade: 'THROW', dodge: 'DODGE', rage: 'COLD', up: 'STICK \u2191', down: 'STICK \u2193', pause: 'PAUSE', confirm: 'TAP', back: 'BACK', aim: 'DRAG FIRE' },
 };
+const PS_GLYPHS = { ...GLYPHS.gamepad, jump: '\u2715', fire: '\u25a1 / R2', grenade: '\u25b3 / L2', dodge: '\u25cb / R1', rage: 'L1', pause: 'OPTIONS', confirm: '\u2715', back: '\u25cb' };
 
 // Radial dead zone with the remaining travel rescaled to 0..1, so slow walks are reachable.
 function deadzone(x, y, dz = 0.18, max = 0.95) {
@@ -175,7 +176,11 @@ class Input {
   get lastDevice() { return this.device; }
   onDevice(fn) { this.deviceSubs.add(fn); return () => this.deviceSubs.delete(fn); }
   onKey(fn) { this.listeners.push(fn); }
-  glyph(action) { return GLYPHS[this.device][action] || action.toUpperCase(); }
+  glyph(action) {
+    const ps = this.device === 'gamepad' && /dualshock|dualsense|playstation|054c/i.test(this.pad?.id || '');
+    const cross = this.device === 'touch' && settings.get('touchMove') === 'dpad' && /^(move|up|down)$/.test(action); // arrows, not a stick
+    return (ps ? PS_GLYPHS : GLYPHS[cross ? 'keyboard' : this.device])[action] || action.toUpperCase();
+  }
 
   /** For the touch layer: presses or releases an action. Presses only count during play. */
   setTouch(action, on) {
@@ -207,8 +212,8 @@ class Input {
       const [lx, ly] = deadzone(p.axes[0] || 0, p.axes[1] || 0);
       const [rx, ry] = deadzone(p.axes[2] || 0, p.axes[3] || 0, 0.3);
       const any = p.buttons.some((b) => b.pressed) || Math.hypot(lx, ly) > 0.3 || Math.hypot(rx, ry) > 0.3;
-      if (any) this.setDevice('gamepad');
       if (any || !this.pad) this.pad = p;
+      if (any) this.setDevice('gamepad'); // after the pad is known: prompts repaint with its signs
       for (const a in PADMAP) if (PADMAP[a].some((i) => p.buttons[i] && p.buttons[i].pressed)) s[a] = true;
       if (Math.abs(lx) > Math.abs(mx)) mx = lx;
       if (Math.abs(ly) > Math.abs(my)) my = ly;
