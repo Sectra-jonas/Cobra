@@ -311,7 +311,7 @@ export class Menus {
     const T = this.screen.tally, STEP = 0.42;
     T.t += dt;
     const i = Math.floor(T.t / STEP);
-    if (i !== T.i && i < T.rows.length) { T.i = i; T.rows[i].el.classList.add('in'); sound.sfx('uiMove', { pitch: 0.8 + i * 0.06 }); }
+    if (i !== T.i && i < T.rows.length) { T.i = i; T.rows[i].el.classList.add('in'); T.rows[i].el.scrollIntoView({ block: 'nearest' }); sound.sfx('uiMove', { pitch: 0.8 + i * 0.06 }); }
     T.rows.forEach((r, j) => {
       if (j > i || r.done) return;
       const k = Math.min(1, (T.t - j * STEP) / (STEP * (r.last ? 2 : 0.9))), e = 1 - (1 - k) ** 3;
@@ -340,6 +340,7 @@ export class Menus {
       if (r.n !== null) r.val.textContent = r.last ? pad6(r.n) : r.n;
       if (r.p) r.pts.textContent = worth(r.row, r.p);
     }
+    T.rows[T.rows.length - 1].el.scrollIntoView({ block: 'nearest' }); // on a low screen the list scrolls
     this.endTally(false);
     this.lock(0.15);
   }
