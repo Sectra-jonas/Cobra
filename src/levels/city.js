@@ -233,7 +233,7 @@ export default {
   ],
   music: 'city',
   ambience: 'rain',
-  enemyPool: [['thug', 4], ['knifer', 3], ['gunner', 2.2], ['granny', 1.4], ['bazooka', 1], ['biker', 0.9], ['grabber', 0.8], ['axeman', 0.6]],
+  enemyPool: [['thug', 4], ['knifer', 3], ['gunner', 2.2], ['granny', 1.4], ['bazooka', 1], ['grabber', 0.9], ['axeman', 0.9]], // bikers and bombers wait for level 2
   maxAlive: 4,
   spawnInterval: 3.4,
   safeStart: 45, // the two men at x 18 open the level, not a stray shot from the dark
@@ -469,7 +469,7 @@ export default {
     simpleProp(L, 'makeCrates', 157, 0, -0.2, { seed: 4 });
     L.checkpoint(128);
     L.crate(133); L.glass(137.4); L.drum(144); L.crate(148.5, T1); L.drum(152, T2);
-    L.encounter(140, [{ type: 'axeman', dx: 15 }, { type: 'axeman', dx: 13, delay: 0.9 }, { type: 'bomber', x: 150, y: T3 + 0.05, delay: 0.4 }]);
+    L.encounter(140, [{ type: 'axeman', dx: 15 }, { type: 'axeman', dx: 13, delay: 0.9 }, { type: 'gunner', x: 150, y: T3 + 0.05, delay: 0.4 }]);
 
     // ---------------------------------------------------------- block D: diner, water tower, bus stop
     building(L, 158, 12, T3, { style: 'stucco', seed: 12 });
@@ -498,13 +498,13 @@ export default {
     L.ingrid(173 + 2.5, T2);
     L.checkpoint(160);
     L.door(164); L.door(178); L.door(193); L.door(207);
-    L.encounter(168, [{ type: 'biker', x: 200, facing: -1 }, { type: 'gunner', x: 173, y: T1 + 0.05, delay: 0.5 }]);
+    L.encounter(168, [{ type: 'granny', dx: 16 }, { type: 'gunner', x: 173, y: T1 + 0.05, delay: 0.5 }]);
     L.crate(168.5); L.drum(180); L.glass(185); L.crate(195);
-    // second locked fight: the market is boxed in from both sides, then a bike comes through
+    // second locked fight: the market is boxed in from both sides, then an axe man comes through
     L.drum(202.8); L.drum(204.2); L.crate(214.5); L.crate(209.3, T1);
     L.encounter(205, [
       { type: 'granny', dx: 14 }, { type: 'knifer', dx: -14, delay: 1.2 },
-      { type: 'biker', x: 235, facing: -1, wave: 2 }, { type: 'grabber', dx: -14, delay: 1.5, wave: 2 }, { type: 'gunner', x: 210, y: T1 + 0.05, delay: 2.4, wave: 2 },
+      { type: 'axeman', dx: 14, wave: 2 }, { type: 'grabber', dx: -14, delay: 1.5, wave: 2 }, { type: 'gunner', x: 210, y: T1 + 0.05, delay: 2.4, wave: 2 },
       { type: 'thug', dx: 14, delay: 3.2, wave: 2 },
     ], { lock: 12, banner: 'MARKET CLOSED', sub: 'They come from both ends of the street' });
 
@@ -526,7 +526,7 @@ export default {
     L.light(244, 8, 1, '#ff3b2a', 25, 8, { pulse: 4 });
     L.checkpoint(220);
     L.crate(219); L.drum(228.6); L.crate(243.5, T1); L.drum(239, T1);
-    L.encounter(226, [{ type: 'bomber', x: 244, y: T2 + 0.05 }, { type: 'axeman', dx: 16, delay: 0.6 }, { type: 'knifer', dx: -14, delay: 1.5 }]);
+    L.encounter(226, [{ type: 'bazooka', x: 244, y: T2 + 0.05 }, { type: 'axeman', dx: 16, delay: 0.6 }, { type: 'knifer', dx: -14, delay: 1.5 }]);
 
     // ---------------------------------------------------------- block F: final street fight
     building(L, 248, 16, 12.8, { style: 'brick', seed: 17 });

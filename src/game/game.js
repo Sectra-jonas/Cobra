@@ -372,7 +372,8 @@ export class Game {
       { at: 36, when: () => near(12) && Math.abs(P.body.vx) > 4, text: () => `${K('down') === '[↓]' ? 'PRESS' : 'PULL'} ${K('down')} AT A RUN TO SLIDE INTO THEIR LEGS`, dur: 3.4 },
     ];
     if (index === 1) return [
-      { at: 4, text: () => 'MIX YOUR MOVES — VARIETY RAISES YOUR STYLE RANK', dur: 3.4 },
+      { at: 0.5, now: true, when: () => this.enemies.some((e) => e.alive && e.bike && (P.body.x - e.body.x) * e.facing > 8), text: () => `ENGINES — ${press()} ${K('jump')} TO LET THE BIKE PASS UNDER YOU`, dur: 3.2 },
+      { at: 12, text: () => 'MIX YOUR MOVES — VARIETY RAISES YOUR STYLE RANK', dur: 3.4 },
       { at: 8, when: () => this.enemies.some((e) => e.armor > 0 && Math.abs(e.body.x - P.body.x) < 9), text: () => 'SCALE PLATING — GRENADES CRACK IT FASTEST' },
       rage,
     ];
