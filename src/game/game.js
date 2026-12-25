@@ -1070,7 +1070,7 @@ export class Game {
     let target = null, kind = null;
     const ing = this.ingrid;
     if ((ing.state === 'waiting' || ing.state === 'carried') && Math.abs(ing.body.x - fx) > half - 1) { target = ing.body; kind = 'heart'; }
-    else if (this.exitOpen && Math.abs(this.builder.exitX - fx) > half - 1) { target = { x: this.builder.exitX, y: 1 }; kind = 'exit'; }
+    else if (this.exitOpen && !this.bossStarted && Math.abs(this.builder.exitX - fx) > half - 1) { target = { x: this.builder.exitX, y: 1 }; kind = 'exit'; }
     if (target) {
       const s = this.camRig.toScreen(new THREE.Vector3(target.x, target.y + 1.2, 0), w, h);
       this.hud.arrow(kind, s.x, s.y, w, h);
