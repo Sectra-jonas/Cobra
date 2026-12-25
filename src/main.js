@@ -85,7 +85,7 @@ async function toTitle(fromIntro = false) {
     hud.show(false);
     await loading.show(levels[0], 'BACK TO THE STREETS');
     try {
-      await game.loadLevel(0);
+      if (!await game.loadLevel(0)) return; // a newer load has taken over
       director.attach();
       // the title's logo lights need their own shader variants: build them now, drawn black
       renderer.fade = 1;
@@ -126,7 +126,7 @@ async function loadAndPlay(index) {
   renderer.letterbox = 0;
   director.detach();
   const score = game.score;
-  try { await game.loadLevel(index); } catch (e) { loadFailed(e, () => { game.score = score; loadAndPlay(index); }); return; }
+  try { if (!await game.loadLevel(index)) return; } catch (e) { loadFailed(e, () => { game.score = score; loadAndPlay(index); }); return; }
   game.score = score;
   game.player.scripted = false;
   game.player.control = true;

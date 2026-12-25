@@ -109,13 +109,15 @@ export class Game {
   // After a lost WebGL context three.js uploads geometry and textures again by itself; only what
   // was rendered on the GPU (the environment map) must be remade. True = play can go on.
   async restoreGpu() {
+    if (this.state === 'play') this.togglePause(); // a gamepad can resume behind the message
     if (!this.scene || this.loading || this.state !== 'paused') return false;
+    const loadId = this.loadId;
     this.loading = true; // nothing is drawn until the textures are back
     try {
       this.envRT = makeEnvMap(this.renderer.gl, this.def.env || {}); // the old one went with the context
       this.scene.environment = this.envRT.texture;
       await this.warmGpu([], []);
-    } finally { this.loading = false; }
+    } finally { if (loadId === this.loadId) this.loading = false; } // or a level load has taken over
     return true;
   }
 
@@ -160,11 +162,14 @@ export class Game {
   get combo() { return this.style ? this.style.mult : 1; }
 
   // ------------------------------------------------------------ loading
+  /** Builds a level. Resolves to its definition, or to null when a newer load has taken over. */
   async loadLevel(index) {
-    await this.propsPromise;
-    this.dispose();
-    this.loading = true;
     const loadId = this.loadId = (this.loadId || 0) + 1;
+    this.loading = true;
+    await this.propsPromise;
+    await this.warming; // an older load hands the pooled models back first
+    if (loadId !== this.loadId) return null;
+    this.dispose();
     // Building a level takes seconds. Between its parts the page gets to draw and take input;
     // false: another load has started meanwhile.
     const next = async (done) => { this.onProgress?.(done); await breathe(); return loadId === this.loadId; };
@@ -271,11 +276,11 @@ export class Game {
     this.wet = def.wet ? new WetGround(this.renderer.gl, { strength: def.wet.strength ?? 0.85, coverage: def.wet.coverage ?? 0.55, rain: def.rain ? 1 : 0, scale: tier.reflections }) : null;
 
     // build
-    if (!await next(0.02)) return def;
+    if (!await next(0.02)) return null;
     const L = new LevelBuilder(this, def, this.props || {});
     this.builder = L;
     def.build(L, this);
-    if (!await next(0.1)) return def;
+    if (!await next(0.1)) return null;
     if (L.missing.size) console.warn('[cobra] missing props:', [...L.missing].join(', '));
     this.nav = new Nav(this.world);
     if (def.accents) scene.add(buildAccents(this.world, L, def.accents));
@@ -285,17 +290,17 @@ export class Game {
     // ambient life
     this.traffic = def.traffic ? new Traffic(this, def.traffic) : null;
     this.heli = def.helicopter ? new Helicopter(this, def.helicopter) : null;
-    if (!await next(0.12)) return def;
+    if (!await next(0.12)) return null;
 
     // actors
     this.player = new Player(this);
     this.player.reset(true);
     this.player.spawnAt(def.start.x, def.start.y);
     this.checkpoint = { x: def.start.x, y: def.start.y };
-    if (!await next(0.13)) return def;
+    if (!await next(0.13)) return null;
     this.ingrid = new Ingrid(this);
     this.ingrid.setSpots(L.ingridSpots);
-    if (!await next(0.14)) return def;
+    if (!await next(0.14)) return null;
     this.ingridTrigger = def.ingridTrigger ?? def.length * 0.3;
     for (const b of L.burgers) this.pickups.push(new Pickup(this, 'burger', b.x, b.y, { weapon: b.weapon }));
     for (const p of L.pickups) this.pickups.push(new Pickup(this, p.kind, p.x, p.y));
@@ -308,11 +313,11 @@ export class Game {
     this.camRig.snap(def.start.x, def.start.y);
     this.renderer.setGrade(def.grade || {});
     this.hud.update(0, this.hudState());
-    if (!await next(0.15)) return def;
+    if (!await next(0.15)) return null;
     const foes = prewarmEnemies(this, def.boss ? SUMMONS : []);
-    if (!await next(0.2)) return def;
+    if (!await next(0.2)) return null;
     await this.warmGpu([...foes.extra, ...(this.traffic?.pool || []), projectileWarmSet(), pickupWarmSet()], [...foes.rigs, this.ingrid.rig]);
-    if (loadId !== this.loadId) return def;
+    if (loadId !== this.loadId) return null;
     this.loading = false;
     this.state = 'play';
     this.tipT = 0;
@@ -379,7 +384,13 @@ export class Game {
   // the scene during play; `rigs` also get their fade-out (transparent) variants compiled.
   // While the driver compiles, this thread computes the textures a slice at a time, and those
   // only the level before this one used leave the GPU.
-  async warmGpu(extra, rigs) {
+  warmGpu(extra, rigs) {
+    const run = this.warmUp(extra, rigs);
+    this.warming = run.catch(() => {}); // the caller hears about errors
+    return run;
+  }
+
+  async warmUp(extra, rigs) {
     const R = this.renderer, gl = R.gl, scene = this.scene, cam = this.camRig.cam;
     const loadId = this.loadId, wanted = () => loadId === this.loadId;
     const t0 = performance.now();
