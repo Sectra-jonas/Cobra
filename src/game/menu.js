@@ -75,7 +75,7 @@ export class Menus {
       if (this.mode && !e.ctrlKey && !e.metaKey && !e.altKey && ['Enter', 'NumpadEnter', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.code)) e.preventDefault();
     };
     // a press beside the items (or the late half of the tap that opened the screen) keeps the selection
-    window.addEventListener('mousedown', (e) => { if (this.mode && !e.target.closest?.('button, a, input, [tabindex]')) e.preventDefault(); });
+    window.addEventListener('mousedown', (e) => { if (this.mode && (this.pressedOn !== this.screen || !e.target.closest?.('button, a, input, [tabindex]'))) e.preventDefault(); });
     window.addEventListener('keydown', own);
     window.addEventListener('keyup', own);
     input.onDevice?.(() => this.paintHints());
