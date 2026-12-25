@@ -73,6 +73,7 @@ export class CameraRig {
     const f = framing(a, touch && Math.min(w, h) < 600, touch);
     this.dist = f.dist;
     this.baseFov = f.fov;
+    this.keepIn = touch ? 0.56 : 0.74;  // how far from the middle he may get, in half-widths
     // lens shift that puts the ground line at the wanted height
     const halfH = Math.tan(degToRad(f.fov / 2)) * f.dist;
     this.shift = 0.5 + 0.5 * this.lookY / halfH - f.ground;
@@ -133,7 +134,9 @@ export class CameraRig {
       else if (target.y < this.groundY - 1.5) this.groundY = target.y + 1.5;
       else if (target.y > this.groundY + 4.5) this.groundY = target.y - 4.5;
       const lo = this.minX + halfW, hi = this.maxX - halfW;
-      const fx = lo > hi ? (this.minX + this.maxX) / 2 : clamp(this.anchor + this.lead, lo, hi);
+      let fx = lo > hi ? (this.minX + this.maxX) / 2 : clamp(this.anchor + this.lead, lo, hi);
+      // the bounds may never push him to the edge of the picture (or under the thumb buttons)
+      fx = clamp(fx, target.x - halfW * this.keepIn, target.x + halfW * this.keepIn);
       const fy = Math.max(this.minY, this.groundY + this.leadY);
       const ey = fy - this.focus.y;
       this.focus.x += (fx - this.focus.x) * (instant ? 1 : damp(5, dt));
