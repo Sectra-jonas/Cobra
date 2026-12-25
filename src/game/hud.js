@@ -204,6 +204,8 @@ const CSS = `
 [data-layout=land] .h-toast { bottom: calc(var(--in-bottom) + 48px); font-size: ${type(17, 13)}; max-width: min(320px, 38vw); }
 [data-layout=land] .h-loc, [data-layout=port] .h-loc { left: 0; right: 0; bottom: auto; text-align: center; font-size: 14px; }
 [data-layout=land] .h-loc { top: 78px; }
+:is([data-layout=land], [data-layout=port]) .h-loc::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: min(400px, 100vw); height: 210%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(3,4,10,.66), rgba(3,4,10,.4) 55%, transparent); }
+:is([data-layout=land], [data-layout=port]) .h-loc small { font-size: max(12px, .8em); letter-spacing: .14em; color: #ffc4c4; text-shadow: 0 1px 2px #000, 0 0 3px #000, 0 0 10px #000, 0 0 16px #000; }
 /* ---- phone upright: everything in the top strip, the lower screen belongs to the thumbs */
 [data-layout=port] .h-vit { grid-template-columns: ${u(40)} auto; column-gap: ${u(7)}; }
 [data-layout=port] .h-burger { width: ${u(40)}; height: ${u(40)}; }
