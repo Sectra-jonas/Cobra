@@ -65,6 +65,7 @@ body[data-mode="game"][data-device="touch"] .tc { opacity: calc(var(--to, .85) *
 .tc svg .k { fill: none; stroke: rgba(8,10,20,.62); stroke-width: 2.2; }
 .tc .ico { transition: transform .3s; }
 .tc .lbl { inset: auto -8px 13% -8px; border-radius: 0; text-align: center; font: 500 max(11px, calc(var(--d) * .165))/1 var(--font-display, sans-serif); letter-spacing: .05em; text-indent: .05em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); opacity: 0; transition: opacity .3s; }
+#touch.tablet .lbl { bottom: 10%; font-size: max(14px, calc(var(--d) * .165)); } /* read from further away */
 .tc-btn.learn .lbl { opacity: .95; }
 .tc-btn.learn .ico { transform: translateY(-9%) scale(.86); }
 .tc-fire .face { background: radial-gradient(circle at 50% 22%, rgba(255,150,180,.42), rgba(196,20,74,.38) 50%, rgba(70,2,30,.5) 100%); border-color: rgba(255,160,190,.75); }
@@ -254,6 +255,7 @@ class TouchControls {
     const far = portrait ? w - (CLUSTER_W + 4) * s - safe.r - edge : w * 0.46;
     this.zone = { x0: swap ? w - far : 0, x1: swap ? w : far, y0: portrait ? h * 0.5 : safe.t + 64 };
     this.root.style.setProperty('--to', settings.get('touchOpacity'));
+    this.root.classList.toggle('tablet', tablet);
     this.restStick(false);
     // the corner the buttons take, measured from the edges of the screen; `w` is the reach of
     // the topmost one, which is what anything beside the cluster has to clear
