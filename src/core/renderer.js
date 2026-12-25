@@ -2,7 +2,7 @@
 // screen effects the game triggers. The passes themselves live in post/ (see post/chain.js).
 import * as THREE from 'three';
 import { settings } from './settings.js';
-import { TIERS, resolveQuality, detectTier } from './quality.js';
+import { TIERS, resolveQuality, detectTier, ratioCap } from './quality.js';
 import { PostChain } from './post/chain.js';
 import { FrameGovernor } from './post/governor.js';
 import { guardContext } from './post/contextloss.js';
@@ -92,12 +92,12 @@ export class Renderer {
     this.gl.shadowMap.type = tier.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.composer.configure(tier);
     const dpr = window.devicePixelRatio || 1;
-    this.maxPixelRatio = Math.min(dpr, tier.maxPixelRatio);
+    this.maxPixelRatio = ratioCap(tier, this.width, this.height, dpr);
     this.governor.configure({
       min: tier.minPixelRatio,
       max: this.maxPixelRatio,
       // start a little under the cap: a clean first impression beats a sharp but stuttering one
-      start: Math.min(this.maxPixelRatio, tier.tier >= 3 ? 2 : tier.tier === 2 ? 1.5 : 1.25),
+      start: Math.max(this.maxPixelRatio * 0.8, Math.min(this.maxPixelRatio, tier.tier >= 3 ? 2 : tier.tier === 2 ? 1.5 : 1.25)),
       optional: 3,
     });
     this.pixelRatio = this.governor.ratio;
@@ -141,13 +141,13 @@ export class Renderer {
     // The canvas keeps a fixed resolution while the scene's adapts: the final pass upscales and
     // sharpens, and draws grain and letterbox at full sharpness. It is cheap enough to give small
     // tiers more canvas than scene.
-    const dpr = window.devicePixelRatio || 1, cap = Math.min(dpr, this.quality.maxPixelRatio);
+    const dpr = window.devicePixelRatio || 1, cap = ratioCap(this.quality, w, h, dpr);
     if (cap !== this.maxPixelRatio) { // browser zoom, or a window dragged to another monitor
       this.maxPixelRatio = cap;
       this.governor.limit(this.quality.minPixelRatio, cap);
       this.pixelRatio = this.governor.ratio;
     }
-    this.canvasRatio = Math.min(dpr, Math.max(this.quality.maxPixelRatio, 1.5));
+    this.canvasRatio = Math.min(dpr, Math.max(cap, 1.5));
     const cw = Math.max(1, Math.floor(w * this.canvasRatio)), ch = Math.max(1, Math.floor(h * this.canvasRatio));
     const canvas = this.gl.domElement;
     if (canvas.width !== cw || canvas.height !== ch) {
