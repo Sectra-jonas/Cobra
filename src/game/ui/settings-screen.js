@@ -24,6 +24,7 @@ const groups = (ctx) => [
   ['video', 'GRAPHICS', [
     { key: 'quality', label: 'QUALITY', text: 'Resolution changes now. Lights, shadows and effects change when the next level loads.', options: [['auto', 'AUTO'], ['low', 'LOW'], ['medium', 'MED'], ['high', 'HIGH'], ['ultra', 'ULTRA']] },
     ctx.canFullscreen && { id: 'fullscreen', label: 'FULL SCREEN', text: 'Fills the whole display.', get: ctx.isFullscreen, set: ctx.setFullscreen },
+    ctx.homeScreen && { note: 'Full screen on an iPhone: open the Share menu, choose Add to Home Screen and start the game from there.' },
     { id: 'c64', label: 'C64 MODE', text: '320 x 200 pixels in 16 colours, as in 1986. F2 switches it any time.', get: ctx.isC64, set: ctx.setC64 },
     { key: 'fps', label: 'FRAME RATE', text: 'Shows frames per second in a corner.' },
   ]],
@@ -47,7 +48,7 @@ const groups = (ctx) => [
 ].map(([id, label, rows]) => ({ id, label, rows: rows.filter(Boolean) }));
 
 export class SettingsScreen {
-  /** ctx: { canFullscreen, isFullscreen(), setFullscreen(on), isC64(), setC64(on) } */
+  /** ctx: { canFullscreen, homeScreen, isFullscreen(), setFullscreen(on), isC64(), setC64(on) } */
   constructor(ctx) {
     this.ctx = ctx;
     this.tab = 'game';

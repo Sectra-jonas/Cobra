@@ -43,6 +43,7 @@ export class Menus {
     this.lockEnd = 0;
     this.settings = new SettingsScreen({
       canFullscreen: !!platform?.canFullscreen?.(),
+      homeScreen: !!(platform?.isIOS && !platform.canFullscreen?.() && !platform.isStandalone?.()),
       isFullscreen: () => !!platform?.isFullscreen?.(),
       setFullscreen: (on) => platform?.toggleFullscreen?.(on),
       isC64: () => this.renderer.c64,
@@ -359,7 +360,7 @@ export class Menus {
     if (this.mode !== 'name' || this.busy || e.ctrlKey || e.metaKey) return;
     if (/^[a-zA-Z0-9 ]$/.test(e.key)) this.type(e.key.toUpperCase());
     else if (e.key === 'Backspace') this.erase();
-    else if ((e.key === 'Enter') && !e.repeat) this.submitName();
+    else if (e.key === 'Enter' && !e.repeat) { this.submitName(); input.setMode('menu'); } // spent: the table must not take it too
   }
 
   // ---------------------------------------------------------------- input
