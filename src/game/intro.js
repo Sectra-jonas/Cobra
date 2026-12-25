@@ -33,7 +33,7 @@ const LOGO_W = 3.96; // width of the logo model at scale 1
 const CSS = `
 .intro-text { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 8; }
 .intro-text .box { font-family: var(--font-type); color: #e8e4da; font-size: clamp(15px, min(2.1vw, 4.6vh), 34px); letter-spacing: .08em; line-height: 1.75; text-shadow: 0 0 10px rgba(255,255,255,.18); max-width: min(92vw, 40em); padding-inline: 16px; }
-[data-layout=port] .intro-text .box { font-size: clamp(14px, 4.1vw, 19px); letter-spacing: .04em; line-height: 1.55; width: 100%; padding-inline: 24px; }
+[data-layout=port] .intro-text .box { font-size: clamp(14px, 4.1vw, 19px); letter-spacing: .04em; line-height: 1.55; width: 100%; box-sizing: border-box; padding-inline: 24px; }
 [data-layout=port] .intro-text .box .ln { margin-bottom: .5em; min-height: 1.1em; }
 .intro-text .box .ln { min-height: 1.75em; white-space: pre-wrap; }
 .intro-text .box .ln.red { color: #ff4a4a; text-shadow: 0 0 14px rgba(255,40,40,.5); }
@@ -41,7 +41,7 @@ const CSS = `
 @keyframes cblink { 50% { opacity: 0; } }
 .tagline { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; font-family: var(--font-display); letter-spacing: .3em; padding-left: .3em; line-height: 1; color: #f3f1ea; opacity: 0; transition: opacity .6s; text-shadow: 0 1px 4px rgba(0,0,0,.9), 0 0 18px rgba(255,60,90,.55); pointer-events: none; z-index: 8; }
 .tagline.on { opacity: 1; }
-.tagline b { color: #ff5c69; font-weight: 600; }
+.tagline b { color: #ff6b78; font-weight: 600; }
 .tagline.title { letter-spacing: .18em; padding-left: .18em; left: var(--logo-x); right: auto; transform: translateX(-50%); }
 .laserdot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, #ff2a1a 30%, rgba(255,0,0,.35) 60%, transparent 72%); box-shadow: 0 0 40px 12px rgba(255,20,10,.55); opacity: 0; transform: scale(.4); transition: opacity .15s; pointer-events: none; z-index: 9; }
 .skiphint { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); font-family: var(--font-mono); font-size: 13px; letter-spacing: .2em; color: rgba(255,255,255,.72); text-shadow: 0 1px 3px #000; z-index: 9; pointer-events: none; }

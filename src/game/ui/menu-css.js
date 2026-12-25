@@ -7,6 +7,8 @@ const land = '[data-layout=land]', port = '[data-layout=port]';
 export const MENU_CSS = `
 /* phones widen the page to fit whatever sticks out of it */
 #ui { overflow: hidden; }
+/* the thumb controls belong to play only */
+body:not([data-mode=game]) .touch { visibility: hidden; }
 .menu, .loading { font-family: var(--font-display); color: var(--fg); line-height: 1; }
 .menu *, .loading * { box-sizing: border-box; }
 .menu svg, .loading svg { display: block; width: 100%; height: 100%; }
@@ -32,9 +34,9 @@ export const MENU_CSS = `
 /* ---- title */
 .m-main { position: absolute; inset: 0; }
 .m-main::before { content: ''; position: absolute; pointer-events: none; }
-[data-title=left] .m-main::before { left: 0; top: calc(var(--logo-b) - ${u(10)}); bottom: 0; width: 62vw; background: linear-gradient(90deg, rgba(3,4,10,.88), rgba(3,4,10,.62) 45%, transparent); -webkit-mask-image: linear-gradient(180deg, transparent, #000 ${u(70)}); mask-image: linear-gradient(180deg, transparent, #000 ${u(70)}); }
+[data-title=left] .m-main::before { left: 0; top: calc(var(--logo-b) - ${u(50)}); bottom: 0; width: 62vw; background: linear-gradient(90deg, rgba(3,4,10,.88), rgba(3,4,10,.62) 45%, transparent); -webkit-mask-image: linear-gradient(180deg, transparent, #000 ${u(60)}); mask-image: linear-gradient(180deg, transparent, #000 ${u(60)}); }
 [data-title=split] .m-main::before { right: 0; top: 0; bottom: 0; width: 60vw; background: linear-gradient(270deg, rgba(3,4,10,.9), rgba(3,4,10,.7) 60%, transparent); }
-[data-title=center] .m-main::before { inset: var(--logo-b) 0 0; background: linear-gradient(180deg, transparent, rgba(3,4,10,.72) ${u(90)}, rgba(3,4,10,.9)); }
+[data-title=center] .m-main::before { inset: calc(var(--logo-b) - ${u(56)}) 0 0; background: linear-gradient(180deg, transparent, rgba(3,4,10,.74) ${u(64)}, rgba(3,4,10,.82) 60%, rgba(3,4,10,.5)); }
 .m-main .m-list { position: absolute; }
 [data-title=left] .m-main .m-list { left: calc(var(--in-left) + ${u(18)}); top: calc(var(--logo-b) + ${u(50)}); }
 [data-title=split] .m-main .m-list { left: 55vw; right: var(--in-right); top: 0; bottom: 0; justify-content: center; }

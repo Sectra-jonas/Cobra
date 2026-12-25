@@ -352,6 +352,7 @@ export class HUD {
     this.pop = 0;
 
     layout.onChange((l) => this.resize(l));
+    settings.on('touchScale', () => this.resize(layout));
     input.onDevice?.(() => this.keys());
     this.keys();
   }
@@ -363,11 +364,9 @@ export class HUD {
   resize(l) {
     // where off-screen pointers may sit: clear of the strip on top and of the thumbs below
     const port = l.kind === 'port', phone = port || l.kind === 'land';
-    this.edge = {
-      l: l.left + 42, r: l.right + 42,
-      t: l.top + (port ? 96 : phone ? 60 : 92 * l.u) + 34,
-      b: l.touch ? (port ? l.h * 0.38 : Math.min(l.h * 0.56, 300)) + 34 + l.safe.b : 110 * l.u,
-    };
+    const t = l.top + (port ? 96 : phone ? 60 : 92 * l.u) + 34;
+    const thumbs = Math.max(port ? l.h * 0.38 : 0, 240 * settings.get('touchScale')) + 32 + l.bottom;
+    this.edge = { l: l.left + 42, r: l.right + 42, t, b: l.touch ? Math.min(thumbs, l.h - t - 8) : 110 * l.u };
     if (this.said) this.fit(...this.said);
   }
 
