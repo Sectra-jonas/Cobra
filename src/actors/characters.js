@@ -21,7 +21,7 @@ const SPECS = {
     height: 1.8, female: true, build: { shoulders: 0.96, chest: 0.94, arms: 0.9, legs: 1.05, hips: 1.0 }, bust: 0.9,
     skin: '#ebc3a6', hair: '#efdca4', hairStyle: 'big', brows: '#9a7a52', eyes: '#4d7398',
     lips: '#b8283f', makeup: true, eyeshadow: '#6a7fa8', face: { jaw: 0.95, chin: 1.05, nose: 0.82, cheek: 1.2, lips: 1.1, width: 1.02 },
-    dress: '#f1ece8', dressLength: 0.46, heels: true, footwear: 'pump', shoes: '#a81c34', top: null, topSleeves: 'none',
+    dress: '#b9aea6', dressLength: 0.46, heels: true, footwear: 'pump', shoes: '#a81c34', top: null, topSleeves: 'none',
     necklace: true, seed: 11,
   },
   slasher: {
