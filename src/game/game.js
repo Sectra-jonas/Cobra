@@ -425,7 +425,9 @@ export class Game {
     for (const p of this.prams) if (p.alive) out.push(p);
     for (const p of this.destructibles.list) if (p.alive) out.push(p);
     if (this.boss && this.boss.alive) out.push(this.boss);
-    if (this.ingrid && (this.ingrid.state === 'following' || this.ingrid.state === 'waiting')) out.push(this.ingrid);
+    // Ingrid can be hit while she waits in view, never while she follows on Cobra's heels
+    const ing = this.ingrid;
+    if (ing && ing.state === 'waiting' && Math.abs(ing.body.x - this.camRig.focus.x) < this.camRig.visibleHalfWidth()) out.push(ing);
     return out;
   }
 
@@ -1110,6 +1112,7 @@ export class Game {
   togglePause() {
     if (this.state === 'play') {
       this.state = 'paused';
+      if (this.player.cock >= 0) this.player.cancelAction(); // pausing lets go of every button: not a throw
       this.hud.$?.('h-banner')?.classList.remove('on');
       sound.setMuffle(0.85);
       sound.sfx('pause');
