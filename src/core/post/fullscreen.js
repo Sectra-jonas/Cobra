@@ -67,6 +67,13 @@ export function draw(gl, material, target) {
   gl.autoClear = auto;
 }
 
+/** Builds the programs of full-screen materials ahead of their first use. Resolves when linked. */
+export function compile(gl, materials) {
+  const scene = new THREE.Scene();
+  for (const m of materials) scene.add(new THREE.Mesh(triangle, m));
+  return gl.compileAsync(scene, camera);
+}
+
 export function target(w, h, type, { format = THREE.RGBAFormat, filter = THREE.LinearFilter, name = '' } = {}) {
   const rt = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), {
     type, format, minFilter: filter, magFilter: filter, depthBuffer: false, generateMipmaps: false,

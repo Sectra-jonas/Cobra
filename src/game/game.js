@@ -396,7 +396,7 @@ export class Game {
     };
     const fade = R.fade;
     try {
-      const compiled = compile();
+      const compiled = Promise.all([compile(), R.composer.compile?.()]);
       const textures = texturesIn(scene, gl);
       for (const t of this.textures) textures.add(t); // after a lost context: what is pooled as well
       this.textures = textures;
