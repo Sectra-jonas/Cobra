@@ -53,7 +53,11 @@ export class Menus {
     platform?.onFullscreenChange?.(() => { if (this.mode === 'settings') this.settings.refresh(this.el); });
 
     const el = this.el;
+    // A finger may still be down when a screen opens (the tap that skipped the intro): its click then
+    // lands on whatever appeared under it. Only a press that began on this screen counts.
+    window.addEventListener('pointerdown', () => { this.pressedOn = this.screen; }, true);
     el.addEventListener('click', (e) => {
+      if (e.detail && this.pressedOn !== this.screen) return; // detail 0: keyboard, pad or a screen reader
       const t = e.target.closest('[data-act]');
       if (t && !this.busy) this.act(t.dataset.act, t.dataset.v, t);
       else if (!t && this.screen?.tally) this.skipTally();

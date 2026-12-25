@@ -278,7 +278,7 @@ window.addEventListener('pointerdown', () => beginIntro());
 // ------------------------------------------------------------------ loop
 
 // What the on-screen controls show: one object, refilled every frame.
-const ctx = { rage: 0, rageActive: false, grenades: 0, dodge: 1, weapon: 'headbutt', nearLadder: false };
+const ctx = { rage: 0, rageActive: false, grenades: 0, dodge: 1, weapon: 'headbutt', nearLadder: false, cinematic: false };
 function feedTouch() {
   const P = game.player;
   if (!touch || !P?.body) return;
@@ -288,6 +288,7 @@ function feedTouch() {
   ctx.dodge = P.dodgeReady ?? 1;
   ctx.weapon = P.weapon;
   ctx.nearLadder = !!(P.body.climbing || game.world?.ladderAt?.(P.body.x, P.body.y + 0.1, 0.5));
+  ctx.cinematic = game.state !== 'play' || renderer.letterbox > 0.5; // a scene inside the level: clear the picture
   touch.setContext(ctx);
 }
 
