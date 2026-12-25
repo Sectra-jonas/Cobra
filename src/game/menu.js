@@ -314,7 +314,7 @@ export class Menus {
 
   /** Something failed to load: say so and offer a way out instead of a black screen. */
   error(text, retry) {
-    this.open('error', this.sheet('THAT DID NOT LOAD', `<p class="over">${esc(text)}</p>`, { cls: 'slim', back: false, foot: `${btn('reload', 'RELOAD PAGE', { cls: 'alt' })}${retry ? btn('go', 'TRY AGAIN') : ''}` }), { go: retry, hints: [] });
+    this.open('error', this.sheet('THAT DID NOT LOAD', `<p class="over">${esc(text)}</p>`, { cls: 'slim', back: false, foot: `${btn('reload', 'RELOAD PAGE', { cls: 'alt' })}${retry ? btn('go', 'TRY AGAIN', { icon: 'next' }) : ''}` }), { go: retry, focus: retry ? '[data-act=go]' : undefined, hints: [] });
   }
 
   // ---------------------------------------------------------------- name entry
