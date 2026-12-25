@@ -67,8 +67,8 @@ export class Boss {
   wake() { this.setState('intro'); }
 
   hit(dmg, info = {}) {
-    if (!this.alive || this.state === 'dormant' || this.state === 'intro' || this.state === 'finale') return;
     const g = this.game, b = this.body;
+    if (!this.alive || g.state === 'gameover' || this.state === 'dormant' || this.state === 'intro' || this.state === 'finale') return;
     const kind = info.kind || 'melee', mine = info.owner !== 'enemy' && info.owner !== 'prop';
     const x = info.x ?? b.x, y = info.y ?? b.y + 1.4;
     if (this.state === 'call') {
