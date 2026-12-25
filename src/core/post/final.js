@@ -187,20 +187,23 @@ void main() {
   vec3 t = sceneAt(uv);
 
   // zoom punch and speed: a blur that grows away from the centre, so the hero stays readable
+  float still = 1.0;
   if (uZoom > 0.0 || uSpeed.x > 0.0) {
     float side = smoothstep(0.24, 0.5, abs(dc.x));
-    vec2 v = dc * uZoom + vec2(dc.x * side * uSpeed.x * 0.09, 0.0);
+    vec2 v = dc * uZoom * smoothstep(0.02, 0.22, r2) + vec2(dc.x * side * uSpeed.x * 0.08, 0.0);
     float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 sum = vec3(0.0);
     for (int i = 0; i < 6; i++) sum += S(uv - v * (float(i) + j) / 6.0);
-    t = mix(t, sum / 6.0, smoothstep(0.0, 0.003, length(v)));
+    still = 1.0 - smoothstep(0.0, 0.004, length(v));
+    t = mix(sum / 6.0, t, still);
   }
 
   // chromatic aberration, none in the middle of the picture
   float ca = uCA * (1.0 + r2 * 4.0) * smoothstep(0.01, 0.12, r2) + uDamage * 0.004 + chroma * 0.35;
   if (ca * sqrt(r2) > uTexel.y * 0.3) {
-    t.r += S(uv + dc * ca).r - S(uv).r;
-    t.b += S(uv - dc * ca).b - S(uv).b;
+    vec3 m = S(uv);
+    t.r += (S(uv + dc * ca).r - m.r) * still;
+    t.b += (S(uv - dc * ca).b - m.b) * still;
     t = clamp(t, 0.0, 0.9846);
   }
   vec3 col = iT(t);
@@ -230,7 +233,7 @@ void main() {
   // Cold Blood: the world goes to cold steel, a touch brighter so shapes read; reds become embers
   if (uRage > 0.0) {
     float g = luma(col);
-    float red = smoothstep(0.62, 0.3, max(col.g, col.b * 0.8) / max(col.r, 1e-3)) * smoothstep(0.08, 0.3, col.r);
+    float red = smoothstep(0.44, 0.2, max(col.g, col.b * 0.8) / max(col.r, 1e-3)) * smoothstep(0.08, 0.3, col.r);
     vec3 cold = g * vec3(0.84, 1.02, 1.2) * (1.12 - 0.12 * g) + vec3(0.004, 0.010, 0.020);
     vec3 ember = vec3(col.r * 1.25, max(col.g, col.r * 0.2) * 0.8, col.b * 0.45);
     col = mix(col, mix(cold, ember, red), uRage * 0.9);

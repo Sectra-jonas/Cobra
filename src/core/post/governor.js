@@ -31,6 +31,14 @@ export class FrameGovernor {
     this.reset(1500);
   }
 
+  /** New limits without a fresh start (browser zoom, another monitor). */
+  limit(min, max) {
+    this.max = max;
+    this.min = Math.min(min, max);
+    this.ratio = Math.min(max, Math.max(this.min, this.ratio));
+    this.reset();
+  }
+
   /** Forget the current measurements (level load, tab switch, resize); ignore the next `settle` ms. */
   reset(settle = 800) {
     this.win = [];

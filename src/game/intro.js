@@ -317,6 +317,7 @@ export class Director {
   }
 
   setLogoVisible(v) {
+    this.game.renderer.depthFx = v ? 0 : 1; // the logo has no depth: no depth of field through it
     for (const L of this.logo.userData.letters) L.mesh.visible = v;
     this.logo.userData.line.visible = v;
     this.logo.userData.line2.visible = v;

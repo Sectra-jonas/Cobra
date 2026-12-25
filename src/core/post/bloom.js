@@ -120,7 +120,7 @@ export class Bloom {
   setSize(w, h, scale) {
     const bh = Math.max(64, Math.min(540, Math.round(h * 0.5 * scale)));
     let lw = Math.max(16, Math.round(bh * w / h)), lh = bh, n = 0;
-    while (n < 8 && Math.min(lw, lh) >= 4) {
+    while (n < 8 && Math.min(lw, lh) >= 6) {
       if (!this.levels[n]) this.levels[n] = target(lw, lh, this.type, { name: 'post.bloom' + n });
       this.levels[n].setSize(lw, lh);
       n++;

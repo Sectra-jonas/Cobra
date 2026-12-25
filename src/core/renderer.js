@@ -13,7 +13,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v || 0));
 const CALM_FLASH = 0.12;
 
 // Looks a level may tune in its `grade` on top of the classic fields.
-const LOOK = { ao: 0.9, dof: 1, shafts: 0.5, streaks: 0.22, halation: 0.35 };
+const LOOK = { ao: 0.9, dof: 1, shafts: 0.5, streaks: 0.14, halation: 0.35 };
 
 export class Renderer {
   constructor(container) {
@@ -39,6 +39,7 @@ export class Renderer {
     this.zoomPunch = 0;
     this.shocks = Array.from({ length: SHOCKS }, () => ({ x: 0, y: 0, t: 1, dur: 1, amount: 0 }));
     this.beat = 0;
+    this.wantDepthFx = 1;
     // smoothed screen states: [current, wanted]
     this.state = { speed: [0, 0], rage: [0, 0], low: [0, 0] };
     this.flashes = settings.get('flashes');
@@ -53,7 +54,7 @@ export class Renderer {
     this.onContextRestored = null;  // rebuild GPU-only data; return true to play on
 
     this.measure();
-    this.setGrade(LOOK);
+    this.setGrade({ exposure: 1 });
     this.applyQuality();
     settings.on('quality', (v) => this.applyQuality(v === 'auto' ? detectTier(r.getContext()) : v));
     settings.on('flashes', (v) => { this.flashes = v; });
@@ -93,7 +94,7 @@ export class Renderer {
     const dpr = window.devicePixelRatio || 1;
     this.maxPixelRatio = Math.min(dpr, tier.maxPixelRatio);
     this.governor.configure({
-      min: Math.min(tier.minPixelRatio, this.maxPixelRatio),
+      min: tier.minPixelRatio,
       max: this.maxPixelRatio,
       // start a little under the cap: a clean first impression beats a sharp but stuttering one
       start: Math.min(this.maxPixelRatio, tier.tier >= 3 ? 2 : tier.tier === 2 ? 1.5 : 1.25),
@@ -140,7 +141,12 @@ export class Renderer {
     // The canvas keeps a fixed resolution while the scene's adapts: the final pass upscales and
     // sharpens, and draws grain and letterbox at full sharpness. It is cheap enough to give small
     // tiers more canvas than scene.
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = window.devicePixelRatio || 1, cap = Math.min(dpr, this.quality.maxPixelRatio);
+    if (cap !== this.maxPixelRatio) { // browser zoom, or a window dragged to another monitor
+      this.maxPixelRatio = cap;
+      this.governor.limit(this.quality.minPixelRatio, cap);
+      this.pixelRatio = this.governor.ratio;
+    }
     this.canvasRatio = Math.min(dpr, Math.max(this.quality.maxPixelRatio, 1.5));
     const cw = Math.max(1, Math.floor(w * this.canvasRatio)), ch = Math.max(1, Math.floor(h * this.canvasRatio));
     const canvas = this.gl.domElement;
@@ -171,8 +177,12 @@ export class Renderer {
 
   // ---------------------------------------------------------------- look
 
-  /** The level's look. Fields left out keep their value (lensRain: off). */
+  /**
+   * The level's look. A whole grade (one with an exposure) starts from the default optional looks;
+   * in a partial one, fields left out keep their value (lensRain: off).
+   */
   setGrade(g = {}) {
+    if (g.exposure !== undefined) g = { ...LOOK, ...g };
     const u = this.u, C = this.composer;
     if (g.lift) u.uLift.value.set(...g.lift);
     if (g.gamma) u.uGamma.value.set(...g.gamma);
@@ -254,8 +264,11 @@ export class Renderer {
   set focusZ(v) { this.composer.dof.focusZ = v; }
   get focusZ() { return this.composer.dof.focusZ; }
   /** 0 while a picture without depth (the title logo) covers the scene: no depth effects then. */
-  set depthFx(v) { this.composer.depthFx = clamp01(v); }
-  get depthFx() { return this.composer.depthFx; }
+  set depthFx(v) {
+    this.wantDepthFx = clamp01(v);
+    if (v < this.composer.depthFx) this.composer.depthFx = this.wantDepthFx; // off at once, back gently
+  }
+  get depthFx() { return this.wantDepthFx; }
 
   set letterbox(v) { this.u.uLetterbox.value = v; }
   get letterbox() { return this.u.uLetterbox.value; }
@@ -277,12 +290,14 @@ export class Renderer {
       s[0] += (s[1] - s[0]) * (1 - Math.exp(-7 * dt));
       if (Math.abs(s[1] - s[0]) < 0.004) s[0] = s[1];
     }
+    const C = this.composer;
+    if (C.depthFx < this.wantDepthFx) C.depthFx = Math.min(this.wantDepthFx, C.depthFx + dt * 1.5);
     const speed = S.speed[0], rage = S.rage[0], low = S.low[0];
     const f = this.flash;
     u.uFlash.value.set(f.color.r, f.color.g, f.color.b, Math.min(calm ? CALM_FLASH : 1, f.amount));
     u.uDamage.value = calm ? Math.min(0.45, this.damage) : this.damage;
     u.uWarp.value = this.warp;
-    u.uZoom.value = this.zoomPunch * this.zoomPunch * 0.16;
+    u.uZoom.value = this.zoomPunch * this.zoomPunch * 0.12;
     u.uSpeed.value.set(speed, (this.time * 9) % 1024);
     u.uRage.value = rage;
 
@@ -293,7 +308,7 @@ export class Renderer {
       const b = this.beat, thump = (c, w) => Math.exp(-((b - c) * (b - c)) / (w * w));
       const pulse = calm ? 0.4 : 0.22 + 0.78 * Math.min(1, thump(0.12, 0.07) + 0.7 * thump(0.34, 0.08));
       const burn = calm ? 0.5 : 0.42 + 0.22 * Math.sin(this.time * 5.2);
-      const L = low * pulse * 0.62, R = rage * burn * 0.6 * (1 - low * 0.5);
+      const L = low * pulse * 0.46, R = rage * burn * 0.5 * (1 - low * 0.5);
       e.set(L * 0.85 + R * 0.75, L * 0.02 + R * 0.1, L * 0.05 + R * 0.04, Math.max(1e-4, low * 0.28));
     } else e.set(0, 0, 0, 0);
 
@@ -311,7 +326,7 @@ export class Renderer {
       if (k >= 1 || dist < 0.5) continue;
       this.v.applyMatrix4(camera.projectionMatrix);
       const r = (0.4 + (2.4 + 2.6 * s.amount) * (1 - (1 - k) * (1 - k) * (1 - k))) * up / dist;
-      o.set(this.v.x * 0.5 + 0.5, this.v.y * 0.5 + 0.5, r, 0.03 * Math.sqrt(s.amount) * (1 - k) * Math.min(1, 22 / dist));
+      o.set(this.v.x * 0.5 + 0.5, this.v.y * 0.5 + 0.5, r, 0.026 * Math.sqrt(s.amount) * (1 - k) * Math.min(1, 22 / dist));
       on = 1;
     }
     u.uShockOn.value = on;

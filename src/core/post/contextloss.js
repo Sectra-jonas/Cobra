@@ -1,7 +1,7 @@
 // WebGL context loss (driver reset, GPU process crash, a phone reclaiming memory in the
 // background): keeps the page alive and tells the player, instead of a silent black screen.
 const CSS = 'position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:24px;'
-  + 'background:rgba(4,5,10,.92);color:#e9eefb;text-align:center;font-family:var(--font-display,Impact,sans-serif)';
+  + 'background:rgba(4,5,10,.97);color:#e9eefb;text-align:center;font-family:var(--font-display,Impact,sans-serif)';
 
 /**
  * @param canvas  the WebGL canvas
