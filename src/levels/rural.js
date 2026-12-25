@@ -187,7 +187,7 @@ export default {
     if (L.has('makeHayBales')) L.place('makeHayBales', 79, 0, -0.6, { opts: { kind: 'round', count: 3, rows: 2, seed: 7 } });
     if (L.has('makeWindmill')) L.place('makeWindmill', 90, 0, -0.6, { opts: { height: 10, seed: 4 } });
     else { L.block(88.9, 91.1, 7.2, 7.4, -0.6, 0.6, 'ironBlack', { ledge: true }); L.ladder(90, 0, 7.4); }
-    if (L.has('makeTree')) L.place('makeTree', 97, 0, -0.4, { opts: { kind: 'oak', seed: 21, scale: 1 } });
+    if (L.has('makeTree')) L.place('makeTree', 97, 0, -0.75, { opts: { kind: 'oak', seed: 21, scale: 1 } });
     L.door(62);
     L.encounter(46, [{ type: 'granny', dx: 16 }, { type: 'knifer', x: 60, y: 4.2, delay: 1 }]);
     // first locked fight: the farmyard, with the windmill as a perch and fuel standing about

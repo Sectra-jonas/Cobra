@@ -106,7 +106,7 @@ function taperTube(pts, r0, r1, radial = 7, segs = 0) {
   }
   for (let i = 0; i < n; i++) for (let j = 0; j < radial; j++) {
     const a = i * (radial + 1) + j, b2 = a + radial + 1;
-    idx.push(a, b2, a + 1, b2, b2 + 1, a + 1);
+    idx.push(a, a + 1, b2, b2, a + 1, b2 + 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1663,7 +1663,7 @@ export function makeTree(opts = {}) {
     }
     branch([V(0, 0, 0), V(0.15, 1.6, 0), V(0.05, 3.0, 0.05), V(-0.1, 4.0, 0)], 0.45, 0.3, 10);
     const limbY = 3.35;
-    branch([V(0.05, limbY - 0.25, 0.05), V(1.0, limbY, 0.12), V(2.0, limbY + 0.05, 0.2), V(3.0, limbY + 0.35, 0.25)], 0.22, 0.12, 8);
+    branch([V(0.05, limbY - 0.25, 0.05), V(1.0, limbY, 0.45), V(2.0, limbY + 0.05, 0.45), V(3.0, limbY + 0.35, -0.3)], 0.22, 0.12, 8);
     colliders.push({ type: 'ledge', x0: 0.9 * S, x1: 2.8 * S, y: (limbY + 0.2) * S });
     const crownC = V(0.1, 6.3, 0);
     for (let k = 0; k < 6; k++) {
@@ -1684,13 +1684,14 @@ export function makeTree(opts = {}) {
       const L = lobes[i % lobes.length], u = R() * TAU, v = Math.acos(jit(R, 1)), rr = Math.pow(R(), 0.6) * 1.9;
       let x = L.x + Math.sin(v) * Math.cos(u) * rr, y = L.y + Math.cos(v) * rr * 0.8, z = L.z + Math.sin(v) * Math.sin(u) * rr;
       if (y < -1.5) y = -1.5 - (y + 1.5) * 0.3; // flatter underside
+      if (x > 0.2 && x < 3.4 && z > -1.2 && y < 0.2) y = 0.2 + (y + 1.6) * 0.2; // headroom over the walkable limb
       const p = V(x, y, z).add(crownC);
       const k = Math.min(1, 0.15 + ((y + 2.9) / 5.8) * 0.6 + (z > 0 ? 0.1 : -0.05) + (rr / 1.9) * 0.15 + R() * 0.1);
       pts.push({ p: p.multiplyScalar(S), s: (1.2 + R() * 0.8) * S, k });
     }
     for (const t of tips) pts.push({ p: t.clone().multiplyScalar(S), s: (1.1 + R() * 0.6) * S, k: 0.7 });
-    // clumps around the low limb's tip
-    for (let i = 0; i < 8; i++) pts.push({ p: V(3.0 + jit(R, 0.6), limbY + 0.6 + R() * 0.8, jit(R, 0.6)).multiplyScalar(S), s: (0.9 + R() * 0.5) * S, k: 0.65 });
+    // clumps around the low limb's tip, behind whoever stands on it
+    for (let i = 0; i < 8; i++) pts.push({ p: V(3.2 + jit(R, 0.5), limbY + 0.6 + R() * 0.8, -1.2 + jit(R, 0.3)).multiplyScalar(S), s: (0.9 + R() * 0.5) * S, k: 0.65 });
     clumps(g, leafClump(9, seed), leafM, pts, seed + 1);
     blob(g, 9 * S, 7 * S, 0.3 * S, 0, 0.45);
   }
