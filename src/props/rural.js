@@ -2075,7 +2075,8 @@ export function makePickupTruck(opts = {}) {
     }
     for (let k = 0; k < 3; k++) b.add(hayM, place(worldUV(baleG.clone(), 1.1, V(R() * 5, R() * 5, R() * 5), true), -0.7 - bl / 2, 1.28 + bh / 2, -0.62 + k * bd * 0.98, 0, jit(R, 0.05), 0));
     colliders.push({ type: 'ledge', x0: -2.6, x1: -0.7 - bl, y: 1.27 });
-    colliders.push({ type: 'solid', x0: -0.7 - bl, x1: -0.66, y0: 1.27, y1: 1.27 + bh });
+    // one-way like the bed: a solid up there is a wall at head height for anyone on the street
+    colliders.push({ type: 'ledge', x0: -0.7 - bl, x1: -0.66, y: 1.27 + bh });
   }
   colliders.push({ type: 'ledge', x0: 1.08, x1: 2.6, y: 1.23 }, { type: 'ledge', x0: -0.42, x1: 0.52, y: 1.86 });
   b.build(g);
