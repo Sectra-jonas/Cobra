@@ -493,14 +493,14 @@ export class Menus {
       case 'resume': this.leave(this.onResume); break;
       case 'restart': case 'quit': this.last = id; this.confirmQuit(id); break;
       case 'do-restart': this.leave(this.onRestart); break;
-      case 'do-quit': this.last = null; this.leave(this.onQuit); break;
+      case 'do-quit': this.leave(this.onQuit); break;
       case 'replay': this.leave(this.onReplay); break;
-      case 'giveup': this.last = null; this.leave(this.onGiveUp); break;
+      case 'giveup': this.leave(this.onGiveUp); break;
       case 'go': this.leave(this.screen.go || this.onContinue); break;
       case 'reload': location.reload(); break;
       default: break;
     }
   }
 
-  leave(fn) { this.hide(); fn?.(); }
+  leave(fn) { this.hide(); this.last = null; fn?.(); }
 }
