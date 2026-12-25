@@ -27,7 +27,7 @@ const FIRE_KEYS = KEYMAP.fire.filter((k) => !k.startsWith('Mouse'));
 
 // standard-mapping button indices per action
 const PADMAP = {
-  jump: [0], fire: [2, 7], dodge: [1, 5], grenade: [3, 6], rage: [4], pause: [9],
+  jump: [0], fire: [2, 7], dodge: [1, 5], grenade: [3, 6], rage: [4], pause: [9], c64: [8],
   left: [14], right: [15], up: [12], down: [13], confirm: [0, 9], back: [1], skip: [0, 9],
 };
 
