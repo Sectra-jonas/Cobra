@@ -19,7 +19,7 @@ const KEYMAP = {
   pause: ['Escape', 'KeyP'],
   confirm: ['Enter', 'Space', 'KeyJ', 'KeyZ', 'NumpadEnter'],
   back: ['Escape', 'Backspace'],
-  c64: ['F2', 'KeyC'],
+  c64: ['F2'],
   skip: ['Enter', 'Escape', 'Space'],
 };
 const ACTIONS = Object.keys(KEYMAP);
@@ -73,6 +73,7 @@ class Input {
     this.pad = null;
     this.padAim = { x: 0, y: 0 };
     this.mouse = { x: 0, y: 0, t: -1e9, armed: false }; // armed: he fights with it, so the aim stays on the cursor
+    this.sight = false;               // the mouse pointer is drawn as a sight, see index.html
     this.stickDirs = { left: false, right: false, up: false, down: false };
     this.mode = 'menu';               // 'game' | 'menu' | 'cine': see setMode
     this.modeT = performance.now() / 1000;
@@ -86,6 +87,8 @@ class Input {
     this.listeners = [];
     window.addEventListener('keydown', (e) => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F2'].includes(e.code)) e.preventDefault();
+      // Tab must not walk out of the page: that pauses the game and takes the keyboard away
+      if (this.mode !== 'menu' && e.code === 'Tab') e.preventDefault();
       // browser shortcuts (save, bookmark, find) must not open over the game
       if (this.mode === 'game' && (e.ctrlKey || e.metaKey) && ['KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyG', 'KeyE'].includes(e.code)) e.preventDefault();
       if (!e.repeat) this.anyKeyPressed = true;
@@ -122,7 +125,7 @@ class Input {
       if (e.type === 'pointermove' && !this.mouseIsTouch) this.trackMouse(e);
     };
     for (const t of ['pointermove', 'pointerup', 'pointercancel']) window.addEventListener(t, mouseState);
-    window.addEventListener('contextmenu', (e) => { if (this.mode === 'game') e.preventDefault(); });
+    window.addEventListener('contextmenu', (e) => { if (this.mode !== 'menu') e.preventDefault(); }); // the grenade button, also in scenes
   }
 
   /** A finger or pen (or the mouse standing in for one), as opposed to a real mouse. */
@@ -249,6 +252,13 @@ class Input {
     this.latched.clear();
     this.touchLatched.clear();
     this.repressed.clear();
+    const sight = this.mode === 'game' && this.mouseAims;
+    if (sight !== this.sight) { this.sight = sight; document.body.classList.toggle('sight', sight); }
+  }
+
+  /** True while shots follow the mouse pointer. */
+  get mouseAims() {
+    return this.device === 'keyboard' && (this.mouse.armed || this.keys.has('Mouse0') || performance.now() / 1000 - this.mouse.t < MOUSE_AIM_TIME);
   }
 
   down(a) { return !!this.cur.get(a); }
@@ -266,8 +276,7 @@ class Input {
     if (this.touchAim) return { x: this.touchAim.x, y: this.touchAim.y, source: 'touch' };
     const m = Math.hypot(this.padAim.x, this.padAim.y);
     if (m > 0.35) return { x: this.padAim.x / m, y: this.padAim.y / m, source: 'stick' };
-    const live = this.mouse.armed || this.keys.has('Mouse0') || performance.now() / 1000 - this.mouse.t < MOUSE_AIM_TIME;
-    if (this.device !== 'keyboard' || !live) return null;
+    if (!this.mouseAims) return null;
     const dx = this.mouse.x - sx, dy = sy - this.mouse.y, d = Math.hypot(dx, dy);
     return d > 24 ? { x: dx / d, y: dy / d, source: 'mouse' } : null;
   }

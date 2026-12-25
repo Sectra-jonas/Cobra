@@ -43,6 +43,7 @@ class Layout {
     root.dataset.layout = kind;
     root.classList.toggle('ui-touch', touch);
     root.classList.toggle('ui-tight', (kind === 'desk' || kind === 'tablet') && w / u < 1080);
+    root.classList.toggle('ui-snug', kind === 'desk' && w / u >= 1080 && w / u < 1200);
     const st = root.style;
     st.setProperty('--u', `${u.toFixed(4)}px`);
     for (const k of ['left', 'right', 'top', 'bottom']) st.setProperty(`--in-${k}`, `${Math.round(this[k])}px`);

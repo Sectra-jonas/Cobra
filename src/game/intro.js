@@ -47,6 +47,7 @@ const CSS = `
 .tagline.title::before { content: ''; position: absolute; z-index: -1; inset: -.7em -1.6em; background: radial-gradient(closest-side, rgba(3,4,10,.86) 40%, rgba(3,4,10,.6) 75%, transparent); }
 .laserdot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, #ff2a1a 30%, rgba(255,0,0,.35) 60%, transparent 72%); box-shadow: 0 0 40px 12px rgba(255,20,10,.55); opacity: 0; transform: scale(.4); transition: opacity .15s; pointer-events: none; z-index: 9; }
 .skiphint { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); font-family: var(--font-mono); font-size: 13px; letter-spacing: .2em; color: rgba(255,255,255,.72); text-shadow: 0 1px 3px #000; z-index: 9; pointer-events: none; }
+@media (min-width: 700px) and (min-height: 600px) { .skiphint { font-size: 14px; } }
 `;
 
 const ease = (t) => t * t * (3 - 2 * t);
@@ -312,7 +313,7 @@ export class Director {
     this.logoHolder.traverse((o) => o.layers.set(2));
     this.curtain.layers.set(2);
     g.camRig.cam.layers.enable(2);
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.006, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.2, 0.15), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.beam.visible = false;
     this.beam.frustumCulled = false;
@@ -811,7 +812,7 @@ export class Director {
     if (!on || !smg || !smg.userData.laser) { this.beam.visible = false; return; }
     P.rig.root.updateMatrixWorld(true);
     const from = smg.userData.laser.getWorldPosition(new THREE.Vector3());
-    const to = camPos.clone().add(new THREE.Vector3(0, -0.05, -0.4));
+    const to = camPos.clone().add(new THREE.Vector3(-0.25, -0.3, 0.3)); // past the lens: its end must never be in the picture
     const d = to.clone().sub(from);
     this.beam.position.copy(from);
     this.beam.scale.set(1, 1, d.length());

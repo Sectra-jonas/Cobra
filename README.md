@@ -51,7 +51,7 @@ Useful URL switches:
 | Slide | ↓ while running | Stick down while running | Stick down while running |
 | **Cold Blood** (when the blue gauge is full) | Q / E / I / middle click | LB | COLD |
 | Pause | Esc / P | Start | Button at top right |
-| C64 mode (320×200, 16-colour palette, dithered) | F2 / C | Select | In the settings |
+| C64 mode (320×200, 16-colour palette, dithered) | F2 | Select | In the settings |
 
 Left Ctrl is not a fire key: together with W it closes the browser tab.
 

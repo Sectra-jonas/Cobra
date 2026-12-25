@@ -27,6 +27,10 @@ const CSS = `
 #hud * { box-sizing: border-box; }
 /* one soft gradient behind the top strip keeps it legible over neon and daylight alike */
 #hud::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--in-top) + ${u(140)}); background: linear-gradient(180deg, rgba(3,5,12,.82), rgba(3,5,12,.6) 40%, rgba(3,5,12,.22) 75%, transparent); transition: opacity .4s; }
+/* under a bright sky it would swallow the light: there it is thinner, and the small print gets dark edges instead */
+#hud.day::before { height: calc(var(--in-top) + ${u(104)}); background: linear-gradient(180deg, rgba(3,5,12,.55), rgba(3,5,12,.34) 50%, rgba(3,5,12,.1) 80%, transparent); }
+#hud.day :is(.h-hp, .h-hi, .h-rage, .h-chip, .h-minilives) { text-shadow: 0 1px 2px #000, 0 0 5px rgba(3,5,12,.9); }
+#hud.day .h-hi, #hud.day .h-ragebox:not(.ready, .on) .h-rage { color: #e3eaf8; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- vitals */
@@ -200,6 +204,8 @@ const CSS = `
 [data-layout=land] .h-toast { bottom: calc(var(--in-bottom) + 48px); font-size: ${type(17, 13)}; max-width: min(320px, 38vw); }
 [data-layout=land] .h-loc, [data-layout=port] .h-loc { left: 0; right: 0; bottom: auto; text-align: center; font-size: 14px; }
 [data-layout=land] .h-loc { top: 78px; }
+:is([data-layout=land], [data-layout=port]) .h-loc::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: min(400px, 100vw); height: 210%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(3,4,10,.66), rgba(3,4,10,.4) 55%, transparent); }
+:is([data-layout=land], [data-layout=port]) .h-loc small { font-size: max(12px, .8em); letter-spacing: .14em; color: #ffc4c4; text-shadow: 0 1px 2px #000, 0 0 3px #000, 0 0 10px #000, 0 0 16px #000; }
 /* ---- phone upright: everything in the top strip, the lower screen belongs to the thumbs */
 [data-layout=port] .h-vit { grid-template-columns: ${u(40)} auto; column-gap: ${u(7)}; }
 [data-layout=port] .h-burger { width: ${u(40)}; height: ${u(40)}; }
@@ -230,6 +236,7 @@ const CSS = `
 .ui-tight .h-toast { bottom: auto; top: calc(var(--in-top) + ${u(310)}); }
 .ui-tight .h-ing .txt, .ui-tight .h-kbar { display: none; }
 .ui-tight .h-obj { left: 54%; } /* the health side is the wider one */
+.ui-snug .h-obj { left: 57%; }
 @media (max-width: 640px) { [data-layout=land] .h-wpn:not(.fists) .h-wname, [data-layout=land] .fists .h-wbody { display: none; } [data-layout=land] .h-obj { gap: 8px; } }
 #hud.bossing::before { height: calc(var(--in-top) + ${u(200)}); }
 [data-layout=port] .bossing .h-banner { top: calc(var(--in-top) + 150px); }
@@ -327,6 +334,7 @@ export class HUD {
     this.queue = [];                 // those others: [text, time]
     this.noteT = 0;
     this.tipText = null;
+    this.line = null;                // where that line stands, see toast()
     this.rageMax = 1;
     this.arrowKinds = {};
     this.arrowPos = {};
@@ -383,6 +391,9 @@ export class HUD {
 
   /** While a scene plays inside the level only banners show. */
   cine(on) { if (this.scene !== on) { this.scene = on; this.el.classList.toggle('cine', on); } }
+
+  /** For levels in daylight, see #hud.day. */
+  day(on) { this.el.classList.toggle('day', on); }
 
   /** Clears the picture for the pause menu; messages carry on where they were. */
   dim(on) { this.el.classList.toggle('paused', on); }
@@ -617,7 +628,9 @@ export class HUD {
   // clauses past that.
   fit(title, sub) {
     const l = layout, port = l.kind === 'port', phone = port || l.kind === 'land';
-    const room = (l.w - l.left - l.right) * (phone ? 0.96 : 0.57);
+    const line = (l.w - l.left - l.right) * (phone ? 0.96 : 0.57);
+    // the title has the style word (and the pause button) beside it, except where it stands below them
+    const room = phone || document.documentElement.classList.contains('ui-tight') ? line : Math.min(line, l.w - 2 * (l.right + (l.touch ? 64 : 0) + 250 * l.u));
     const base = port ? Math.max(30, 50 * l.u) : phone ? Math.max(30, 46 * l.u) : Math.max(26, 76 * l.u);
     let need = textWidth(title, base, 700, 0.03);
     if (phone && need > room * 1.25 && / — /.test(title)) { title = title.split(' — ').pop(); need = textWidth(title, base, 700, 0.03); }
@@ -626,7 +639,7 @@ export class HUD {
     this.n.bt.style.fontSize = size < base ? `${size.toFixed(1)}px` : '';
     const ss = port ? Math.max(14, 18 * l.u) : phone ? Math.max(13, 17 * l.u) : Math.max(13, 24 * l.u);
     const lines = port ? 1.8 : phone ? 1 : 1;
-    const wide = (t) => textWidth(t, ss, 400, port ? 0.07 : phone ? 0.08 : 0.12) > room * lines;
+    const wide = (t) => textWidth(t, ss, 400, port ? 0.07 : phone ? 0.08 : 0.12) > line * lines;
     while (sub && wide(sub)) {
       const cut = Math.max(sub.lastIndexOf(' · '), sub.lastIndexOf(' — '), sub.lastIndexOf(' – '));
       if (cut < 8) break;
@@ -680,6 +693,10 @@ export class HUD {
     this.n.note.classList.remove('on');
     this.noteT = 0;
     this.live.textContent = text;
+    // measured once per line: off-screen pointers go round it, and the place line makes room for it
+    const w = box.offsetWidth / 2, x = layout.w / 2, t = box.offsetTop, b = t + box.offsetHeight, loc = this.n.loc;
+    this.line = { l: x - w - 20, r: x + w + 20, t: t - 26, b: b + 26 };
+    if (loc.classList.contains('on') && loc.offsetTop < b && loc.offsetTop + loc.offsetHeight > t && loc.offsetLeft + Math.max(loc.offsetWidth, 290 * layout.u) > x - w) loc.classList.remove('on');
   }
 
   // '[J / CLICK]' -> two keycaps with a slash between them; '[← →]' -> one cap per arrow. A long
@@ -756,6 +773,13 @@ export class HUD {
     if (c.pips !== left) { c.pips = left; [...n.pips.children].forEach((p, i) => p.classList.toggle('gone', i >= left)); }
   }
 
+  /** A pointer's height, moved out of the way of the line of text while one is up. */
+  clearOfLine(x, y) {
+    const b = this.toastT > 0 ? this.line : null;
+    if (!b || x < b.l || x > b.r || y <= b.t || y >= b.b) return y;
+    return Math.round(y - b.t < b.b - y ? b.t : b.b);
+  }
+
   // Off-screen pointer toward a world target (already projected to screen space), pinned inside
   // the free part of the screen with a chevron aimed at the target. Two pointers: 'h-arrow'
   // (Ingrid/exit) and 'h-barrow' (missing burger).
@@ -771,9 +795,11 @@ export class HUD {
     let x = Math.round(Math.min(w - e.r, Math.max(e.l, sx)));
     let y = Math.round(Math.min(h - e.b, Math.max(top, sy)));
     const other = id === 'h-barrow' && this.arrowKinds['h-arrow'] && this.arrowPos['h-arrow'];
+    y = this.clearOfLine(x, y);
     if (other && Math.abs(other.x - x) < 46 && Math.abs(other.y - y) < 46) { // both the same way: under it, over it or beside it
-      if (other.y + 50 <= h - e.b) y = other.y + 50;
-      else if (other.y - 50 >= top) y = other.y - 50;
+      const under = other.y + 50, over = other.y - 50;
+      if (under <= h - e.b && this.clearOfLine(x, under) === under) y = under;
+      else if (over >= top && this.clearOfLine(x, over) === over) y = over;
       else x = other.x + (other.x > w / 2 ? -50 : 50);
     }
     const r = Math.round(Math.atan2(sy - y, sx - x) * 50) / 50;

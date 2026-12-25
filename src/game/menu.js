@@ -25,6 +25,8 @@ const worth = (r, n) => (r.max ? `${n}/${r.max}` : r.plain ? pad6(n) : `+${n}`);
 const btn = (act, label, { cls = '', v = '', icon = '' } = {}) => `<button type="button" class="nav btn ${cls}" data-act="${act}"${v !== '' ? ` data-v="${esc(v)}"` : ''}>${label}${icon ? ICONS[icon] : ''}</button>`;
 const item = (act, label, small = '', cls = '', role = 'menuitem') => `<button type="button" role="${role}" class="nav it ${cls}" data-act="${act}">${label}${small ? `<small>${esc(small)}</small>` : ''}</button>`;
 const TAB_PADS = [4, 5]; // shoulder buttons flip through tabs
+// the big cards lie side by side, upright phones stack them
+const CARD_HINTS = () => [[layout.kind === 'port' ? 'move' : 'change', 'SELECT'], ['confirm', 'CONFIRM'], ['back', 'BACK']];
 
 export class Menus {
   /** opts: { renderer, platform, levels } (platform: core/platform.js when it is there) */
@@ -56,12 +58,38 @@ export class Menus {
     // A finger may still be down when a screen opens (the tap that skipped the intro): its click then
     // lands on whatever appeared under it. Only a press that began on this screen counts.
     window.addEventListener('pointerdown', () => { this.pressedOn = this.screen; }, true);
+    const press = (t) => {
+      if (this.busy) return;
+      if (t) this.act(t.dataset.act, t.dataset.v, t); else if (this.screen?.tally) this.skipTally();
+    };
     el.addEventListener('click', (e) => {
       if (e.detail && this.pressedOn !== this.screen) return; // detail 0: keyboard, pad or a screen reader
       const t = e.target.closest('[data-act]');
-      if (t && !this.busy) this.act(t.dataset.act, t.dataset.v, t);
-      else if (!t && this.screen?.tally) this.skipTally();
+      if (e.detail && this.tapped === (t || el)) { this.tapped = null; return; }
+      press(t);
     });
+    // Browsers make no click for a finger while another one is down: a thumb still resting where the
+    // stick was, or two thumbs overlapping on the letters. Those taps are read here.
+    const fingers = new Map(); // pointerId -> { t: item under it, screen, x, y, shared: not alone on the glass }
+    window.addEventListener('pointerdown', (e) => {
+      this.tapped = null;
+      if (e.pointerType === 'mouse') return;
+      if (e.isPrimary) fingers.clear();
+      const p = { t: e.target.closest?.('[data-act]') || null, screen: this.screen, x: e.clientX, y: e.clientY, shared: fingers.size > 0 };
+      for (const q of fingers.values()) q.shared = true;
+      fingers.set(e.pointerId, p);
+    }, true);
+    window.addEventListener('pointercancel', (e) => fingers.delete(e.pointerId), true);
+    window.addEventListener('pointerup', (e) => {
+      const p = fingers.get(e.pointerId);
+      fingers.delete(e.pointerId);
+      if (!p?.shared || !this.mode || p.screen !== this.screen || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 24) return;
+      const at = document.elementFromPoint(e.clientX, e.clientY), t = at?.closest('[data-act]') || null;
+      if (!at || !el.contains(at) || t !== p.t) return;
+      this.tapped = t || el; // should a click follow after all, it is spent
+      if (t?.matches('.nav') && !this.busy) focusItem(t, false);
+      press(t);
+    }, true);
     el.addEventListener('pointerdown', (e) => { if (this.mode === 'settings') this.settings.drag(e); });
     // hovering selects, but only when the mouse really moves (not when a screen opens under it)
     el.addEventListener('pointermove', (e) => {
@@ -86,13 +114,16 @@ export class Menus {
   get busy() { return performance.now() < this.lockEnd; }
   /** Ignores input for a moment. Clock time, so a slow device is not locked for longer. */
   lock(s) { this.lockEnd = performance.now() + s * 1000; }
+  // How long a card that turns up by itself holds still. Its buttons lie where the thumbs have just
+  // been fighting, so fingers and pads wait until it can have been seen.
+  get cardLock() { return input.device === 'keyboard' ? 0.35 : 0.9; }
 
   // ---------------------------------------------------------------- frame
   /**
    * Shows a screen. opts: dim (darken the scene behind), focus (selector of the first selection),
    * back (function, or none if there is no way back), scroll (up/down scroll the text),
    * lock (seconds the screen ignores input, so the press that opened it cannot act on it),
-   * hints ([[action glyph, text], ...] for the footer).
+   * hints ([[action glyph, text], ...] for the footer, or a function that returns them).
    */
   open(mode, html, opts = {}) {
     this.mode = mode;
@@ -117,9 +148,10 @@ export class Menus {
   paintHints() {
     const box = this.el.querySelector('.hint');
     if (!box || !this.screen) return;
-    const kb = input.device === 'keyboard', list = this.screen.hints || [['move', 'SELECT'], ['confirm', 'CONFIRM'], ...(this.screen.back ? [['back', 'BACK']] : [])];
+    const kb = input.device === 'keyboard', { hints, back } = this.screen;
+    const list = (typeof hints === 'function' ? hints() : hints) || [['move', 'SELECT'], ['confirm', 'CONFIRM'], ...(back ? [['back', 'BACK']] : [])];
     const glyph = (a) => (a === 'move' ? (kb ? '↑ ↓' : 'STICK') : a === 'change' ? (kb ? '← →' : 'STICK ← →') : input.glyph(a));
-    box.innerHTML = input.device === 'touch' ? '' : list.map(([a, t]) => `<kbd class="${kb ? '' : 'pad'}">${glyph(a)}</kbd> ${t}`).join('');
+    box.innerHTML = input.device === 'touch' ? '' : list.map(([a, t]) => (a ? `<kbd class="${kb ? '' : 'pad'}">${glyph(a)}</kbd> ${t}` : `<span>${t}</span>`)).join('');
     if (this.mode === 'controls' && !this.controlsPage.tab) this.redraw();
   }
 
@@ -165,7 +197,7 @@ export class Menus {
       <span class="heads" aria-hidden="true">${[0, 1, 2].map((j) => `<span class="${j <= i ? 'on' : ''}">${ICONS.skull}</span>`).join('')}</span>
       <b>${d.name}</b><p>${d.text}</p>${d.id === this.difficulty ? `<span class="cur">${progress.played ? 'LAST PLAYED' : 'RECOMMENDED'}</span>` : ''}</span></button>`).join('');
     this.open('newgame', this.sheet('NEW GAME', `<div class="picks">${cards}</div>`, { sub: 'CHOOSE A DIFFICULTY' }),
-      { focus: `[data-v=${this.difficulty}]`, back: () => this.mainMenu() });
+      { focus: `[data-v=${this.difficulty}]`, back: () => this.mainMenu(), hints: CARD_HINTS });
   }
 
   levelSelect() {
@@ -179,12 +211,12 @@ export class Menus {
     }).join('');
     const diff = DIFFICULTIES.find((d) => d.id === this.difficulty) || DIFFICULTIES[1];
     this.open('levels', this.sheet('LEVEL SELECT', `<div class="picks">${cards}</div>`, { sub: diff.name, cls: 'levels' }),
-      { focus: `[data-v="${Math.min(progress.reached, this.levels.length - 1)}"]`, back: () => this.mainMenu() });
+      { focus: `[data-v="${Math.min(progress.reached, this.levels.length - 1)}"]`, back: () => this.mainMenu(), hints: CARD_HINTS });
   }
 
   // ---------------------------------------------------------------- shared by title and pause
   settingsMenu() {
-    this.open('settings', this.sheet('SETTINGS', this.settings.html(), { raw: true, cls: 'full', side: btn('defaults', 'DEFAULTS', { cls: 'alt small' }) }),
+    this.open('settings', this.sheet('SETTINGS', this.settings.html(), { raw: true, cls: 'full set', side: btn('defaults', 'DEFAULTS', { cls: 'alt small' }) }),
       { focus: '.row', back: () => this.home(), hints: [['move', 'SELECT'], ['change', 'CHANGE'], ['back', 'BACK']] });
   }
 
@@ -266,7 +298,7 @@ export class Menus {
     const line = (r, cls = '') => `<div class="tr ${cls}"><span>${esc(r.label)}</span><b><i style="font-style:normal">${esc(r.value ?? '')}</i>${r.points || r.max ? `<em>${worth(r, r.points)}</em>` : ''}</b></div>`;
     const html = `${lead ? `<p class="lead">${lead}</p>` : ''}<div class="result"><div class="tally">${rows.map((r) => line(r)).join('')}${line({ label: total, value: pad6(score) }, 'total')}</div>
       ${grade ? `<div class="rank"><span>GRADE</span><b>${esc(grade)}</b>${note ? `<span class="new">${note}</span>` : ''}</div>` : note ? `<div class="rank"><span class="new">${note}</span></div>` : ''}</div>`;
-    this.open(mode, this.sheet(title, html, { sub, back: false, foot, cls: mode === 'victory' ? 'win' : '' }), { focus: '[data-act=go]', lock: 0.35, hints: [['confirm', 'CONTINUE']] });
+    this.open(mode, this.sheet(title, html, { sub, back: false, foot, cls: mode === 'victory' ? 'win' : '' }), { focus: '[data-act=go]', lock: this.cardLock, hints: [['confirm', 'CONTINUE']] });
     const els = [...this.el.querySelectorAll('.tr')];
     this.screen.tally = {
       t: 0, i: -1, grade: this.el.querySelector('.rank'),
@@ -279,7 +311,7 @@ export class Menus {
     const T = this.screen.tally, STEP = 0.42;
     T.t += dt;
     const i = Math.floor(T.t / STEP);
-    if (i !== T.i && i < T.rows.length) { T.i = i; T.rows[i].el.classList.add('in'); sound.sfx('uiMove', { pitch: 0.8 + i * 0.06 }); }
+    if (i !== T.i && i < T.rows.length) { T.i = i; T.rows[i].el.classList.add('in'); T.rows[i].el.scrollIntoView({ block: 'nearest' }); sound.sfx('uiMove', { pitch: 0.8 + i * 0.06 }); }
     T.rows.forEach((r, j) => {
       if (j > i || r.done) return;
       const k = Math.min(1, (T.t - j * STEP) / (STEP * (r.last ? 2 : 0.9))), e = 1 - (1 - k) ** 3;
@@ -308,6 +340,7 @@ export class Menus {
       if (r.n !== null) r.val.textContent = r.last ? pad6(r.n) : r.n;
       if (r.p) r.pts.textContent = worth(r.row, r.p);
     }
+    T.rows[T.rows.length - 1].el.scrollIntoView({ block: 'nearest' }); // on a low screen the list scrolls
     this.endTally(false);
     this.lock(0.15);
   }
@@ -316,7 +349,7 @@ export class Menus {
     const [no, name] = splitName(def);
     this.open('gameover', this.sheet('GAME OVER', `<p class="over">The street wins this round. Your score: <strong>${pad6(score)}</strong></p>
       <p class="over">Go again from <strong>${esc([no, name].filter(Boolean).join(' · '))}</strong> with three lives? The score starts over.</p>`,
-    { cls: 'slim', back: false, foot: `${btn('giveup', 'QUIT', { cls: 'alt' })}${btn('go', 'TRY AGAIN', { icon: 'next' })}` }), { focus: '[data-act=go]', lock: 0.5, hints: [] });
+    { cls: 'slim', back: false, foot: `${btn('giveup', 'QUIT', { cls: 'alt' })}${btn('go', 'TRY AGAIN', { icon: 'next' })}` }), { focus: '[data-act=go]', lock: Math.max(0.5, this.cardLock), hints: [] });
   }
 
   /** Something failed to load: say so and offer a way out instead of a black screen. */
@@ -333,7 +366,8 @@ export class Menus {
     this.open('name', this.sheet('NEW HI-SCORE', `<div class="slots" role="img" aria-live="polite">${'<span></span>'.repeat(NAME_LENGTH)}</div>
       <div class="keys" role="group" aria-label="Letters">${cells}<button type="button" class="nav w2" data-act="key" data-v=" ">SPACE</button><button type="button" class="nav w2" data-act="erase" aria-label="Delete">${ICONS.erase}</button></div>`,
     { sub: `ENTER YOUR NAME · ${pad6(score)}`, cls: 'full', back: false, foot: btn('submit', 'DONE') }),
-    { focus: progress.name ? '[data-act=submit]' : '[data-v=A]', lock: 0.35, hints: [['move', 'SELECT'], ['confirm', input.device === 'keyboard' ? 'DONE' : 'PICK'], ['back', 'DELETE']] });
+    { focus: progress.name || input.device === 'keyboard' ? '[data-act=submit]' : '[data-v=A]', lock: this.cardLock,
+      hints: () => (input.device === 'keyboard' ? [['', 'TYPE YOUR NAME'], ['backspace', 'DELETE'], ['confirm', 'DONE']] : [['move', 'SELECT'], ['confirm', 'PICK'], ['back', 'DELETE']]) });
     this.paintName();
   }
 
@@ -459,14 +493,14 @@ export class Menus {
       case 'resume': this.leave(this.onResume); break;
       case 'restart': case 'quit': this.last = id; this.confirmQuit(id); break;
       case 'do-restart': this.leave(this.onRestart); break;
-      case 'do-quit': this.last = null; this.leave(this.onQuit); break;
+      case 'do-quit': this.leave(this.onQuit); break;
       case 'replay': this.leave(this.onReplay); break;
-      case 'giveup': this.last = null; this.leave(this.onGiveUp); break;
+      case 'giveup': this.leave(this.onGiveUp); break;
       case 'go': this.leave(this.screen.go || this.onContinue); break;
       case 'reload': location.reload(); break;
       default: break;
     }
   }
 
-  leave(fn) { this.hide(); fn?.(); }
+  leave(fn) { this.hide(); this.last = null; fn?.(); }
 }
