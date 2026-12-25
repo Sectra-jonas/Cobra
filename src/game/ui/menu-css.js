@@ -215,6 +215,7 @@ ${land} .slots { margin: 0 0 8px; } ${land} .slots span { height: 40px; width: 3
 .loading .prog { height: 4px; background: rgba(255,255,255,.16); margin-top: ${u(18)}; overflow: hidden; } .loading .prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--neon-a), var(--neon-b)); transform-origin: 0 50%; transform: scaleX(0); will-change: transform; }
 :is(${land}, ${port}) .loading .in { left: calc(var(--in-left) + 10px); right: calc(var(--in-right) + 10px); bottom: calc(var(--in-bottom) + 18px); }
 .fps { position: absolute; z-index: 30; left: var(--in-left); bottom: var(--in-bottom); font: 12px/1.3 var(--font-mono); letter-spacing: .04em; color: #d6ffdc; background: rgba(4,6,12,.72); padding: 2px 6px; pointer-events: none; }
+:is(${land}, ${port}) .menu.on ~ .fps { visibility: hidden; }
 .ui-touch .fps { left: 50%; bottom: auto; top: calc(var(--in-top) + 58px); translate: -50% 0; }
 
 @media (prefers-reduced-motion: reduce) {
