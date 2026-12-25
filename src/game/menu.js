@@ -326,12 +326,12 @@ export class Menus {
   // ---------------------------------------------------------------- name entry
   qualifies(score) { return progress.qualifies(score); }
 
-  nameEntry(score, done, title = 'NEW HI-SCORE') {
+  nameEntry(score, done) {
     this.entry = { name: progress.name, score, done };
     const cells = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map((c) => `<button type="button" class="nav" data-act="key" data-v="${c}">${c}</button>`).join('');
-    this.open('name', this.sheet(title, `<div class="slots" role="img" aria-live="polite">${'<span></span>'.repeat(NAME_LENGTH)}</div>
+    this.open('name', this.sheet('NEW HI-SCORE', `<div class="slots" role="img" aria-live="polite">${'<span></span>'.repeat(NAME_LENGTH)}</div>
       <div class="keys" role="group" aria-label="Letters">${cells}<button type="button" class="nav w2" data-act="key" data-v=" ">SPACE</button><button type="button" class="nav w2" data-act="erase" aria-label="Delete">${ICONS.erase}</button></div>`,
-    { sub: pad6(score), cls: 'full', back: false, foot: btn('submit', 'DONE') }),
+    { sub: `ENTER YOUR NAME · ${pad6(score)}`, cls: 'full', back: false, foot: btn('submit', 'DONE') }),
     { focus: progress.name ? '[data-act=submit]' : '[data-v=A]', lock: 0.35, hints: [['move', 'SELECT'], ['confirm', input.device === 'keyboard' ? 'DONE' : 'PICK'], ['back', 'DELETE']] });
     this.paintName();
   }

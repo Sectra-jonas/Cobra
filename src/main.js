@@ -181,7 +181,7 @@ function wireGame() {
       menus.onContinue = () => { game.newGame(menus.difficulty); run = []; loadAndPlay(index); };
       menus.gameOver(levels[index], score);
     };
-    card(() => { if (menus.qualifies(score)) menus.nameEntry(score, ask, 'GAME OVER'); else ask(); });
+    card(() => { if (menus.qualifies(score)) menus.nameEntry(score, ask); else ask(); });
   };
   game.onVictory = (stats) => victory(stats);
   menus.onStart = (diff, index = 0) => {
