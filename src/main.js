@@ -114,6 +114,7 @@ function startPlay() {
   if (game.def.location) setTimeout(() => { if (game.loadId === id && mode === 'game') hud.location(game.def.location, game.def.locationSub || ''); }, 1800);
   sound.playMusic(game.def.music || 'city');
   sound.setAmbience(game.def.ambience || null);
+  if (document.hidden) pauseGame(); // switched away while it loaded
 }
 
 async function loadAndPlay(index) {
