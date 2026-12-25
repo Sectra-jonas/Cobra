@@ -2,12 +2,14 @@
 import { Renderer } from './core/renderer.js';
 import { input } from './core/input.js';
 import { sound } from './core/sound.js';
-import { initPlatform } from './core/platform.js';
-import { touch } from './core/touch.js';
+import { settings } from './core/settings.js';
 import { HUD } from './game/hud.js';
-import { Game } from './game/game.js';
+import { Game, DIFFICULTY } from './game/game.js';
 import { Director } from './game/intro.js';
 import { Menus } from './game/menu.js';
+import { LoadingCard } from './game/ui/loading.js';
+import { layout } from './game/ui/layout.js';
+import { progress } from './game/ui/progress.js';
 import testLevel from './levels/test.js';
 
 const q = new URLSearchParams(location.search);
@@ -19,15 +21,29 @@ const setBoot = (f) => { if (bootbar) bootbar.style.width = `${Math.round(f * 10
 // fade the boot screen out, then take it out of rendering: its pulsing prompt would otherwise
 // keep repainting (invisibly) for the whole session
 const hideBoot = () => { boot.classList.add('done'); setTimeout(() => { boot.hidden = true; }, 900); };
+/** The game cannot run: say why in words a player can use, and keep the details in the console. */
+function bootError(e, text) {
+  console.error(e);
+  boot.hidden = false;
+  boot.classList.remove('done', 'ready');
+  boot.querySelector('.bar').hidden = true;
+  boot.querySelector('.t').innerHTML = `<div style="font-family:var(--font-display);font-size:28px;letter-spacing:.04em;color:#fff;max-width:18em;line-height:1.1;padding:0 20px">${text}</div>
+    <button type="button" class="interactive" style="margin-top:22px;min-height:48px;padding:0 24px;font:600 22px var(--font-display);letter-spacing:.06em;color:#fff;background:#b8125f;border:0;pointer-events:auto;cursor:pointer">RELOAD</button>`;
+  boot.querySelector('button').onclick = () => location.reload();
+}
 
-const renderer = new Renderer(app);
-const hud = new HUD(ui);
-input.buildTouch(ui);
-
-let game = null, director = null, menus = null;
+let renderer = null, hud = null, game = null, director = null, menus = null, loading = null;
 let mode = 'boot';
 let last = performance.now();
 let levels = [];
+let touch = null;                              // on-screen controls, once loaded (core/touch.js)
+let entry = { score: 0 };                      // what the player brought into the level: restarting goes back to it
+let run = [];                                  // results of the levels cleared since the last new game
+let won = false;                               // the victory card has been shown for this run
+let reveal = false;                            // fading back in behind a card
+
+// Modules the game can do without: a failed download must not cost the player the game.
+const optional = (p) => import(p).catch((e) => { console.warn('[cobra] running without', p, e.message); return null; });
 
 async function loadLevels() {
   const list = [];
@@ -40,26 +56,45 @@ async function loadLevels() {
 const unlockAudio = () => { sound.unlock(); };
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('keydown', unlockAudio);
-initPlatform({
-  pause: () => { if (game && game.state === 'play') game.togglePause(); },
-  suspend: (on) => sound.setSuspended(on),
-  gesture: () => { if (!sound.ready) sound.unlock(); },
-});
-input.onKey((e) => { if (menus) menus.typed(e); if (e.code === 'Enter' && menus && menus.mode === 'name') menus.submitName(); });
+sound.setMusicVolume(settings.get('music'));
+sound.setSfxVolume(settings.get('sfx'));
+settings.on('music', (v) => sound.setMusicVolume(v));
+settings.on('sfx', (v) => sound.setSfxVolume(v));
+settings.on('difficulty', (d) => { if (game) game.difficulty = DIFFICULTY[d] || game.difficulty; });
+input.onKey((e) => { menus?.typed(e); });
+
+const pauseGame = () => { if (mode === 'game' && game?.state === 'play') game.togglePause(); };
+
+// Pauses when the player looks away, full screen, wake lock: core/platform.js. Without it the
+// game still has to stop when the tab is hidden or the controller drops out.
+function wirePlatform(platform) {
+  if (platform?.initPlatform) {
+    platform.initPlatform({ pause: pauseGame, suspend: (on) => sound.setSuspended?.(on), gesture: () => { if (!sound.ready) sound.unlock(); } });
+    return;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+  window.addEventListener('blur', pauseGame);
+  window.addEventListener('gamepaddisconnected', () => { if (input.device === 'gamepad') pauseGame(); });
+}
 
 // ------------------------------------------------------------------ flow
 
 async function toTitle(fromIntro = false) {
   if (!fromIntro) {
+    mode = 'loading';
+    input.setMode('menu');
     hud.show(false);
-    await game.loadLevel(0);
-    director.attach();
-    // the title's logo lights need their own shader variants: build them now, drawn black
-    const fade = renderer.fade;
-    renderer.fade = 1;
-    director.warmup();
-    renderer.fade = fade;
-    director.toTitle(true);
+    await loading.show(levels[0], 'BACK TO THE STREETS');
+    try {
+      await game.loadLevel(0);
+      director.attach();
+      // the title's logo lights need their own shader variants: build them now, drawn black
+      renderer.fade = 1;
+      director.warmup();
+    } catch (e) { loadFailed(e, () => toTitle()); return; }
+    await loading.done(900);
+    director.toTitle(true); // opens the menu through onTitle
+    return;
   }
   mode = 'title';
   input.setMode('menu');
@@ -69,83 +104,132 @@ async function toTitle(fromIntro = false) {
 function startPlay() {
   mode = 'game';
   input.setMode('game');
+  reveal = won = false;
+  entry = { score: game.score };
+  progress.reach(game.levelIndex);
   game.state = 'play';
   hud.show(true);
   hud.banner(game.def.name, game.def.subtitle || '', 3.2);
-  if (game.def.location) setTimeout(() => hud.location(game.def.location, game.def.locationSub || ''), 1800);
+  const id = game.loadId;
+  if (game.def.location) setTimeout(() => { if (game.loadId === id && mode === 'game') hud.location(game.def.location, game.def.locationSub || ''); }, 1800);
   sound.playMusic(game.def.music || 'city');
   sound.setAmbience(game.def.ambience || null);
+  if (document.hidden) pauseGame(); // switched away while it loaded
 }
 
 async function loadAndPlay(index) {
   mode = 'loading';
   input.setMode('menu');
+  menus.hide();
   hud.show(false);
+  await loading.show(levels[index]);
   renderer.fade = 1;
-  await game.loadLevel(index);
+  renderer.letterbox = 0;
+  director.detach();
+  const score = game.score;
+  try { await game.loadLevel(index); } catch (e) { loadFailed(e, () => { game.score = score; loadAndPlay(index); }); return; }
+  game.score = score;
   game.player.scripted = false;
   game.player.control = true;
   game.camRig.override = null;
   game.camRig.blend = 0;
+  await loading.done();
   renderer.fade = 0;
   startPlay();
+}
+
+function loadFailed(e, retry) {
+  console.error(e);
+  loading.hide();
+  game.loading = false;
+  game.state = 'idle';
+  mode = 'card';
+  menus.error('The level could not be built. Check the connection and try again.', retry);
+}
+
+/** Shows a card over the scene as the level left it. */
+function card(show) {
+  mode = 'card';
+  hud.show(false);
+  input.setMode('menu');
+  show();
+}
+
+function cleared(stats) {
+  const def = game.def, result = { grade: stats?.grade || null, score: Math.max(0, game.score - entry.score), time: stats?.time || 0 };
+  run = run.filter((r) => r.def !== def);
+  run.push({ def, ...result });
+  return progress.record(def.id, result);
 }
 
 function wireGame() {
   game.onPause = (p) => { input.setMode(p ? 'menu' : 'game'); if (p) menus.pause(); else menus.hide(); };
   game.onLevelComplete = (stats) => {
     renderer.letterbox = 0;
-    setTimeout(() => {
-      hud.show(false);
-      input.setMode('menu');
-      const next = levels[game.levelIndex + 1];
-      if (game.def.final) { victory(); return; }
-      menus.levelCard(game.def, stats, next);
-      menus.onContinue = () => { if (next) loadAndPlay(game.levelIndex + 1); else victory(); };
-    }, 400);
+    if (game.def.final) { victory(stats); return; }
+    const better = cleared(stats), index = game.levelIndex, next = levels[index + 1];
+    if (next) progress.reach(index + 1);
+    setTimeout(() => card(() => {
+      game.state = 'idle'; // the exit scene is over: hold its last frame behind the card
+      reveal = true;
+      menus.onContinue = () => { if (next) loadAndPlay(index + 1); else victory(null); };
+      menus.levelCard(game.def, stats, next, better);
+    }), 400);
   };
   game.onGameOver = () => {
-    hud.show(false);
-    input.setMode('menu');
-    if (menus.qualifies(game.score)) menus.nameEntry(game.score, () => toTitle());
-    else toTitle();
+    const index = game.levelIndex, score = game.score;
+    const ask = () => {
+      menus.onContinue = () => { game.newGame(menus.difficulty); run = []; loadAndPlay(index); };
+      menus.gameOver(levels[index], score);
+    };
+    card(() => { if (menus.qualifies(score)) menus.nameEntry(score, ask, 'GAME OVER'); else ask(); });
   };
-  game.onVictory = () => victory();
-  menus.onStart = (diff) => {
+  game.onVictory = (stats) => victory(stats);
+  menus.onStart = (diff, index = 0) => {
     game.newGame(diff);
+    run = [];
+    if (index > 0) { loadAndPlay(index); return; }
+    // the title plays on the first level's street, so it is already built: glide straight in
     director.onGameStart = () => startPlay();
     director.startGame();
     mode = 'starting';
     input.setMode('cine');
   };
   menus.onResume = () => game.togglePause();
-  menus.onRestart = () => { game.state = 'play'; sound.setMuffle(0); const keep = game.score; loadAndPlay(game.levelIndex).then(() => { game.score = keep; }); };
-  menus.onQuit = () => { game.state = 'idle'; sound.setMuffle(0); toTitle(); };
+  const again = () => { sound.setMuffle(0); game.score = entry.score; loadAndPlay(game.levelIndex); };
+  menus.onRestart = again;
+  menus.onReplay = again;
+  menus.onQuit = () => { sound.setMuffle(0); toTitle(); };
+  menus.onGiveUp = () => toTitle();
   director.onTitle = () => { mode = 'title'; input.setMode('menu'); menus.title(); };
 }
 
-function victory() {
-  mode = 'victory';
-  input.setMode('menu');
-  hud.show(false);
+function victory(stats) {
+  if (won) return;
+  won = true;
+  if (stats !== null) cleared(stats || game.report?.(0));
+  progress.finish();
   sound.playMusic('victory');
-  menus.victory(game.score);
-  menus.onContinue = () => {
-    if (menus.qualifies(game.score)) menus.nameEntry(game.score, () => toTitle());
-    else toTitle();
-  };
+  card(() => {
+    menus.onContinue = () => { if (menus.qualifies(game.score)) menus.nameEntry(game.score, () => toTitle()); else toTitle(); };
+    menus.victory(game.score, run);
+  });
 }
 
 async function start() {
-  setBoot(0.15);
-  levels = q.get('level') === 'test' ? [testLevel] : await loadLevels();
-  if (!levels.length) levels.push(testLevel);
+  setBoot(0.1);
+  const [list, platform, touchModule] = await Promise.all([q.get('level') === 'test' ? [testLevel] : loadLevels(), optional('./core/platform.js'), optional('./core/touch.js')]);
+  levels = list.length ? list : [testLevel];
+  touch = touchModule?.touch || null;
+  wirePlatform(platform);
   setBoot(0.35);
   game = new Game(renderer, hud, levels);
   window.__game = game;
   window.__director = () => director;
   window.__input = input;
-  menus = new Menus(ui, game, renderer);
+  menus = new Menus(ui, game, { platform, renderer });
+  window.__menus = menus;
+  loading = new LoadingCard(ui);
   director = new Director(game, ui);
   wireGame();
   game.newGame(q.get('difficulty') || menus.difficulty);
@@ -165,12 +249,17 @@ async function start() {
   game.state = 'cinematic';
   renderer.fade = 1;
   // a gesture is required before audio can play: hold on a press-start screen
-  const tap = document.body.classList.contains('has-touch');
   hud.prime();
   boot.classList.add('ready');
-  boot.querySelector('.t').innerHTML = `<div class="ok">READY</div><div class="go">${tap ? 'TAP TO START' : 'PRESS ANY KEY'}</div>`
-    + `<div class="sub">${tap ? '' : 'OR CLICK ANYWHERE · '}HEADPHONES RECOMMENDED</div>`;
+  const prompt = () => {
+    if (mode !== 'press') return;
+    const go = { touch: 'TAP TO START', gamepad: 'PRESS ANY BUTTON' }[input.device] || (layout.touch ? 'TAP TO START' : 'PRESS ANY KEY');
+    boot.querySelector('.t').innerHTML = `<div class="ok">READY</div><div class="go">${go}</div>`
+      + `<div class="sub">${go === 'PRESS ANY KEY' ? 'OR CLICK ANYWHERE · ' : ''}HEADPHONES RECOMMENDED</div>`;
+  };
   mode = 'press';
+  prompt();
+  input.onDevice?.(prompt);
   window.__ready = true;
   if (q.has('autostart')) beginIntro();
 }
@@ -189,24 +278,58 @@ window.addEventListener('pointerdown', () => beginIntro());
 
 // ------------------------------------------------------------------ loop
 
-function frame(now) {
-  const rawDt = Math.min(0.05, (now - last) / 1000);
-  window.__fps = (window.__fps || 60) * 0.95 + (1 / Math.max(1e-3, (now - last) / 1000)) * 0.05;
-  last = now;
-  input.update();
-  if (game && game.player && mode === 'game') {
-    const P = game.player;
-    touch.setContext({ rage: P.rage, rageActive: P.rageT > 0, grenades: P.grenades, dodge: P.dodgeReady, weapon: P.weapon, nearLadder: P.body.climbing || !!game.world?.ladderAt(P.body.x, P.body.y + 0.1, 0.5), cinematic: game.state !== 'play' || renderer.letterbox > 0.5 });
-  }
-  if (input.pressed('c64') && mode !== 'boot' && !(menus && menus.mode === 'name')) renderer.c64 = !renderer.c64;
-  if (game && game.scene) {
-    if (mode === 'intro' || mode === 'title' || mode === 'starting' || mode === 'press') director.update(rawDt);
-    if (menus) menus.update(rawDt);
-    if (mode !== 'loading') game.update(rawDt);
-    game.render(rawDt);
-  }
-  requestAnimationFrame(frame);
+// What the on-screen controls show: one object, refilled every frame.
+const ctx = { rage: 0, rageActive: false, grenades: 0, dodge: 1, weapon: 'headbutt', nearLadder: false, cinematic: false };
+function feedTouch() {
+  const P = game.player;
+  if (!touch || !P?.body) return;
+  ctx.rage = P.rage || 0;
+  ctx.rageActive = P.rageT > 0;
+  ctx.grenades = P.grenades || 0;
+  ctx.dodge = P.dodgeReady ?? 1;
+  ctx.weapon = P.weapon;
+  ctx.nearLadder = !!(P.body.climbing || game.world?.ladderAt?.(P.body.x, P.body.y + 0.1, 0.5));
+  ctx.cinematic = game.state !== 'play' || renderer.letterbox > 0.5; // a scene inside the level: clear the picture
+  touch.setContext(ctx);
 }
 
-start().catch((e) => { console.error(e); boot.querySelector('.t').textContent = 'FAILED TO START: ' + e.message; });
-requestAnimationFrame(frame);
+const fps = { el: null, n: 0, t: 0, worst: 0 };
+function showFps(dt) {
+  if (!settings.get('fps')) { if (fps.el) { fps.el.remove(); fps.el = null; } return; }
+  if (!fps.el) { fps.el = document.createElement('div'); fps.el.className = 'fps'; fps.el.setAttribute('aria-hidden', 'true'); ui.appendChild(fps.el); }
+  fps.n++; fps.t += dt; fps.worst = Math.max(fps.worst, dt);
+  if (fps.t < 0.5) return;
+  fps.el.textContent = `${Math.round(fps.n / fps.t)} FPS  ${Math.round(fps.worst * 1000)} ms`;
+  fps.n = fps.t = fps.worst = 0;
+}
+
+function frame(now) {
+  requestAnimationFrame(frame); // first, so that one bad frame cannot stop the game for good
+  const full = Math.max(0, now - last) / 1000, rawDt = Math.min(0.05, full);
+  window.__fps = (window.__fps || 60) * 0.95 + (1 / Math.max(1e-3, full)) * 0.05;
+  last = now;
+  input.update();
+  if (input.pressed('c64') && mode !== 'boot' && menus?.mode !== 'name') { renderer.c64 = !renderer.c64; if (menus?.mode === 'settings') menus.settings.refresh(menus.el); }
+  if (game && game.scene) {
+    if (mode === 'press' && input.device === 'gamepad' && (input.pressed('confirm') || input.pressed('fire') || input.pressed('back'))) beginIntro();
+    if (mode === 'intro' || mode === 'title' || mode === 'starting' || mode === 'press') director.update(rawDt);
+    if (menus) menus.update(rawDt);
+    if (mode === 'game') feedTouch();
+    if (mode !== 'loading') game.update(rawDt);
+    if (reveal) renderer.fade = Math.max(0, renderer.fade - rawDt * 1.6);
+    game.render(rawDt);
+  }
+  showFps(full);
+}
+
+try {
+  renderer = new Renderer(app);
+  hud = new HUD(ui);
+  try { input.buildTouch(ui); } catch (e) { console.error(e); } // keyboard and pad still work
+  layout.refresh();
+  app.querySelector('canvas')?.setAttribute('aria-label', 'COBRA game view');
+} catch (e) { renderer = null; bootError(e, 'COBRA NEEDS WEBGL 2, AND THIS BROWSER WOULD NOT START IT. TRY ANOTHER BROWSER, OR TURN HARDWARE ACCELERATION ON.'); }
+if (renderer) {
+  start().catch((e) => bootError(e, 'THE GAME COULD NOT START. CHECK THE CONNECTION AND TRY AGAIN.'));
+  requestAnimationFrame(frame);
+}

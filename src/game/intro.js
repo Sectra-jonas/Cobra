@@ -12,6 +12,7 @@ import { Poses, emptyPose, copyPose } from '../actors/rig.js';
 import { makeLogo, animateLogo } from './logo.js';
 import { sound } from '../core/sound.js';
 import { input } from '../core/input.js';
+import { layout, textWidth } from './ui/layout.js';
 
 const LINES = [
   'LOS ANGELES, 1986.',
@@ -24,19 +25,28 @@ const LINES = [
   'THE COPS NEED SOMEONE WHO DOESN\'T PLAY BY THE RULES.',
 ];
 
+const TAGLINE = 'CRIME IS A DISEASE. HE\'S THE CURE.';
+// title camera: x it hovers around and how far it drifts (he stands at x = 3.4)
+const TITLE_CAM = { left: [1.3, 1.7], split: [7, 1.2], center: [3.4, 0.5] };
+const LOGO_W = 3.96; // width of the logo model at scale 1
+
 const CSS = `
 .intro-text { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 8; }
-.intro-text .box { font-family: var(--font-type); color: #e8e4da; font-size: clamp(15px, 2.1vw, 26px); letter-spacing: .08em; line-height: 1.75; text-shadow: 0 0 10px rgba(255,255,255,.18); max-width: min(92vw, 900px); padding-inline: 16px; }
+.intro-text .box { font-family: var(--font-type); color: #e8e4da; font-size: clamp(15px, min(2.1vw, 4.6vh), 34px); letter-spacing: .08em; line-height: 1.75; text-shadow: 0 0 10px rgba(255,255,255,.18); max-width: min(92vw, 40em); padding-inline: 16px; }
+[data-layout=port] .intro-text .box { font-size: clamp(14px, 4.1vw, 19px); letter-spacing: .04em; line-height: 1.55; width: 100%; box-sizing: border-box; padding-inline: 24px; }
+[data-layout=port] .intro-text .box .ln { margin-bottom: .5em; min-height: 1.1em; }
 .intro-text .box .ln { min-height: 1.75em; white-space: pre-wrap; }
 .intro-text .box .ln.red { color: #ff4a4a; text-shadow: 0 0 14px rgba(255,40,40,.5); }
 .intro-text .caret { display: inline-block; width: .55em; height: 1em; background: #e8e4da; vertical-align: -0.12em; margin-left: 2px; animation: cblink .8s steps(2) infinite; }
 @keyframes cblink { 50% { opacity: 0; } }
-.tagline { position: absolute; left: 0; right: 0; top: 66%; text-align: center; font-family: var(--font-display); font-size: clamp(22px, 3.4vw, 46px); letter-spacing: .32em; color: #f3f1ea; opacity: 0; transition: opacity .6s, top 1.2s cubic-bezier(.6,0,.2,1), font-size 1.2s; text-shadow: 0 0 18px rgba(255,60,90,.55); pointer-events: none; z-index: 8; padding-inline: 16px; }
+.tagline { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; font-family: var(--font-display); letter-spacing: .3em; padding-left: .3em; line-height: 1; color: #f3f1ea; opacity: 0; transition: opacity .6s; text-shadow: 0 1px 4px rgba(0,0,0,.9), 0 0 18px rgba(255,60,90,.55); pointer-events: none; z-index: 8; }
 .tagline.on { opacity: 1; }
-.tagline b { color: #ff3b4a; font-weight: 600; }
-.tagline.title { top: 39%; font-size: clamp(14px, 1.7vw, 22px); letter-spacing: .45em; }
+.tagline b { color: #ff7d88; font-weight: 600; }
+.tagline.title { letter-spacing: .18em; padding-left: .18em; left: var(--logo-x); right: auto; transform: translateX(-50%); }
+/* over the live street: a soft shade of its own keeps the red half readable */
+.tagline.title::before { content: ''; position: absolute; z-index: -1; inset: -.7em -1.6em; background: radial-gradient(closest-side, rgba(3,4,10,.86) 40%, rgba(3,4,10,.6) 75%, transparent); }
 .laserdot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, #ff2a1a 30%, rgba(255,0,0,.35) 60%, transparent 72%); box-shadow: 0 0 40px 12px rgba(255,20,10,.55); opacity: 0; transform: scale(.4); transition: opacity .15s; pointer-events: none; z-index: 9; }
-.skiphint { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); font-family: var(--font-mono); font-size: 13px; letter-spacing: .3em; color: rgba(255,255,255,.35); z-index: 9; pointer-events: none; }
+.skiphint { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); font-family: var(--font-mono); font-size: 13px; letter-spacing: .2em; color: rgba(255,255,255,.72); text-shadow: 0 1px 3px #000; z-index: 9; pointer-events: none; }
 `;
 
 const ease = (t) => t * t * (3 - 2 * t);
@@ -218,23 +228,73 @@ export class Director {
     ui.appendChild(this.dot);
     this.hint = document.createElement('div');
     this.hint.className = 'skiphint';
-    this.hint.textContent = 'ENTER — SKIP';
+    const skipText = () => { this.hint.textContent = input.device === 'touch' || (layout.touch && input.device === 'keyboard') ? 'TAP TO SKIP' : `${input.glyph?.('confirm') || 'ENTER'} — SKIP`; };
+    skipText();
+    input.onDevice?.(skipText);
+    layout.onChange(() => { skipText(); this.fitTag(); });
     ui.appendChild(this.hint);
     this.hint.hidden = true;
     this.pose = emptyPose();
     this.mode = 'off';
   }
 
+  // ---------------------------------------------------------------- framing
+  // The logo hangs 7.5 m in front of the camera. These turn a place on the screen (CSS px) into
+  // a place on that plane, whatever the aspect, the field of view or the camera's lens shift.
+  logoAt(x, y, w) {
+    const e = this.game.camRig.cam.projectionMatrix.elements, D = 7.5;
+    return {
+      x: (x / layout.w * 2 - 1 + e[8]) * D / e[0],
+      y: (1 - y / layout.h * 2 + e[9]) * D / e[5],
+      s: w / layout.w * 2 * D / e[0] / LOGO_W,
+    };
+  }
+
+  /** The slam: as large as the film frame allows, a little above the middle. */
+  slamAt() { return this.logoAt(layout.w / 2, layout.h * 0.45, Math.min(layout.w * 0.86, layout.h * 1.2)); }
+  titleAt() { const T = layout.title; return this.logoAt(T.x, T.y, T.w); }
+
+  placeLogo(a, b = a, k = 0) {
+    const mix = THREE.MathUtils.lerp;
+    this.logoHolder.position.set(mix(a.x, b.x, k), mix(a.y, b.y, k), -7.5);
+    this.logo.scale.setScalar(mix(a.s, b.s, k));
+  }
+
+  // The tagline is set to the width of the logo; Teko or a wider fallback, it always fits.
+  fitTag() {
+    if (!this.tag) return;
+    const title = this.tag.classList.contains('title'), gap = title ? 0.18 : 0.3;
+    const unit = textWidth(TAGLINE, 100, 500, gap) / 100;
+    const w = title ? Math.min(layout.title.w * 1.04, layout.w - 24) : Math.min(layout.w * 0.86, layout.h * 1.2);
+    this.tag.style.fontSize = `${Math.max(11, Math.min(title ? 26 * layout.u : 46 * layout.u, w / unit)).toFixed(1)}px`;
+    this.tag.style.top = title ? `${Math.round(layout.title.y + layout.title.w * 0.2)}px` : `${Math.round(layout.h * 0.45 + w * 0.22 + 14)}px`;
+  }
+
+  /** Takes the logo and the captions away: the title is being left for another level. */
+  detach() {
+    this.mode = 'off';
+    for (const o of [this.logoHolder, this.curtain]) {
+      if (!o) continue;
+      o.removeFromParent();
+      o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); for (const mat of [].concat(m.material)) mat.dispose(); } });
+    }
+    this.logoHolder = this.curtain = null;
+    this.tag.classList.remove('on');
+    this.text.hidden = this.hint.hidden = true;
+    this.dot.style.opacity = 0;
+    if (this.beam) this.beam.visible = false;
+  }
+
   // Must be called after the city level is loaded.
   attach() {
     const g = this.game;
+    this.detach();
     this.logo = makeLogo({ height: 1, renderer: g.renderer.gl });
     this.logoHolder = new THREE.Group();
     this.logoHolder.add(this.logo);
     g.camRig.cam.add(this.logoHolder);
     g.scene.add(g.camRig.cam);
-    this.logoHolder.position.set(0, 0.35, -7.5);
-    this.logo.scale.setScalar(1.25);
+    this.placeLogo(this.slamAt());
     this.setLogoVisible(false);
     // black curtain behind the logo (hides the world during the slam)
     this.curtain = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }));
@@ -368,7 +428,7 @@ export class Director {
   toTitle(instant = false) {
     const g = this.game;
     this.mode = 'title';
-    this.titleT = 0;
+    this.titleT = instant ? 1.6 : 0; // skipped or coming back: the logo is already in its place
     this.text.hidden = true;
     this.hint.hidden = true;
     this.dot.style.opacity = 0;
@@ -394,11 +454,18 @@ export class Director {
     this.curtain.visible = true;
     this.curtainFade = instant ? 0.0 : 1;
     this.curtain.material.opacity = this.curtainFade;
-    this.tag.innerHTML = 'CRIME IS A DISEASE. <b>HE\'S THE CURE.</b>';
-    this.tag.classList.add('on', 'title');
+    const caption = () => {
+      if (this.mode !== 'title') return;
+      this.tag.innerHTML = 'CRIME IS A DISEASE. <b>HE\'S THE CURE.</b>';
+      this.tag.classList.add('on', 'title');
+      this.fitTag();
+    };
+    this.tag.classList.remove('on');
+    if (instant) caption(); else setTimeout(caption, 1100); // once the logo has moved out of its way
     if (instant) sound.playMusic('title', { fade: 0.6 });
     else setTimeout(() => { if (this.mode === 'title') sound.playMusic('title', { fade: 2.5 }); }, 2500);
-    if (this.onTitle) this.onTitle();
+    // after the slam the menu waits for the logo to have cleared the middle of the screen
+    if (instant) this.onTitle?.(); else setTimeout(() => { if (this.mode === 'title') this.onTitle?.(); }, 1000);
   }
 
   // Leave the title: blend to gameplay.
@@ -570,6 +637,7 @@ export class Director {
         }
         animateLogo(this.logo, lt, 'slam');
         this.logoSparks(lt);
+        this.placeLogo(this.slamAt());
       }
       if (t > 26.2 && !this.flags.tag1) { this.flags.tag1 = true; this.typeTag('CRIME IS A DISEASE.', ''); }
       if (t > 27.6 && !this.flags.tag2) { this.flags.tag2 = true; this.typeTag('CRIME IS A DISEASE.', ' HE\'S THE CURE.'); }
@@ -795,6 +863,7 @@ export class Director {
     this.tag.classList.add('on');
     this.tag.classList.remove('title');
     this.tag.innerHTML = b ? `${a}<b>${b}</b>` : a;
+    this.fitTag();
     sound.sfx('typewriter', { volume: 0.6 });
   }
 
@@ -811,13 +880,12 @@ export class Director {
     // curtain fades to reveal the street
     if (this.curtainFade > 0) { this.curtainFade = Math.max(0, this.curtainFade - dt * 0.5); this.curtain.material.opacity = this.curtainFade; }
     if (this.curtainFade <= 0) this.curtain.visible = false;
-    // logo glides to the top third
-    const k = ease(clamp01(t / 1.6));
-    this.logoHolder.position.set(0, THREE.MathUtils.lerp(0.35, 1.25, k), -7.5);
-    this.logo.scale.setScalar(THREE.MathUtils.lerp(1.25, 0.82, k));
+    // logo glides to its place above or beside the menu
+    this.placeLogo(this.slamAt(), this.titleAt(), ease(clamp01(t / 1.6)));
     animateLogo(this.logo, t + 10, 'hold');
-    // slow neon dolly
-    const sx = -3 + Math.sin(t * 0.05) * 9 + 6;
+    // slow neon dolly, kept to the stretch where Cobretti stands clear of the logo and the menu
+    const [at, sway] = TITLE_CAM[layout.title.side];
+    const sx = at + Math.sin(t * 0.07) * sway;
     const camPos = V(sx, 2.3 + Math.sin(t * 0.13) * 0.3, 12.5);
     const camLook = V(sx + 1.2, 2.9, 0);
     g.camRig.override = { pos: camPos, look: camLook, fov: 32, blendTime: 0.0001 };
@@ -829,7 +897,8 @@ export class Director {
     this.outT += dt;
     // logo flies up and away
     const k = ease(clamp01(this.outT / 0.9));
-    this.logoHolder.position.y = THREE.MathUtils.lerp(1.25, 6, k);
+    this.placeLogo(this.titleAt());
+    this.logoHolder.position.y += k * 5;
     animateLogo(this.logo, this.outT + 10, 'hold');
     if (this.outT > 1.0 && this.mode === 'outro') {
       this.setLogoVisible(false);

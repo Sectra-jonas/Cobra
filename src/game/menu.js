@@ -1,296 +1,471 @@
-// DOM menus: title, pause, level card, game over (+ C64-style name entry), victory.
+// DOM menus: title, new game, level select, settings, controls, pause, and the cards between
+// levels (tally and grade, game over, C64-style name entry, victory). One screen is open at a
+// time; `mode` names it. The selection is the browser's own focus (ui/nav.js), so mouse, touch,
+// keyboard, gamepad and screen readers all drive the same elements.
 import { input } from '../core/input.js';
 import { sound } from '../core/sound.js';
+import { settings } from '../core/settings.js';
+import { ICONS, levelArt } from './ui/icons.js';
+import { layout, reducedMotion, addStyle } from './ui/layout.js';
+import { MENU_CSS } from './ui/menu-css.js';
+import { progress, NAME_LENGTH } from './ui/progress.js';
+import { SettingsScreen, DIFFICULTIES } from './ui/settings-screen.js';
+import { ControlsScreen } from './ui/controls-screen.js';
+import { focusItem, moveFocus, navItems } from './ui/nav.js';
 
-const CSS = `
-.menu { position: absolute; inset: 0; display: grid; place-items: center; z-index: 12; pointer-events: none; opacity: 0; transition: opacity .5s; }
-.menu.on { opacity: 1; }
-.menu.on .list, .menu.on .card, .menu.on .press, .menu.on .names { pointer-events: auto; }
-.menu .list { display: flex; flex-direction: column; gap: 0; align-items: center; margin-top: 40vh; font-family: var(--font-display); }
-.menu .item { font-size: clamp(18px, 2.3vw, 28px); line-height: 1.25; letter-spacing: .32em; color: rgba(233,238,251,.6); padding: 1px 26px; position: relative; cursor: pointer; transition: color .15s, transform .15s; background: none; border: 0; font-family: inherit; text-shadow: 0 2px 6px rgba(0,0,0,.9); }
-.menu.on:not(.dim)::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 43%, rgba(3,4,10,.55) 55%, rgba(3,4,10,.78) 78%, rgba(3,4,10,.6) 100%); }
-.menu > * { position: relative; }
-.menu .item.sel { color: #fff; transform: scale(1.06); text-shadow: 0 0 18px rgba(255,47,142,.8); }
-.menu .item.sel::before, .menu .item.sel::after { content: ''; position: absolute; top: 50%; width: 18px; height: 3px; background: var(--neon-a); box-shadow: 0 0 10px var(--neon-a); }
-.menu .item.sel::before { left: 0; } .menu .item.sel::after { right: 0; }
-.menu .item small { color: var(--neon-b); letter-spacing: .2em; }
-.menu .press { margin-top: 36vh; font-size: clamp(20px, 2.6vw, 30px); letter-spacing: .6em; color: #fff; animation: pblink 1.2s steps(2) infinite; text-shadow: 0 0 14px rgba(47,210,255,.8); font-family: var(--font-display); }
-@keyframes pblink { 50% { opacity: .15; } }
-.menu .foot { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); text-align: center; font-family: var(--font-mono); font-size: 12px; letter-spacing: .25em; color: rgba(255,255,255,.35); padding-inline: 16px; }
-.menu .card { min-width: min(560px, 90vw); max-width: 92vw; background: linear-gradient(180deg, rgba(10,12,22,.92), rgba(5,6,12,.95)); border: 1px solid rgba(120,200,255,.2); box-shadow: 0 30px 80px rgba(0,0,0,.6); padding: 26px 34px 30px; position: relative; font-family: var(--font-display); }
-.menu .card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--neon-a), var(--neon-b)); }
-.menu .card h2 { margin: 0 0 6px; font-size: clamp(34px, 5vw, 56px); line-height: 1; letter-spacing: .08em; font-weight: 600; text-wrap: balance;
-  background: linear-gradient(180deg, #fff, #ffd2e6 45%, #ff3d9a 55%, #fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.menu .card .sub { font-size: 18px; letter-spacing: .3em; color: var(--neon-b); margin-bottom: 16px; }
-.menu .card table { width: 100%; border-collapse: collapse; font-size: 24px; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
-.menu .card td { padding: 3px 0; color: rgba(233,238,251,.75); }
-.menu .card td:last-child { text-align: right; color: #fff; }
-.menu .card .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; font-size: 22px; letter-spacing: .1em; }
-.menu .card .keys b { color: #fff; font-weight: 500; font-family: var(--font-mono); font-size: 16px; letter-spacing: .05em; background: rgba(255,255,255,.07); padding: 2px 8px; border-radius: 3px; justify-self: start; align-self: center; }
-.menu .card .keys span { color: rgba(233,238,251,.7); }
-.menu .card p { font-family: 'Teko', sans-serif; font-size: 20px; letter-spacing: .06em; color: rgba(233,238,251,.75); line-height: 1.25; margin: 6px 0; max-width: 60ch; }
-.menu .card .hint { margin-top: 18px; font-size: 18px; letter-spacing: .3em; color: rgba(255,255,255,.45); text-align: center; }
-.menu .names { margin-top: 10px; font-family: 'Share Tech Mono', monospace; font-size: 20px; color: #9fd8ff; letter-spacing: .12em; }
-.menu .names .row { display: flex; justify-content: space-between; gap: 30px; }
-.menu .names .row.me { color: #ffe14d; }
-.menu .entry { font-family: 'Share Tech Mono', monospace; font-size: 34px; letter-spacing: .5em; color: #fff; text-align: center; margin: 12px 0; }
-.menu .entry i { color: #ff3d9a; font-style: normal; animation: pblink .6s steps(2) infinite; }
-.menu.dim { background: rgba(2,3,8,.55); backdrop-filter: blur(3px); }
-`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pad6 = (n) => String(Math.max(0, Math.round(n))).padStart(6, '0');
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.round(t) % 60).padStart(2, '0')}`;
+/** 'LEVEL 1 — THE CITY' -> ['LEVEL 1', 'THE CITY'] */
+export const splitName = (def) => { const p = String(def?.name || '').split(' — '); return p.length > 1 ? p : ['', p[0]]; };
+
+const BACK = `<button type="button" class="nav back" data-act="back" aria-label="Back"><i aria-hidden="true" style="width:20px">${ICONS.back}</i><span>BACK</span></button>`;
+// what a tally line is worth: points earned, marks toward the grade ('24/30') or a plain score
+const worth = (r, n) => (r.max ? `${n}/${r.max}` : r.plain ? pad6(n) : `+${n}`);
+const btn = (act, label, { cls = '', v = '', icon = '' } = {}) => `<button type="button" class="nav btn ${cls}" data-act="${act}"${v !== '' ? ` data-v="${esc(v)}"` : ''}>${label}${icon ? ICONS[icon] : ''}</button>`;
+const item = (act, label, small = '', cls = '', role = 'menuitem') => `<button type="button" role="${role}" class="nav it ${cls}" data-act="${act}">${label}${small ? `<small>${esc(small)}</small>` : ''}</button>`;
+const TAB_PADS = [4, 5]; // shoulder buttons flip through tabs
 
 export class Menus {
-  constructor(ui, game, renderer) {
-    const st = document.createElement('style');
-    st.textContent = CSS;
-    document.head.appendChild(st);
+  /** opts: { renderer, platform, levels } (platform: core/platform.js when it is there) */
+  constructor(ui, game, { renderer = game.renderer, platform = null, levels = game.levels } = {}) {
+    addStyle(MENU_CSS);
     this.ui = ui;
     this.game = game;
     this.renderer = renderer;
+    this.levels = levels;
     this.el = document.createElement('div');
     this.el.className = 'menu';
     ui.appendChild(this.el);
     this.mode = null;
-    this.sel = 0;
-    this.items = [];
-    this.difficulty = 'zombie';
-    try { this.difficulty = localStorage.getItem('cobra.diff') || 'zombie'; } catch (e) { /* ignore */ }
-    this.scores = this.loadScores();
-    this.vol = { music: 0.8, sfx: 1 };
-    try { Object.assign(this.vol, JSON.parse(localStorage.getItem('cobra.vol') || '{}')); } catch (e) { /* ignore */ }
-    sound.setMusicVolume(this.vol.music);
-    sound.setSfxVolume(this.vol.sfx);
+    this.screen = null;
+    this.rep = {};
+    this.lockEnd = 0;
+    this.settings = new SettingsScreen({
+      canFullscreen: !!platform?.canFullscreen?.(),
+      homeScreen: !!(platform?.isIOS && !platform.canFullscreen?.() && !platform.isStandalone?.()),
+      isFullscreen: () => !!platform?.isFullscreen?.(),
+      setFullscreen: (on) => platform?.toggleFullscreen?.(on),
+      isC64: () => this.renderer.c64,
+      setC64: (on) => { this.renderer.c64 = on; },
+    });
+    this.controlsPage = new ControlsScreen();
+    platform?.onFullscreenChange?.(() => { if (this.mode === 'settings') this.settings.refresh(this.el); });
+
+    const el = this.el;
+    // A finger may still be down when a screen opens (the tap that skipped the intro): its click then
+    // lands on whatever appeared under it. Only a press that began on this screen counts.
+    window.addEventListener('pointerdown', () => { this.pressedOn = this.screen; }, true);
+    el.addEventListener('click', (e) => {
+      if (e.detail && this.pressedOn !== this.screen) return; // detail 0: keyboard, pad or a screen reader
+      const t = e.target.closest('[data-act]');
+      if (t && !this.busy) this.act(t.dataset.act, t.dataset.v, t);
+      else if (!t && this.screen?.tally) this.skipTally();
+    });
+    el.addEventListener('pointerdown', (e) => { if (this.mode === 'settings') this.settings.drag(e); });
+    // hovering selects, but only when the mouse really moves (not when a screen opens under it)
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || (!e.movementX && !e.movementY)) return;
+      const t = e.target.closest('.nav');
+      if (t && t !== document.activeElement && !t.matches('.tabs *') && this.mode !== 'settings') { focusItem(t, false); sound.sfx('uiMove'); }
+    });
+    // Enter, Space and the arrows come through input.js like the pad's buttons; the browser's own
+    // handling of them would press a focused button twice
+    const own = (e) => {
+      if (this.mode && !e.ctrlKey && !e.metaKey && !e.altKey && ['Enter', 'NumpadEnter', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.code)) e.preventDefault();
+    };
+    // a press beside the items (or the late half of the tap that opened the screen) keeps the selection
+    window.addEventListener('mousedown', (e) => { if (this.mode && (this.pressedOn !== this.screen || !e.target.closest?.('button, a, input, [tabindex]'))) e.preventDefault(); });
+    window.addEventListener('keydown', own);
+    window.addEventListener('keyup', own);
+    input.onDevice?.(() => this.paintHints());
   }
 
-  volLabel(k) {
-    const v = Math.round(this.vol[k] * 10);
-    return `${k === 'music' ? 'MUSIC' : 'SOUND FX'} <small>${'▮'.repeat(v)}${'▯'.repeat(10 - v)}</small>`;
-  }
+  get difficulty() { return settings.get('difficulty'); }
+  get paused() { return this.game.state === 'paused'; }
+  get busy() { return performance.now() < this.lockEnd; }
+  /** Ignores input for a moment. Clock time, so a slow device is not locked for longer. */
+  lock(s) { this.lockEnd = performance.now() + s * 1000; }
 
-  adjustVol(k, d) {
-    this.vol[k] = Math.max(0, Math.min(1, Math.round((this.vol[k] + d) * 10) / 10));
-    if (k === 'music') sound.setMusicVolume(this.vol.music); else sound.setSfxVolume(this.vol.sfx);
-    try { localStorage.setItem('cobra.vol', JSON.stringify(this.vol)); } catch (e) { /* ignore */ }
-    sound.sfx('uiMove');
-    const keepSel = this.sel;
-    if (this.mode === 'pause') this.pause(); else this.drawList();
-    this.sel = keepSel;
-    this.paint();
-  }
-
-  loadScores() {
-    let s = null;
-    try { s = JSON.parse(localStorage.getItem('cobra.scores') || 'null'); } catch (e) { /* ignore */ }
-    // default table nods to the original's creators and the film's cast
-    return s || [
-      ['ZACH', 50000], ['KAREN', 40000], ['JOFFA', 30000], ['MARTIN', 25000], ['STALLONE', 20000],
-      ['GONZALES', 15000], ['INGRID', 10000], ['NIGHT', 7500], ['SLASHER', 5000], ['COBRETTI', 2500],
-    ];
-  }
-
-  saveScores() { try { localStorage.setItem('cobra.scores', JSON.stringify(this.scores)); } catch (e) { /* ignore */ } }
-
-  hide() { this.el.classList.remove('on', 'dim'); this.mode = null; }
-
-  render(html, dim = false) {
+  // ---------------------------------------------------------------- frame
+  /**
+   * Shows a screen. opts: dim (darken the scene behind), focus (selector of the first selection),
+   * back (function, or none if there is no way back), scroll (up/down scroll the text),
+   * lock (seconds the screen ignores input, so the press that opened it cannot act on it),
+   * hints ([[action glyph, text], ...] for the footer).
+   */
+  open(mode, html, opts = {}) {
+    this.mode = mode;
+    this.screen = opts;
     this.el.innerHTML = html;
     this.el.classList.add('on');
-    this.el.classList.toggle('dim', dim);
-    for (const [i, b] of [...this.el.querySelectorAll('.item')].entries()) {
-      b.addEventListener('pointerenter', () => { if (this.sel !== i) { this.sel = i; this.paint(); sound.sfx('uiMove'); } });
-      b.addEventListener('click', () => { this.sel = i; this.activate(); });
-    }
+    this.el.classList.toggle('dim', opts.dim !== false);
+    this.lock(opts.lock ?? 0.12);
+    this.rep = {};
+    this.paintHints();
+    focusItem((opts.focus && this.el.querySelector(opts.focus)) || navItems(this.el).find((e) => !e.matches('.back, .tabs *')) || navItems(this.el)[0]);
   }
 
-  paint() {
-    [...this.el.querySelectorAll('.item')].forEach((b, i) => b.classList.toggle('sel', i === this.sel));
+  hide() {
+    this.el.classList.remove('on', 'dim');
+    this.mode = null;
+    this.screen = null;
+    if (this.el.contains(document.activeElement)) document.activeElement.blur();
   }
 
-  // ---------------------------------------------------------------- screens
-  title() {
-    this.mode = 'press';
-    this.render(`<div class="press">PRESS ENTER</div><div class="foot">Based on Ocean Software's 1986 COBRA · C64 / ZX SPECTRUM / AMSTRAD CPC · F2 TOGGLES C64 MODE</div>`);
-    this.el.querySelector('.press').addEventListener('click', () => this.mainMenu());
+  // Footer hints for keyboard and pad; fingers have buttons for everything.
+  paintHints() {
+    const box = this.el.querySelector('.hint');
+    if (!box || !this.screen) return;
+    const kb = input.device === 'keyboard', list = this.screen.hints || [['move', 'SELECT'], ['confirm', 'CONFIRM'], ...(this.screen.back ? [['back', 'BACK']] : [])];
+    const glyph = (a) => (a === 'move' ? (kb ? '↑ ↓' : 'STICK') : a === 'change' ? (kb ? '← →' : 'STICK ← →') : input.glyph(a));
+    box.innerHTML = input.device === 'touch' ? '' : list.map(([a, t]) => `<kbd class="${kb ? '' : 'pad'}">${glyph(a)}</kbd> ${t}`).join('');
+    if (this.mode === 'controls' && !this.controlsPage.tab) this.redraw();
   }
 
-  diffName() { return { cop: 'COP', zombie: 'ZOMBIE SQUAD', cobra: 'COBRA' }[this.difficulty]; }
-
-  mainMenu() {
-    this.mode = 'main';
-    this.items = [
-      { id: 'start', label: 'START GAME' },
-      { id: 'diff', label: () => `DIFFICULTY <small>${this.diffName()}</small>` },
-      { id: 'c64', label: () => `C64 MODE <small>${this.renderer.c64 ? 'ON' : 'OFF'}</small>` },
-      { id: 'music', label: () => this.volLabel('music') },
-      { id: 'sfx', label: () => this.volLabel('sfx') },
-      { id: 'controls', label: 'CONTROLS' },
-      { id: 'scores', label: 'HI-SCORES' },
-      { id: 'credits', label: 'ABOUT' },
-    ];
-    this.sel = 0;
-    this.drawList();
+  // Replaces the tab content without touching the rest of the sheet.
+  redraw() {
+    const page = this.mode === 'settings' ? this.settings : this.controlsPage;
+    const cur = page.tab || input.device;
+    for (const t of this.el.querySelectorAll('[role=tab]')) t.setAttribute('aria-selected', String(t.dataset.v === cur));
+    const body = this.el.querySelector('#m-tabbody');
+    body.innerHTML = page.rowsHtml();
+    body.scrollTop = 0;
   }
 
-  drawList(dim = false) {
-    this.render(`<div class="list">${this.items.map((it) => `<button class="item" type="button">${typeof it.label === 'function' ? it.label() : it.label}</button>`).join('')}</div>
-      <div class="foot">↑ ↓ SELECT · ← → ADJUST · ENTER CONFIRM</div>`, dim);
-    this.paint();
+  sheet(title, body, { sub = '', side = '', foot = '', cls = '', back = true, raw = false } = {}) {
+    return `<section class="sheet ${cls}" role="dialog" aria-modal="true" aria-labelledby="m-title">
+      <header class="m-head">${back ? BACK : ''}<h2 id="m-title">${title}</h2>${sub ? `<div class="sub">${sub}</div>` : ''}${side}</header>
+      ${raw ? body : `<div class="m-body">${body}</div>`}
+      <footer class="m-foot"><div class="hint" aria-hidden="true"></div>${foot}</footer></section>`;
+  }
+
+  // ---------------------------------------------------------------- title
+  title() { this.mainMenu(0.45); }
+
+  mainMenu(lock) {
+    const at = Math.min(progress.reached, this.levels.length - 1), [no, name] = splitName(this.levels[at]);
+    const where = layout.title.side === 'split' ? no : `${no} · ${name}`;
+    const items = [
+      progress.played && item('continue', 'CONTINUE', where, 'big'),
+      item('new', progress.played ? 'NEW GAME' : 'START GAME', '', progress.played ? '' : 'big'),
+      this.levels.length > 1 && item('levels', 'LEVEL SELECT'),
+      item('settings', 'SETTINGS'),
+      item('controls', 'CONTROLS'),
+      item('scores', 'HI-SCORES'),
+      item('about', 'ABOUT'),
+    ].filter(Boolean).join('');
+    this.open('main', `<div class="m-main"><div class="m-list" role="menu" aria-label="Main menu">${items}</div>
+      <div class="m-credit">Based on Ocean Software's 1986 COBRA</div><div class="hint m-hint" aria-hidden="true"></div></div>`,
+    { dim: false, lock, focus: this.last && `[data-act=${this.last}]`, hints: [['move', 'SELECT'], ['confirm', 'CONFIRM']] });
+  }
+
+  newGame() {
+    const cards = DIFFICULTIES.map((d, i) => `<button type="button" class="nav pick" data-act="start" data-v="${d.id}"><span class="tx">
+      <span class="heads" aria-hidden="true">${[0, 1, 2].map((j) => `<span class="${j <= i ? 'on' : ''}">${ICONS.skull}</span>`).join('')}</span>
+      <b>${d.name}</b><p>${d.text}</p>${d.id === this.difficulty ? `<span class="cur">${progress.played ? 'LAST PLAYED' : 'RECOMMENDED'}</span>` : ''}</span></button>`).join('');
+    this.open('newgame', this.sheet('NEW GAME', `<div class="picks">${cards}</div>`, { sub: 'CHOOSE A DIFFICULTY' }),
+      { focus: `[data-v=${this.difficulty}]`, back: () => this.mainMenu() });
+  }
+
+  levelSelect() {
+    const cards = this.levels.map((def, i) => {
+      const [no, name] = splitName(def), open = i <= progress.reached, b = progress.best[def.id ?? i];
+      const res = !open ? `<p>Clear ${esc(splitName(this.levels[i - 1])[1])} to open it.</p>`
+        : b ? `<span class="res"><span>BEST <strong>${pad6(b.score)}</strong></span>${b.time ? `<span>TIME <strong>${clock(b.time)}</strong></span>` : ''}</span>` : '<span class="res">NOT CLEARED YET</span>';
+      return `<button type="button" class="nav pick ${open ? '' : 'locked'}" data-act="level" data-v="${i}" ${open ? '' : 'aria-disabled="true"'}>
+        <span class="art">${levelArt(def.id)}<span class="num">${esc(no)}</span>${open ? '' : `<span class="lk">${ICONS.lock}</span>`}${b?.grade ? `<span class="grade" aria-label="Grade ${esc(b.grade)}">${esc(b.grade)}</span>` : ''}</span>
+        <span class="tx"><b>${esc(name)}</b>${res}</span></button>`;
+    }).join('');
+    const diff = DIFFICULTIES.find((d) => d.id === this.difficulty) || DIFFICULTIES[1];
+    this.open('levels', this.sheet('LEVEL SELECT', `<div class="picks">${cards}</div>`, { sub: diff.name, cls: 'levels' }),
+      { focus: `[data-v="${Math.min(progress.reached, this.levels.length - 1)}"]`, back: () => this.mainMenu() });
+  }
+
+  // ---------------------------------------------------------------- shared by title and pause
+  settingsMenu() {
+    this.open('settings', this.sheet('SETTINGS', this.settings.html(), { raw: true, cls: 'full', side: btn('defaults', 'DEFAULTS', { cls: 'alt small' }) }),
+      { focus: '.row', back: () => this.home(), hints: [['move', 'SELECT'], ['change', 'CHANGE'], ['back', 'BACK']] });
   }
 
   controls() {
-    this.mode = 'card';
-    this.render(`<div class="card"><h2>CONTROLS</h2><div class="sub">KEYBOARD · GAMEPAD · TOUCH</div>
-      <div class="keys">
-        <b>← → / A D</b><span>Run</span>
-        <b>SPACE / ↑ / W</b><span>Jump (hold for height) — ↑ climbs when at a ladder</span>
-        <b>↓ / S</b><span>Duck · climb down ladders · ↓ + SPACE drops through platforms</span>
-        <b>J / Z / CTRL</b><span>MURDER — headbutt, or use the weapon from the last burger</span>
-        <b>K / X</b><span>Throw grenade</span>
-        <b>ESC / P</b><span>Pause</span>
-        <b>F2 / C</b><span>Toggle C64 mode</span>
-        <b>PAD</b><span>Stick/D-pad move · A jump · X / RT murder · B grenade · START pause</span>
-      </div>
-      <p>Weapons hide inside beef burgers — some up high, so climb the ladders and fire escapes, or follow the burger pointer. Each one wears out — watch the rubber duck. Find all four burgers, rescue Ingrid and clear the gang to move on.</p>
-      <div class="hint">ENTER / ESC — BACK</div></div>`, true);
+    this.controlsPage.tab = null; // follow the device in use until a tab is chosen
+    this.open('controls', this.sheet('CONTROLS', this.controlsPage.html(), { raw: true, cls: 'full' }),
+      { focus: '[role=tab][aria-selected=true]', scroll: true, back: () => this.home(), hints: [['change', 'DEVICE'], ['move', 'SCROLL'], ['back', 'BACK']] });
   }
 
-  credits() {
-    this.mode = 'card';
-    this.render(`<div class="card"><h2>ABOUT</h2><div class="sub">A MODERN REMAKE</div>
+  home() { if (this.paused) this.pause(this.last); else this.mainMenu(); }
+
+  about() {
+    this.open('about', this.sheet('ABOUT', `
       <p>A tribute to <i>Cobra</i> by Ocean Software (1986) for the Commodore 64, ZX Spectrum and Amstrad CPC, based on the Warner Bros. film. The C64 version was written by Zach Townsend with graphics by Karen Davies, from an idea by Jonathan Smith, whose Spectrum version won Newsfield's Best Platform Game award. Martin Galway wrote the music.</p>
-      <p>This remake keeps the original's rules — headbutts, weapons in burgers, the Quackometer, prams, bazooka women, Ingrid and the Night Slasher — and rebuilds everything else: real-time lighting, rain, wet streets, procedural models, music and sound. No image or audio files are used.</p>
-      <div class="hint">ENTER / ESC — BACK</div></div>`, true);
+      <p>This remake keeps the original's rules (headbutts, weapons in burgers, the Quackometer, prams, bazooka women, Ingrid and the Night Slasher) and rebuilds everything else: real-time lighting, rain, wet streets, procedural models, music and sound. No image or audio files are used.</p>
+      <p>Press F2 on a keyboard, or use SETTINGS, to see it the way 1986 did.</p>`, { sub: 'A MODERN REMAKE', cls: 'mid full' }),
+    { scroll: true, back: () => this.mainMenu(), hints: [['move', 'SCROLL'], ['back', 'BACK']] });
   }
 
-  hiscores(highlight = -1) {
-    this.mode = 'card';
-    this.render(`<div class="card"><h2>HI-SCORES</h2><div class="sub">COBRA HALL OF FAME</div>
-      <div class="names">${this.scores.map(([n, s], i) => `<div class="row${i === highlight ? ' me' : ''}"><span>${String(i + 1).padStart(2, '0')}. ${n}</span><span>${String(s).padStart(6, '0')}</span></div>`).join('')}</div>
-      <div class="hint">ENTER — CONTINUE</div></div>`, true);
+  hiscores(mark = -1, done = null) {
+    const rows = progress.scores.map(([n, s], i) => `<div class="r${i === mark ? ' me' : ''}"><span>${String(i + 1).padStart(2, '0')}</span><span>${esc(n)}</span><span>${pad6(s)}</span></div>`).join('');
+    this.open('scores', this.sheet('HI-SCORES', `<div class="names">${rows}</div>`, { sub: 'COBRA HALL OF FAME', cls: 'slim full', back: !done, foot: done ? btn('go', 'CONTINUE', { icon: 'next' }) : '' }),
+      { scroll: true, back: done ? null : () => this.mainMenu(), go: done, focus: done ? '.btn' : '.back', hints: done ? [['confirm', 'CONTINUE']] : [['back', 'BACK']] });
   }
 
-  pause() {
-    this.mode = 'pause';
-    this.items = [
-      { id: 'resume', label: 'RESUME' },
-      { id: 'restart', label: 'RESTART LEVEL' },
-      { id: 'c64', label: () => `C64 MODE <small>${this.renderer.c64 ? 'ON' : 'OFF'}</small>` },
-      { id: 'music', label: () => this.volLabel('music') },
-      { id: 'sfx', label: () => this.volLabel('sfx') },
-      { id: 'controls', label: 'CONTROLS' },
-      { id: 'quit', label: 'QUIT TO TITLE' },
-    ];
-    this.sel = 0;
-    this.drawList(true);
-    const l = this.el.querySelector('.list');
-    l.style.marginTop = '0';
-    l.insertAdjacentHTML('afterbegin', '<div style="font-size:64px;letter-spacing:.3em;color:#fff;text-shadow:0 0 20px rgba(255,47,142,.7);margin-bottom:18px">PAUSED</div>');
+  // ---------------------------------------------------------------- pause
+  pause(focus) {
+    const g = this.game, s = g.hudState?.() || {};
+    const line = (icon, name, value, ok) => `<div class="ln${ok ? ' ok' : ''}"><span class="ico">${ICONS[icon]}</span><span class="n">${name}</span><span class="v">${value}${ok ? ' ✓' : ''}</span></div>`;
+    const ing = { hidden: 'MISSING', waiting: 'NEEDS YOU', following: 'WITH YOU', carried: 'KIDNAPPED', fleeing: 'RUNNING', gone: 'TAKEN', hiding: 'HIDING' }[s.ingrid] || '';
+    const [no, name] = splitName(g.def);
+    this.open('pause', `<div class="m-pause"><div><h2 id="m-title">PAUSED</h2><div class="m-list" role="menu" aria-labelledby="m-title">
+        ${item('resume', 'RESUME', '', 'big')}${item('restart', 'RESTART LEVEL')}${item('settings', 'SETTINGS')}${item('controls', 'CONTROLS')}${item('quit', 'QUIT TO TITLE')}</div></div>
+      <aside class="stat"><h3>${esc([no, name].filter(Boolean).join(' · '))}</h3>
+        ${line('burger', 'Burgers', `${s.burgers?.size ?? 0} of 4`, s.burgers?.size >= 4)}${line('heart', 'Ingrid', ing, s.ingrid === 'following')}${line('skull', 'Gang', `${Math.min(s.kills, s.quota)} of ${s.quota}`, s.kills >= s.quota)}${line('cobra', 'Lives', s.lives)}
+        <div class="ln"><span class="n">Score</span><span class="v">${pad6(s.score)}</span></div></aside>
+      <div class="hint m-hint" aria-hidden="true"></div></div>`, { focus: focus && `[data-act=${focus}]`, back: () => this.act('resume') });
   }
 
-  levelCard(def, stats, next) {
-    this.mode = 'level';
-    const t = Math.round(stats.time);
-    this.render(`<div class="card"><h2>${def.name.replace(/^LEVEL \d+ — /, '')} CLEARED</h2><div class="sub">${next ? 'NEXT: ' + next.name : 'THE FACTORY AWAITS'}</div>
-      <table>
-        <tr><td>KILLERS TAKEN DOWN</td><td>${stats.kills}</td></tr>
-        <tr><td>TIME</td><td>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</td></tr>
-        <tr><td>ENERGY BONUS</td><td>+${stats.bonus}</td></tr>
-        <tr><td>SCORE</td><td>${String(this.game.score).padStart(6, '0')}</td></tr>
-      </table><div class="hint">ENTER — CONTINUE</div></div>`, true);
+  confirmQuit(kind) {
+    const quit = kind === 'quit';
+    this.open('confirm', this.sheet(quit ? 'QUIT TO TITLE?' : 'RESTART LEVEL?', `<p class="over">${quit ? 'This level starts over the next time you continue.' : 'You keep your lives and go back to the score you entered this level with.'}</p>`,
+      { cls: 'slim', back: false, foot: `${btn('back', 'CANCEL', { cls: 'alt' })}${btn(`do-${kind}`, quit ? 'QUIT' : 'RESTART')}` }),
+    { focus: '[data-act=back]', back: () => this.pause(kind), hints: [] });
   }
 
-  nameEntry(score, done) {
-    this.mode = 'name';
-    this.entry = { name: '', score, done };
-    const draw = () => {
-      this.render(`<div class="card"><h2>GAME OVER</h2><div class="sub">ENTER YOUR NAME</div>
-        <div class="entry">${this.entry.name}<i>_</i></div>
-        <table><tr><td>SCORE</td><td>${String(score).padStart(6, '0')}</td></tr></table>
-        <div class="hint">TYPE · ENTER TO CONFIRM</div></div>`, true);
+  // ---------------------------------------------------------------- cards
+  /**
+   * Level cleared. stats: { kills, time, bonus, grade?, breakdown? } where breakdown is a list of
+   * { label, value, points, max? } lines, where points of max count toward the grade.
+   * `better`: what progress.record() said improved.
+   */
+  levelCard(def, stats = {}, next = null, better = {}) {
+    const rows = [];
+    const b = Array.isArray(stats.breakdown) ? stats.breakdown : [];
+    for (const r of b) rows.push({ label: r.label, value: r.value ?? '', points: r.points, max: r.max });
+    if (!b.length) {
+      if (stats.kills !== undefined) rows.push({ label: 'GANG TAKEN DOWN', value: stats.kills });
+      if (stats.time !== undefined) rows.push({ label: 'TIME', value: clock(stats.time) });
+    }
+    if (stats.bonus) rows.push({ label: 'ENERGY BONUS', points: stats.bonus });
+    this.result('level', `${esc(splitName(def)[1])} CLEARED`, rows, {
+      sub: next ? `NEXT: ${esc(splitName(next)[1])}` : '', grade: stats.grade, note: better.grade && !better.first ? 'NEW BEST GRADE' : better.score && !better.first ? 'NEW BEST SCORE' : '',
+      foot: `${btn('replay', 'PLAY AGAIN', { cls: 'alt' })}${btn('go', 'CONTINUE', { icon: 'next' })}`,
+    });
+  }
+
+  /** run: the levels cleared on the way here, [{ def, grade, score }] */
+  victory(score, run = []) {
+    const rows = run.map((r) => ({ label: splitName(r.def)[1], value: r.grade ? `GRADE ${r.grade}` : '', points: r.score, plain: true }));
+    this.result('victory', 'THE CURE', rows, { sub: 'THE NIGHT SLASHER IS DEAD · INGRID IS SAFE', lead: '“You\'re the disease… and I\'m the cure.”', total: 'FINAL SCORE', score, foot: btn('go', 'CONTINUE', { icon: 'next' }) });
+  }
+
+  // Tally lines slide in one after another and count up, then the grade lands. A press skips
+  // to the end, the next one continues.
+  result(mode, title, rows, { sub, grade, note = '', lead = '', total = 'SCORE', score = this.game.score, foot }) {
+    const num = (v) => (typeof v === 'number' ? v : null);
+    const line = (r, cls = '') => `<div class="tr ${cls}"><span>${esc(r.label)}</span><b><i style="font-style:normal">${esc(r.value ?? '')}</i>${r.points || r.max ? `<em>${worth(r, r.points)}</em>` : ''}</b></div>`;
+    const html = `${lead ? `<p class="lead">${lead}</p>` : ''}<div class="result"><div class="tally">${rows.map((r) => line(r)).join('')}${line({ label: total, value: pad6(score) }, 'total')}</div>
+      ${grade ? `<div class="rank"><span>GRADE</span><b>${esc(grade)}</b>${note ? `<span class="new">${note}</span>` : ''}</div>` : note ? `<div class="rank"><span class="new">${note}</span></div>` : ''}</div>`;
+    this.open(mode, this.sheet(title, html, { sub, back: false, foot, cls: mode === 'victory' ? 'win' : '' }), { focus: '[data-act=go]', lock: 0.35, hints: [['confirm', 'CONTINUE']] });
+    const els = [...this.el.querySelectorAll('.tr')];
+    this.screen.tally = {
+      t: 0, i: -1, grade: this.el.querySelector('.rank'),
+      rows: els.map((el, i) => { const last = i === els.length - 1; return { el, val: el.querySelector('i'), pts: el.querySelector('em'), n: last ? score : num(rows[i].value), row: rows[i], p: last ? 0 : rows[i].points || 0, last }; }),
     };
-    draw();
-    this.entry.draw = draw;
+    if (reducedMotion.matches) this.skipTally();
   }
 
-  qualifies(score) { return score > this.scores[this.scores.length - 1][1]; }
+  tickTally(dt) {
+    const T = this.screen.tally, STEP = 0.42;
+    T.t += dt;
+    const i = Math.floor(T.t / STEP);
+    if (i !== T.i && i < T.rows.length) { T.i = i; T.rows[i].el.classList.add('in'); sound.sfx('uiMove', { pitch: 0.8 + i * 0.06 }); }
+    T.rows.forEach((r, j) => {
+      if (j > i || r.done) return;
+      const k = Math.min(1, (T.t - j * STEP) / (STEP * (r.last ? 2 : 0.9))), e = 1 - (1 - k) ** 3;
+      if (r.n !== null) r.val.textContent = r.last ? pad6(r.n * e) : Math.round(r.n * e);
+      if (r.p) r.pts.textContent = worth(r.row, Math.round(r.p * e));
+      if (k >= 1) r.done = true;
+    });
+    if (T.t > T.rows.length * STEP + 0.5) this.endTally(true);
+  }
+
+  endTally(show) {
+    const T = this.screen.tally;
+    this.screen.tally = null;
+    if (!T.grade) return;
+    T.grade.classList.add('in');
+    if (!show || reducedMotion.matches) return;
+    T.grade.animate([{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.3,.9,.4,1)' });
+    sound.sfx('impactBoom', { volume: 0.5 });
+  }
+
+  skipTally() {
+    const T = this.screen.tally;
+    if (!T) return;
+    for (const r of T.rows) {
+      r.el.classList.add('in');
+      if (r.n !== null) r.val.textContent = r.last ? pad6(r.n) : r.n;
+      if (r.p) r.pts.textContent = worth(r.row, r.p);
+    }
+    this.endTally(false);
+    this.lock(0.15);
+  }
+
+  gameOver(def, score) {
+    const [no, name] = splitName(def);
+    this.open('gameover', this.sheet('GAME OVER', `<p class="over">The street wins this round. Your score: <strong>${pad6(score)}</strong></p>
+      <p class="over">Go again from <strong>${esc([no, name].filter(Boolean).join(' · '))}</strong> with three lives? The score starts over.</p>`,
+    { cls: 'slim', back: false, foot: `${btn('giveup', 'QUIT', { cls: 'alt' })}${btn('go', 'TRY AGAIN', { icon: 'next' })}` }), { focus: '[data-act=go]', lock: 0.5, hints: [] });
+  }
+
+  /** Something failed to load: say so and offer a way out instead of a black screen. */
+  error(text, retry) {
+    this.open('error', this.sheet('THAT DID NOT LOAD', `<p class="over">${esc(text)}</p>`, { cls: 'slim', back: false, foot: `${btn('reload', 'RELOAD PAGE', { cls: 'alt' })}${retry ? btn('go', 'TRY AGAIN', { icon: 'next' }) : ''}` }), { go: retry, focus: retry ? '[data-act=go]' : undefined, hints: [] });
+  }
+
+  // ---------------------------------------------------------------- name entry
+  qualifies(score) { return progress.qualifies(score); }
+
+  nameEntry(score, done, title = 'NEW HI-SCORE') {
+    this.entry = { name: progress.name, score, done };
+    const cells = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map((c) => `<button type="button" class="nav" data-act="key" data-v="${c}">${c}</button>`).join('');
+    this.open('name', this.sheet(title, `<div class="slots" role="img" aria-live="polite">${'<span></span>'.repeat(NAME_LENGTH)}</div>
+      <div class="keys" role="group" aria-label="Letters">${cells}<button type="button" class="nav w2" data-act="key" data-v=" ">SPACE</button><button type="button" class="nav w2" data-act="erase" aria-label="Delete">${ICONS.erase}</button></div>`,
+    { sub: pad6(score), cls: 'full', back: false, foot: btn('submit', 'DONE') }),
+    { focus: progress.name ? '[data-act=submit]' : '[data-v=A]', lock: 0.35, hints: [['move', 'SELECT'], ['confirm', input.device === 'keyboard' ? 'DONE' : 'PICK'], ['back', 'DELETE']] });
+    this.paintName();
+  }
+
+  paintName() {
+    const name = this.entry.name, box = this.el.querySelector('.slots');
+    box.setAttribute('aria-label', `Name: ${name || 'empty'}`);
+    [...box.children].forEach((s, i) => { s.textContent = name[i] || ''; s.className = i === Math.min(name.length, NAME_LENGTH - 1) ? 'at' : ''; });
+  }
+
+  type(c) {
+    if (this.entry.name.length >= NAME_LENGTH) { sound.sfx('uiBack'); return; }
+    this.entry.name += c;
+    sound.sfx('typewriter');
+    this.paintName();
+  }
+
+  erase() {
+    this.entry.name = this.entry.name.slice(0, -1);
+    sound.sfx('uiMove');
+    this.paintName();
+  }
 
   submitName() {
-    const e = this.entry;
-    const name = (e.name || 'COBRA').slice(0, 8);
-    this.scores.push([name, e.score]);
-    this.scores.sort((a, b) => b[1] - a[1]);
-    this.scores = this.scores.slice(0, 10);
-    this.saveScores();
-    const idx = this.scores.findIndex((r) => r[0] === name && r[1] === e.score);
-    this.hiscores(idx);
-    this.mode = 'scoresAfter';
-    this.after = e.done;
+    const { name, score, done } = this.entry;
+    sound.sfx('uiSelect');
+    this.hiscores(progress.addScore(name, score), done);
   }
 
-  typed(ev) {
-    if (this.mode !== 'name') return;
-    if (/^[a-zA-Z0-9 ]$/.test(ev.key) && this.entry.name.length < 8) { this.entry.name += ev.key.toUpperCase(); sound.sfx('typewriter'); this.entry.draw(); }
-    else if (ev.key === 'Backspace') { this.entry.name = this.entry.name.slice(0, -1); this.entry.draw(); }
-  }
-
-  victory(score) {
-    this.mode = 'victory';
-    this.render(`<div class="card"><h2>THE CURE</h2><div class="sub">THE NIGHT SLASHER IS DEAD · INGRID IS SAFE</div>
-      <p>"You're the disease… and I'm the cure."</p>
-      <table><tr><td>FINAL SCORE</td><td>${String(score).padStart(6, '0')}</td></tr></table>
-      <div class="hint">ENTER — CONTINUE</div></div>`, true);
+  /** Every keydown comes through here: a physical keyboard types straight into the name. */
+  typed(e) {
+    if (this.mode !== 'name' || this.busy || e.ctrlKey || e.metaKey) return;
+    if (/^[a-zA-Z0-9 ]$/.test(e.key)) this.type(e.key.toUpperCase());
+    else if (e.key === 'Backspace') this.erase();
+    else if (e.key === 'Enter' && !e.repeat) { this.submitName(); input.setMode('menu'); } // spent: the table must not take it too
   }
 
   // ---------------------------------------------------------------- input
-  update() {
+  update(dt) {
     if (!this.mode) return;
-    if (this.mode === 'press') { if (input.pressed('confirm')) { sound.sfx('uiSelect'); this.mainMenu(); } return; }
-    if (this.mode === 'name') return;
-    if (this.mode === 'card' || this.mode === 'level' || this.mode === 'victory' || this.mode === 'scoresAfter') {
-      if (input.pressed('confirm') || input.pressed('back')) {
-        sound.sfx('uiBack');
-        if (this.mode === 'level' || this.mode === 'victory') { const cb = this.onContinue; this.hide(); cb && cb(); }
-        else if (this.mode === 'scoresAfter') { const cb = this.after; this.hide(); cb && cb(); }
-        else if (this.game.state === 'paused') this.pause();
-        else this.mainMenu();
-      }
-      return;
+    if (this.screen.tally) this.tickTally(dt);
+    if (this.busy) return;
+    // letters are also WASD, Space and Enter: while a name is typed, typed() has the keyboard
+    const typing = this.mode === 'name' && input.device === 'keyboard';
+    for (const d of ['up', 'down', 'left', 'right']) {
+      if (typing) break;
+      if (input.pressed(d)) { this.rep[d] = 0.38; this.move(d); } else if (!input.down(d)) this.rep[d] = 0;
+      else if ((this.rep[d] -= dt) <= 0) { this.rep[d] = this.screen.scroll ? 0.05 : 0.09; this.move(d); }
+      if (this.busy || !this.mode) return;
     }
-    const n = this.items.length;
-    if (input.pressed('down')) { this.sel = (this.sel + 1) % n; this.paint(); sound.sfx('uiMove'); }
-    if (input.pressed('up') || input.pressed('jump') && false) { this.sel = (this.sel + n - 1) % n; this.paint(); sound.sfx('uiMove'); }
-    const cur = this.items[this.sel];
-    if (cur && (cur.id === 'music' || cur.id === 'sfx')) {
-      if (input.pressed('left')) this.adjustVol(cur.id, -0.1);
-      if (input.pressed('right')) this.adjustVol(cur.id, 0.1);
-    }
-    if (input.pressed('confirm')) this.activate();
-    if (this.mode === 'pause' && input.pressed('back')) this.choose('resume');
+    this.shoulders();
+    if (typing) return;
+    // Esc is back and pause, Start is pause and confirm: while paused, Start always resumes
+    if (this.mode === 'name' && input.pressed('pause')) this.submitName();
+    else if (input.pressed('back')) this.goBack();
+    else if (this.paused && input.pressed('pause')) this.act('resume');
+    else if (input.pressed('confirm')) this.confirm();
   }
 
-  activate() {
-    const it = this.items[this.sel];
-    if (it) this.choose(it.id);
+  move(d) {
+    const cur = document.activeElement;
+    if (this.mode === 'settings' && (d === 'left' || d === 'right') && cur?.matches?.('.row')) { this.settings.adjust(cur, d === 'left' ? -1 : 1); return; }
+    if (this.screen.scroll && (d === 'up' || d === 'down')) { this.el.querySelector('.m-body')?.scrollBy({ top: d === 'up' ? -44 : 44 }); return; }
+    const before = document.activeElement;
+    moveFocus(this.el, d);
+    const now = document.activeElement;
+    if (now === before) return;
+    sound.sfx('uiMove');
+    if (now.matches('[role=tab]') && before?.matches?.('[role=tab]')) this.act('tab', now.dataset.v, now, true);
   }
 
-  choose(id) {
-    sound.sfx('uiSelect');
+  // Shoulder buttons flip tabs wherever the focus is.
+  shoulders() {
+    if (input.device !== 'gamepad' || !input.pad) return;
+    const held = TAB_PADS.map((i) => !!input.pad.buttons[i]?.pressed), was = this.held || held;
+    this.held = held;
+    const step = (held[1] && !was[1] ? 1 : 0) - (held[0] && !was[0] ? 1 : 0);
+    const tabs = step ? [...this.el.querySelectorAll('[role=tab]')] : [];
+    if (!tabs.length) return;
+    const i = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'), t = tabs[(i + step + tabs.length) % tabs.length];
+    this.act('tab', t.dataset.v, t);
+    focusItem(this.mode === 'settings' ? this.el.querySelector('.row') : t);
+  }
+
+  goBack() {
+    if (this.mode === 'name') { this.erase(); return; }
+    if (this.screen.back) { sound.sfx('uiBack'); this.screen.back(); this.spend(); } else if (this.screen.tally) this.skipTally();
+  }
+
+  confirm() {
+    if (this.screen.tally) { this.skipTally(); return; }
+    const cur = document.activeElement;
+    if (this.mode === 'settings' && cur?.matches?.('.row')) { this.settings.confirm(cur); return; }
+    if (cur && this.el.contains(cur) && cur.matches('.nav')) cur.click();
+    else focusItem(navItems(this.el)[0]);
+  }
+
+  // The press that closed a screen must not also reach the game (Esc is pause as well as back).
+  spend() { if (this.paused) input.setMode('menu'); }
+
+  act(id, v, el, quiet = false) {
+    if (this.screen?.tally) { this.skipTally(); if (id === 'go') return; }
+    if (!quiet && !['pick', 'toggle', 'key', 'erase', 'back'].includes(id)) sound.sfx('uiSelect');
     switch (id) {
-      case 'start': this.hide(); this.onStart && this.onStart(this.difficulty); break;
-      case 'diff': {
-        const order = ['cop', 'zombie', 'cobra'];
-        this.difficulty = order[(order.indexOf(this.difficulty) + 1) % 3];
-        try { localStorage.setItem('cobra.diff', this.difficulty); } catch (e) { /* ignore */ }
-        this.drawList(); break;
-      }
-      case 'c64': { const keep = this.sel; this.renderer.c64 = !this.renderer.c64; if (this.mode === 'pause') this.pause(); else this.drawList(); this.sel = keep; this.paint(); break; }
-      case 'music': case 'sfx': this.adjustVol(id, this.vol[id] >= 1 ? -1 : 0.1); break;
-      case 'controls': this.controls(); break;
-      case 'scores': this.hiscores(); break;
-      case 'credits': this.credits(); break;
-      case 'resume': this.hide(); this.onResume && this.onResume(); break;
-      case 'restart': this.hide(); this.onRestart && this.onRestart(); break;
-      case 'quit': this.hide(); this.onQuit && this.onQuit(); break;
+      case 'continue': this.leave(() => this.onStart?.(this.difficulty, Math.min(progress.reached, this.levels.length - 1))); break;
+      case 'new': this.last = 'new'; this.newGame(); break;
+      case 'start': settings.set('difficulty', v); this.leave(() => this.onStart?.(v, 0)); break;
+      case 'levels': this.last = id; this.levelSelect(); break;
+      case 'level':
+        if (+v > progress.reached) { sound.sfx('uiBack'); el.animate?.([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], 160); break; }
+        this.leave(() => this.onStart?.(this.difficulty, +v)); break;
+      case 'settings': this.last = id; this.settingsMenu(); break;
+      case 'controls': this.last = id; this.controls(); break;
+      case 'scores': this.last = id; this.hiscores(); break;
+      case 'about': this.last = id; this.about(); break;
+      case 'tab': (this.mode === 'settings' ? this.settings : this.controlsPage).tab = v; this.redraw(); break;
+      case 'pick': this.settings.pick(el); focusItem(el.closest('.row'), false); break;
+      case 'toggle': this.settings.confirm(el); break;
+      case 'defaults': this.settings.reset(); this.redraw(); break;
+      case 'key': this.type(v); break;
+      case 'erase': this.erase(); break;
+      case 'submit': this.submitName(); break;
+      case 'back': this.goBack(); break;
+      case 'resume': this.leave(this.onResume); break;
+      case 'restart': case 'quit': this.last = id; this.confirmQuit(id); break;
+      case 'do-restart': this.leave(this.onRestart); break;
+      case 'do-quit': this.last = null; this.leave(this.onQuit); break;
+      case 'replay': this.leave(this.onReplay); break;
+      case 'giveup': this.last = null; this.leave(this.onGiveUp); break;
+      case 'go': this.leave(this.screen.go || this.onContinue); break;
+      case 'reload': location.reload(); break;
       default: break;
     }
   }
+
+  leave(fn) { this.hide(); fn?.(); }
 }
