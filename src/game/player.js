@@ -115,6 +115,7 @@ export class Player {
     this.move = null;           // roll, slide or air dash in progress
     this.coyote = 0;
     this.jumpBuffer = this.fireBuffer = this.dodgeBuffer = this.downBuffer = this.grenadeBuffer = 0;
+    this.grenadeHeld = false;   // THROW was pressed and is still down, but no throw has come of it yet
     this.jumpCut = true;
     this.airDashes = 1;
     this.dodgeCool = 0; this.dodgeLen = 1;
@@ -369,9 +370,16 @@ export class Player {
       if (input.pressed('jump')) this.jumpBuffer = JUMP_BUFFER;
       if (input.pressed('dodge')) this.dodgeBuffer = DODGE_BUFFER;
       if (input.pressed('down')) this.downBuffer = DOWN_BUFFER;
-      if (input.pressed('fire')) this.fireBuffer = FIRE_BUFFER;
-      if (input.pressed('grenade')) this.grenadeBuffer = FIRE_BUFFER;
+      // pressed in a dodge, they come out when it ends; a throw also waits for a blow or a hit to pass
+      const m = this.move, a = this.action, rest = m ? m.def.dur - m.t : 0;
+      if (input.pressed('fire')) this.fireBuffer = Math.max(FIRE_BUFFER, rest + 0.1);
+      if (input.pressed('grenade')) {
+        this.grenadeBuffer = Math.max(FIRE_BUFFER, rest + 0.1, this.hurtT + 0.1, a && a.melee ? a.dur - a.t + 0.1 : 0);
+        this.grenadeHeld = true;
+      }
     } else this.jumpBuffer = this.dodgeBuffer = this.downBuffer = this.fireBuffer = this.grenadeBuffer = 0;
+
+    if (!ctl || !input.down('grenade')) this.grenadeHeld = false;
 
     this.updateAim(dt, ctl);
     const n = Math.max(1, Math.ceil(dt / STEP - 0.05));
@@ -1008,12 +1016,16 @@ export class Player {
     if (this.weaponTime <= 0) this.loseWeapon();
   }
 
-  // ---- grenades: a tap lobs the usual arc, holding the button previews and steers it
+  // ---- grenades: a tap lobs the usual arc, holding the button previews and steers it. A button
+  // still held after a dodge, a blow or a hit starts (or resumes) the throw then.
   updateGrenade(dt) {
     if (this.cock < 0) {
-      if (this.grenadeBuffer <= 0 || this.action || this.move) return;
+      const a = this.action;
+      if ((this.grenadeBuffer <= 0 && !this.grenadeHeld) || this.move || this.hurtT > 0) return;
+      if (a && !(a.melee && a.hitDone && a.t >= a.dur * a.def.cancel)) return;
       this.grenadeBuffer = 0;
-      if (this.grenades <= 0) { sound.sfx('emptyClick'); return; }
+      if (this.grenades <= 0) { this.grenadeHeld = false; sound.sfx('emptyClick'); return; }
+      this.action = null;
       this.cock = 0;
     }
     if (this.move || this.hurtT > 0) { this.cancelAction(); return; }
