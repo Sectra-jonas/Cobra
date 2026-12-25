@@ -13,7 +13,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v || 0));
 const CALM_FLASH = 0.12;
 
 // Looks a level may tune in its `grade` on top of the classic fields.
-const LOOK = { ao: 0.9, dof: 1, shafts: 0.5, streaks: 0.14, halation: 0.35 };
+const LOOK = { ao: 0.9, dof: 1, shafts: 0.2, streaks: 0.14, halation: 0.35 };
 
 export class Renderer {
   constructor(container) {

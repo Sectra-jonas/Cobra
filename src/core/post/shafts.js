@@ -38,7 +38,7 @@ export class Shafts {
   constructor(type) {
     this.type = type;
     this.enabled = false;
-    this.amount = 0.6;                       // look, set by the grade
+    this.amount = 0.2;                       // look, set by the grade
     this.dir = new THREE.Vector3(0, 0, 0);   // towards the light, world space; zero = none
     this.color = new THREE.Color(1, 1, 1);
     this.strength = 0;

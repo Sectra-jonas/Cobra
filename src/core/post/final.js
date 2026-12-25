@@ -193,13 +193,13 @@ void main() {
     vec2 v = dc * uZoom * smoothstep(0.02, 0.22, r2) + vec2(dc.x * side * uSpeed.x * 0.08, 0.0);
     float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 sum = vec3(0.0);
-    for (int i = 0; i < 6; i++) sum += S(uv - v * (float(i) + j) / 6.0);
+    for (int i = 0; i < 8; i++) sum += S(uv - v * (float(i) + j) / 8.0);
     still = 1.0 - smoothstep(0.0, 0.004, length(v));
-    t = mix(sum / 6.0, t, still);
+    t = mix(sum / 8.0, t, still);
   }
 
   // chromatic aberration, none in the middle of the picture
-  float ca = uCA * (1.0 + r2 * 4.0) * smoothstep(0.01, 0.12, r2) + uDamage * 0.004 + chroma * 0.35;
+  float ca = uCA * (0.4 + r2 * 3.2) * smoothstep(0.01, 0.16, r2) + uDamage * 0.004 + chroma * 0.35;
   if (ca * sqrt(r2) > uTexel.y * 0.3) {
     vec3 m = S(uv);
     t.r += (S(uv + dc * ca).r - m.r) * still;

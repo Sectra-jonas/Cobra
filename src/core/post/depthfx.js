@@ -213,8 +213,8 @@ export class DepthOfField {
     const g = this.gather.uniforms, s = Math.min(this.a.width, this.a.height);
     g.tSrc.value = this.a.texture;
     g.uTexel.value.set(1 / this.a.width, 1 / this.a.height);
-    g.uFar.value = s * 0.0062 * this.amount;
-    g.uNear.value = s * 0.0085 * this.amount;
+    g.uFar.value = s * 0.0048 * this.amount;
+    g.uNear.value = s * 0.0065 * this.amount;
     draw(gl, this.gather, this.b);
   }
 
