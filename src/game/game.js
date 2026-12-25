@@ -302,31 +302,48 @@ export class Game {
   }
 
   /**
-   * First-time prompts. `at`: earliest moment in seconds; `when`: the situation it is about, so
-   * a prompt turns up when it is useful. `text` is read when shown, because the key names depend
-   * on the device in use at that moment.
+   * First-time prompts, one idea each. `at`: earliest moment in seconds; `when`: the situation it
+   * is about, so a prompt turns up when it is useful. `text` is read when shown, because the names
+   * depend on the device in use at that moment; the HUD draws what is in brackets as a keycap.
    */
   makeTips(index) {
-    const K = (a) => input.glyph(a);
+    this.tipGap = 0;
+    const K = (a) => `[${input.glyph(a)}]`;
+    const thumbs = () => input.device === 'touch', press = () => (thumbs() ? 'TAP' : 'PRESS');
     const P = this.player, near = (d) => this.enemies.some((e) => e.alive && Math.abs(e.body.x - P.body.x) < d);
+    const sign = (heavy) => this.tells.signs.some((m) => m.visible && m.material.uniforms.uHeavy.value === heavy);
+    const rage = { at: 8, when: () => P.rage >= 1, text: () => `COLD BLOOD IS READY — ${press()} ${K('rage')} TO SLOW THE WORLD`, dur: 3.6 };
+    const above = () => { const b = this.missingBurger(); return b && Math.abs(b.x - P.body.x) < 6 && b.y > P.body.y + 2; };
     if (index === 0) return [
-      { at: 2.5, text: () => `${K('left')} ${K('right')} RUN · ${K('jump')} JUMP · ${K('up')} CLIMB LADDERS` },
-      { at: 5, when: () => near(8), text: () => `${K('fire')} STRIKE — KEEP TAPPING TO CHAIN BLOWS` },
-      { at: 9, when: () => this.tells.signs.some((m) => m.visible), text: () => `PALE SIGN: HIT FIRST · RED FANGS: ${K('dodge')} DODGE`, dur: 4 },
-      { at: 14, text: () => 'BURGERS HIDE WEAPONS — FIND ALL FOUR', dur: 3.4 },
-      { at: 19, text: () => `SOME ARE UP HIGH — ${K('up')} ON THE FIRE ESCAPES`, dur: 3.4 },
-      { at: 20, when: () => WEAPONS[P.weapon] && !WEAPONS[P.weapon].melee, text: () => (input.device === 'touch' ? 'DRAG FROM THE FIRE BUTTON TO AIM' : input.device === 'gamepad' ? 'RIGHT STICK AIMS IN ANY DIRECTION' : 'THE MOUSE AIMS IN ANY DIRECTION'), dur: 3.4 },
-      { at: 26, when: () => this.enemies.some((e) => e.canFinish && Math.abs(e.body.x - P.body.x) < 5), text: () => `HE IS REELING — GET CLOSE, ${K('fire')} TO FINISH HIM`, dur: 3 },
-      { at: 30, when: () => P.rage >= 1, text: () => `COLD BLOOD IS READY — ${K('rage')} SLOWS THE WORLD`, dur: 3.6 },
-      { at: 34, text: () => `${K('down')} DUCK · ${K('down')} + ${K('jump')} DROPS THROUGH PLATFORMS` },
-      { at: 44, when: () => P.grenades > 0 && near(12), text: () => `${K('grenade')} THROWS A GRENADE — RED DRUMS GO UP WITH IT`, dur: 3.2 },
+      { at: 0.6, text: () => `${K('move') === '[STICK]' ? 'DRAG THE ' : ''}${K('move')} TO RUN`, dur: 2.4 },
+      { at: 3, when: () => near(12), text: () => `TAP ${K('fire')} TO STRIKE — KEEP TAPPING FOR A COMBO` },
+      { at: 3, when: above, text: () => 'BURGERS HIDE WEAPONS — ONE IS RIGHT ABOVE YOU' },
+      { at: 4, when: () => sign(1), text: () => `RED FANGS MEAN GET CLEAR — ${press()} ${K('dodge')} TO ROLL`, dur: 3.6 },
+      { at: 5, when: () => P.body.onGround && this.world.ladderAt(P.body.x, P.body.y + 0.1, 1.2)?.y1 > P.body.y + 1, text: () => `HOLD ${K('up')} TO CLIMB THE LADDER` },
+      { at: 7, text: () => `HOLD ${K('jump')} TO ${thumbs() ? 'GO' : 'JUMP'} HIGHER` },
+      { at: 10, when: () => sign(0), text: () => 'PALE RINGS MEAN HIT FIRST — A BLOW STOPS THE ATTACK' },
+      { at: 12, when: () => WEAPONS[P.weapon] && !WEAPONS[P.weapon].melee, text: () => (thumbs() ? `DRAG ${K('fire')} TO AIM WHERE YOU LIKE` : `AIM WITH THE ${K('aim')}`), dur: 3.4 },
+      { at: 14, when: () => this.enemies.some((e) => e.canFinish && Math.abs(e.body.x - P.body.x) < 5), text: () => 'HE IS REELING — GET CLOSE AND STRIKE TO FINISH HIM', dur: 3 },
+      rage,
+      { at: 18, when: () => this.missingBurger(), text: () => 'THE BURGER MARKER LEADS TO YOUR NEXT WEAPON', dur: 3.4 },
+      { at: 20, when: () => P.grenades > 0 && near(12), text: () => (thumbs() ? `TAP ${K('grenade')} FOR A GRENADE` : `PRESS ${K('grenade')} TO THROW A GRENADE`) },
+      { at: 24, when: () => P.body.onGround && P.body.y > 2.5, text: () => `${K('down')} + ${K('jump')} TO DROP DOWN A FLOOR` },
+      { at: 28, text: () => `THE WAY OUT TAKES FOUR BURGERS, INGRID AND ${this.def.quota} OF THE GANG`, dur: 4 },
+      { at: 32, when: () => near(14) && this.destructibles.list.some((d) => d.kind === 'drum' && d.alive && Math.abs(d.x - P.body.x) < 12), text: () => 'RED DRUMS BLOW UP — SET ONE OFF WHEN THEY STAND CLOSE', dur: 3.4 },
+      { at: 36, when: () => near(12) && Math.abs(P.body.vx) > 4, text: () => `${K('down') === '[↓]' ? 'PRESS' : 'PULL'} ${K('down')} AT A RUN TO SLIDE INTO THEIR LEGS`, dur: 3.4 },
     ];
     if (index === 1) return [
-      { at: 4, text: () => 'MIX YOUR MOVES — VARIETY RAISES THE RANK AND THE SCORE', dur: 3.6 },
-      { at: 8, when: () => this.enemies.some((e) => e.armor > 0 && Math.abs(e.body.x - P.body.x) < 9), text: () => 'SCALE PLATING — BLASTS CRACK IT FASTEST', dur: 3.2 },
-      { at: 10, when: () => P.rage >= 1, text: () => `COLD BLOOD IS READY — ${K('rage')}`, dur: 2.8 },
+      { at: 4, text: () => 'MIX YOUR MOVES — VARIETY RAISES YOUR STYLE RANK', dur: 3.4 },
+      { at: 8, when: () => this.enemies.some((e) => e.armor > 0 && Math.abs(e.body.x - P.body.x) < 9), text: () => 'SCALE PLATING — GRENADES CRACK IT FASTEST' },
+      rage,
     ];
-    return null;
+    // the long jump goes with the first pool and again with the last
+    return [
+      { at: 3, when: () => P.body.x > 47 && P.body.x < 60, text: () => `MOLTEN METAL AHEAD — HOLD ${K('jump')} FOR A LONG JUMP`, dur: 3.6 },
+      { at: 3, when: () => P.body.x > 112 && P.body.x < 130, text: () => `${press()} ${K('dodge')} IN MID-AIR TO DASH FORWARD`, dur: 3.4 },
+      { at: 3, when: () => P.body.x > 170 && P.body.x < 187, text: () => `MORE MOLTEN METAL — RUN UP AND HOLD ${K('jump')}`, dur: 3.4 },
+      rage,
+    ];
   }
 
   // three.js compiles shaders and uploads meshes/textures lazily, on first draw. On D3D
@@ -921,9 +938,9 @@ export class Game {
       this.tipT = (this.tipT || 0) + dt;
       // situational ones wait for their moment without holding up the rest
       this.tipGap = (this.tipGap || 0) - dt;
-      if (this.tipGap <= 0 && !this.lock) {
+      if (this.tipGap <= 0 && !this.lock && P.control && P.alive && !(this.hud.toastT > 0)) {
         const i = this.tips.findIndex((t) => this.tipT > t.at && (!t.when || t.when()));
-        if (i >= 0) { const [t] = this.tips.splice(i, 1); this.hud.toast(t.text(), t.dur || 3.2); this.tipGap = (t.dur || 3.2) + 1; }
+        if (i >= 0) { const [t] = this.tips.splice(i, 1); this.hud.toast(t.text(), t.dur || 3.2, true); this.tipGap = (t.dur || 3.2) + 1; }
       }
     }
     // pull the camera back a touch when a crowd is on screen

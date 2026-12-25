@@ -26,7 +26,7 @@ const CSS = `
 #hud .grp { position: absolute; will-change: transform; transition: opacity .4s; }
 #hud * { box-sizing: border-box; }
 /* one soft gradient behind the top strip keeps it legible over neon and daylight alike */
-#hud::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--in-top) + ${u(140)}); background: linear-gradient(180deg, rgba(3,5,12,.82), rgba(3,5,12,.6) 40%, rgba(3,5,12,.22) 75%, transparent); }
+#hud::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--in-top) + ${u(140)}); background: linear-gradient(180deg, rgba(3,5,12,.82), rgba(3,5,12,.6) 40%, rgba(3,5,12,.22) 75%, transparent); transition: opacity .4s; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- vitals */
@@ -152,6 +152,8 @@ const CSS = `
 .h-banner .s:empty { display: none; }
 .h-toast { position: absolute; left: 50%; bottom: calc(var(--in-bottom) + ${u(74)}); transform: translate(-50%, 10px); max-width: calc(100vw - 32px); text-align: center; font-size: ${type(23, 13)}; line-height: 1.1; letter-spacing: .1em; color: #fff; opacity: 0; transition: opacity .25s, transform .25s; background: rgba(4,6,14,.74); padding: .36em 1em .2em; border-left: 3px solid var(--neon-b); text-wrap: balance; }
 .h-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.h-toast.tip { line-height: 1.5; padding: .22em .9em .1em; }
+.h-toast kbd { font-size: .92em; margin: 0 .16em; padding: .22em .5em .02em; letter-spacing: .04em; }
 .h-loc { position: absolute; left: calc(var(--in-left) + ${u(8)}); bottom: calc(var(--in-bottom) + ${u(86)}); font-family: var(--font-type); font-size: ${type(21, 13)}; line-height: 1.25; letter-spacing: .1em; color: #f6f1e6; text-shadow: 0 1px 2px #000, 0 0 10px #000, 0 0 16px #000; opacity: 0; transition: opacity .6s; white-space: nowrap; }
 .h-loc.on { opacity: 1; }
 .h-loc small { display: block; font-size: .72em; letter-spacing: .2em; color: #ff9a9a; margin-top: .3em; min-height: 1.2em; }
@@ -319,6 +321,8 @@ export class HUD {
     this.scoreT = 0;
     this.bannerT = 0;
     this.toastT = 0;
+    this.tipHold = 0;                // while > 0 a tip is being read and status lines wait
+    this.queued = null;
     this.noteT = 0;
     this.rageMax = 1;
     this.arrowKinds = {};
@@ -401,7 +405,7 @@ export class HUD {
     const { el, n } = this;
     const on = [n.banner, n.toast, n.note, n.arrow, n.barrow, n.style, n.combo, n.loc];
     this.fit('COBRA', 'NIGHT');
-    n.toast.textContent = 'CHECKPOINT';
+    n.toast.innerHTML = this.caps('CHECKPOINT [SPACE]');
     n.note.firstChild.textContent = 'GANG';
     el.classList.remove('hidden');
     el.classList.add('bossing');
@@ -470,6 +474,7 @@ export class HUD {
     this.styleRank(s);
 
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) n.banner.classList.remove('on'); }
+    if (this.tipHold > 0 && (this.tipHold -= dt) <= 0 && this.queued) { const [text, time] = this.queued; this.queued = null; this.toast(text, time); }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) n.toast.classList.remove('on'); }
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) n.note.classList.remove('on'); }
   }
@@ -643,13 +648,28 @@ export class HUD {
     }, 45);
   }
 
-  toast(text, time = 2) {
-    this.n.toast.textContent = text;
-    this.n.toast.classList.add('on');
+  /**
+   * One line of news. A tip (`tip`: true) may name controls in brackets, 'HOLD [SPACE]', which
+   * are drawn as keycaps; it gets time to be read, and the latest status line waits for it.
+   */
+  toast(text, time = 2, tip = false) {
+    if (!tip && this.tipHold > 0) { this.queued = [text, time]; return; }
+    this.tipHold = tip ? Math.min(2.4, time) : 0;
+    const box = this.n.toast;
+    if (tip) { box.innerHTML = this.caps(text); text = text.replace(/[[\]]/g, ''); } else box.textContent = text;
+    box.classList.toggle('tip', tip);
+    box.classList.add('on');
     this.toastT = time;
     this.n.note.classList.remove('on');
     this.noteT = 0;
     this.live.textContent = text;
+  }
+
+  // '[J / CLICK]' -> two keycaps with a slash between them; '[← →]' -> one cap per arrow
+  caps(text) {
+    const cls = { gamepad: 'pad', touch: 't' }[input.device] || '';
+    const cap = (s) => `<kbd class="${cls}">${s}</kbd>`;
+    return text.replace(/\[(.+?)\]/g, (m, names) => names.split(' / ').map((s) => (/^[←→↑↓ ]+$/.test(s) ? s.split(' ').map(cap).join('') : cap(s))).join(' / '));
   }
 
   /** Floating score text at a screen position. */
