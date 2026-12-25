@@ -102,7 +102,7 @@ vec3 sceneAt(vec2 uv) {
   vec3 m = S(uv), nw = S(uv + vec2(-h.x, h.y)), ne = S(uv + h), sw = S(uv - h), se = S(uv + vec2(h.x, -h.y));
   float lm = edgeLuma(m), a = edgeLuma(nw), b = edgeLuma(ne), c = edgeLuma(sw), d = edgeLuma(se);
   float lo = min(lm, min(min(a, b), min(c, d))), hi = max(lm, max(max(a, b), max(c, d)));
-  if (hi - lo < max(0.035, hi * 0.11)) {
+  if (hi - lo < max(0.018, hi * 0.07)) {
     return clamp(m + (m - (nw + ne + sw + se) * 0.25) * uSharpen * 3.0, 0.0, 0.9846);
   }
   vec2 dir = vec2((c + d) - (a + b), (a + c) - (b + d));
