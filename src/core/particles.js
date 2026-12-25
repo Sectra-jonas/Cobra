@@ -593,9 +593,10 @@ export class Particles {
   impact(x, y, z = 0.2, dx = 1, dy = 0, kind = 'melee') {
     const l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, a = Math.atan2(uy, ux), A = this.add;
     if (kind === 'melee' || kind === 'finisher') {
-      const k = kind === 'finisher' ? 1.7 : 1;
-      A.emit(FX.star, x, y, z + 0.1, 0, 0, 0, Math.min(k, 1.15));
-      A.emit(FX.flash, x, y, z, 0, 0, 0, 1.4 * k);
+      const fin = kind === 'finisher', k = fin ? 1.7 : 1;
+      const zs = fin ? z - 0.8 : z + 0.1; // the big one bursts behind the two heads, which stand out against it
+      A.emit(FX.star, x, y, zs, 0, 0, 0, Math.min(k, 1.3));
+      A.emit(FX.flash, x, y, fin ? zs : z, 0, 0, 0, 1.4 * k);
       A.emit(FX.ring, x, y, z, 0, 0, 0, 1.35 * k, FAINT);
       for (let i = N(8 * k); i > 0; i--) {
         const b = a + rand(-1.1, 1.1) * (i % 4 === 0 ? 2.6 : 1), sp = rand(7, 17);
