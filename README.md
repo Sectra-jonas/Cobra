@@ -67,7 +67,8 @@ vibration, screen shake, reduced flashing, damage numbers and an FPS readout.
   with a lesser weapon than the one in hand makes that one as good as new.
 - Carrying a tougher weapon brings more of the gang onto the street.
 - To clear a section: find **all four burgers**, rescue **Ingrid** (touch her and she
-  follows), and take down the **gang quota**.
+  follows), and take down the **gang quota**. She has to be with you at the way out, and at the
+  gate of the Night Slasher's hall.
 - If Ingrid is with you, a lethal hit takes her instead of a life: she is snatched away and
   must be found again. Shoot her while she waits for you and she runs off.
 - Molten metal costs a good part of your health and throws you back to firm ground. With too

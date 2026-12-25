@@ -233,7 +233,7 @@ export default {
   ],
   music: 'city',
   ambience: 'rain',
-  enemyPool: [['thug', 4], ['knifer', 3], ['gunner', 2.2], ['granny', 1.4], ['bazooka', 1], ['grabber', 0.9], ['axeman', 0.9]], // bikers and bombers wait for level 2
+  enemyPool: [['thug', 3.4], ['knifer', 3.2], ['gunner', 2.8], ['granny', 1.6], ['bazooka', 1.5], ['grabber', 0.9], ['axeman', 1.1]], // bikers and bombers wait for level 2
   maxAlive: 4,
   spawnInterval: 3.4,
   safeStart: 45, // the two men at x 18 open the level, not a stray shot from the dark
