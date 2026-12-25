@@ -93,14 +93,17 @@
       t.querySelector('p').textContent = text;
       t.querySelector('button').onclick = function () { location.reload(); };
       boot.classList.toggle('failed', !!final);
+      if (final) clearTimeout(slow);
     };
-    window.bootFail = function () { if (!started) window.bootSay('NO CONNECTION TO THE CITY', 'Part of the game could not be downloaded. Check the connection and try again.', true); };
+    var open = function () { return !started && !boot.classList.contains('failed'); }; // the first reason stays
+    window.bootFail = function () { if (open()) window.bootSay('NO CONNECTION TO THE CITY', 'Part of the game could not be downloaded. Check the connection and try again.', true); };
     var slow = setTimeout(function () { window.bootSay('STILL ON THE WAY', 'The connection is slow. The game starts by itself as soon as it is here.'); }, 25000);
-    window.bootStarted = function () { started = true; clearTimeout(slow); boot.className = ''; t.innerHTML = waiting; };
+    // the game itself is here, then its levels are
+    window.bootStarted = function () { started = true; boot.className = ''; t.innerHTML = waiting; };
+    window.bootLoaded = function () { clearTimeout(slow); if (t.querySelector('.say')) t.innerHTML = waiting; };
     // a script this browser cannot read never gets as far as reporting it
-    window.addEventListener('error', function (e) { if (!started && e.message && !boot.classList.contains('failed')) window.bootSay('COBRA CANNOT START', 'This browser could not run it. Reload the page, or try another browser.', true); });
+    window.addEventListener('error', function (e) { if (e.message && open()) window.bootSay('COBRA CANNOT START', 'This browser could not run it. Reload the page, or try another browser.', true); });
     if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) {
-      clearTimeout(slow);
       window.bootSay('THIS BROWSER IS TOO OLD', 'COBRA needs a newer one. Update your browser or your device, then come back.', true);
     }
   })();
