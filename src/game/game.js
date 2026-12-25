@@ -32,6 +32,8 @@ export const DIFFICULTY = {
   cobra: { id: 'cobra', name: 'COBRA', damage: 1.5, enemyHp: 1.2, enemySpeed: 1.1, enemyCooldown: 0.75, playerDamage: 0.9, spawn: 1.3 },
 };
 
+const WAVE_REST = 1.2; // s between the last man but one going down and the next wave
+
 function makeEnvMap(renderer, colors) {
   const s = new THREE.Scene();
   s.background = new THREE.Color(colors.bg || '#05060a');
@@ -649,7 +651,10 @@ export class Game {
   updateWaves() {
     for (const enc of this.builder.encounters) {
       if (!enc.done || !enc.spawned || enc.wave >= enc.lastWave || this.time < enc.waveEnd || !this.player.alive) continue;
-      if (enc.spawned.reduce((n, e) => n + (e.alive ? 1 : 0), 0) <= 1) this.nextWave(enc);
+      // a breath between waves, once all but one are down
+      if (enc.spawned.reduce((n, e) => n + (e.alive ? 1 : 0), 0) > 1) enc.restAt = 0;
+      else if (!enc.restAt) enc.restAt = this.time + WAVE_REST;
+      else if (this.time >= enc.restAt) { enc.restAt = 0; this.nextWave(enc); }
     }
   }
 

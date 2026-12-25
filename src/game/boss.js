@@ -15,14 +15,15 @@ import { moveBody } from './physics.js';
 import { ballistic } from './nav.js';
 import { sound } from '../core/sound.js';
 
-const MAX_HP = 2800;
+const MAX_HP = 3200;
 // cultists answering his blade clang, in spawn order (the level pre-builds their rigs)
 export const SUMMONS = ['axeman', 'knifer', 'axeman', 'gunner', 'thug'];
 const WAVES = [[0, 1], [2, 3, 4]];     // who comes at the second and the third phase
 export const PHASES = [0.62, 0.3];
 
-const RAPID = 0.5;       // a steady stream of bullets would end the fight in seconds
-const OPEN_MULT = 1.4, STAGGER_MULT = 1.8, POISE = 170;
+const RAPID = 0.6;       // a steady stream of bullets would end the fight in seconds
+const OPEN_MULT = 1.4, STAGGER_MULT = 1.5, POISE = 170;
+const STAGGER_TIME = 1.4, STEADY = 5;  // s he reels, and s after that in which he keeps his feet
 const _q = emptyPose();
 const ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 
@@ -44,6 +45,7 @@ export class Boss {
     this.phase = 1;
     this.cool = 1.5;
     this.recent = 0;
+    this.steadyT = 0;
     this.runPhase = 0;
     this.aura = 0;
     this.last = null;
@@ -98,7 +100,7 @@ export class Boss {
       g.particles.sparks(b.x + this.facing * 0.7, b.y + 1.5, 0.3, 14, this.facing * 0.3, [5, 4.4, 3]);
       b.vx = (info.dir || 1) * 4.5;
       this.open(0.75);
-    } else if (this.recent > POISE && !['stagger', 'leap', 'open'].includes(this.state)) {
+    } else if (this.recent > POISE && this.t > this.steadyT && !['stagger', 'leap', 'open', 'slash', 'lunge', 'whirl'].includes(this.state)) {
       this.recent = 0;
       this.setState('stagger');
       b.vx = (info.dir || 1) * 4;
@@ -150,13 +152,14 @@ export class Boss {
 
   // ------------------------------------------------------------------ AI
   pick(adx, dy) {
-    const far = Math.abs(dy) > 2.2;
+    const far = Math.abs(dy) > 2.2, cam = this.game.camRig;
+    const seen = Math.abs(this.body.x - cam.focus.x) < cam.visibleHalfWidth() - 0.5; // no knives from outside the picture
     const opts = [];
-    if (far) opts.push(['leap', 3], ['throw', 2]);
+    if (far) opts.push(['leap', 3], ['throw', seen ? 2 : 0]);
     else {
       if (adx < 3.4) opts.push(['slash', 5]);
       if (adx > 2 && adx < 9.5) opts.push(['lunge', 3]);
-      if (adx > 3.5) opts.push(['throw', 2.4]);
+      if (adx > 3.5 && seen) opts.push(['throw', 2.4]);
       opts.push(['leap', adx > 5 ? 3 : 1.2]);
       if (this.phase === 3) opts.push(['whirl', 2.6]);
     }
@@ -321,6 +324,7 @@ export class Boss {
           const j = ballistic(this.tx - b.x, this.ty - b.y, 2.4);
           b.vx = this.leapV = j.vx;
           b.vy = j.vy;
+          if (this.ty < b.y - 1) { b.dropFrom = b.ground; b.dropTimer = j.T; } // down through the catwalk he stands on
           b.onGround = false;
           this.partT = 0;
           this.airT = j.T;
@@ -390,7 +394,7 @@ export class Boss {
       case 'stagger':
         b.vx *= Math.pow(0.004, dt);
         if (Math.floor(this.stateT / 0.35) !== this.stepN) { this.stepN = Math.floor(this.stateT / 0.35); g.particles.ring(b.x, b.y + 1.4, 0.3, [3.4, 1.8, 0.4], 1.5, 0.3); g.particles.glow(b.x, b.y + 1.4, 0.4, [0.8, 0.4, 0.06], 1.3, 0.28); }
-        if (this.stateT > 1.7) this.recover(0.4);
+        if (this.stateT > STAGGER_TIME) { this.steadyT = this.t + STEADY; this.recent = 0; this.recover(0.4); }
         break;
       case 'finale':
         return; // driven by the level's finale script
@@ -531,7 +535,7 @@ export class Boss {
         break;
       }
       case 'stagger':
-        Poses.hurt(p, Math.min(1, this.stateT / 1.7));
+        Poses.hurt(p, Math.min(1, this.stateT / STAGGER_TIME));
         p.spineX = 0.5; p.hipsY = -0.15; p.knLX = 0.5; p.knRX = 0.5; p.spineZ = 0.12 * Math.sin(this.stateT * 6);
         break;
       case 'intro':

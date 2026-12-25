@@ -54,6 +54,7 @@ export class CameraRig {
     this.override = null;
     this.blend = 0;
     this.lookAt = new THREE.Vector3();
+    this.top = 1e9;            // highest point of the lane still in the picture
     this.off = { x: 0, y: 0, vx: 0, vy: 0 };
     this.pulseT = 0; this.pulseLen = 1; this.pulseAmt = 0;
     // written by Player every frame: where he aims, and how far hostile tiers reach
@@ -186,6 +187,10 @@ export class CameraRig {
     this.cam.up.set(Math.sin(sr + this.roll), Math.cos(sr + this.roll), 0);
     this.cam.lookAt(look);
     this.lookAt.copy(look);
+    // where the upper edge of the view meets the lane
+    this.cam.updateMatrixWorld();
+    const ray = this._p.set(0, 1, 0.5).unproject(this.cam).sub(camPos);
+    this.top = camPos.y - camPos.z * ray.y / ray.z;
   }
 
   // A cinematic lens (composed for 16:9) opened up for narrow views.

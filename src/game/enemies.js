@@ -193,9 +193,10 @@ export class Enemy {
     return { x0: b.x - b.w / 2, x1: b.x + b.w / 2, y0: b.y, y1: b.y + b.h };
   }
 
+  /** In the picture, by at least `margin` from the sides (negative: just outside counts), chest below the upper edge. */
   onScreen(margin = 0.5) {
-    const g = this.game;
-    return Math.abs(this.body.x - g.camRig.focus.x) < g.camRig.visibleHalfWidth() - margin;
+    const cam = this.game.camRig, b = this.body;
+    return Math.abs(b.x - cam.focus.x) < cam.visibleHalfWidth() - margin && b.y + 1.2 < cam.top - Math.min(0, margin);
   }
 
   setState(s) { this.state = s; this.stateT = 0; }

@@ -468,7 +468,7 @@ export class Player {
     for (const t of this.foes) {
       if (t.isProp || !t.body || !t.alive || Math.abs(t.body.x - b.x) > half) continue;
       const dy = t.body.y - b.y;
-      if (dy > 1.6 && dy < 7) h.up = Math.max(h.up, dy);
+      if (dy > 1.6 && dy < 8) h.up = Math.max(h.up, dy);
       else if (dy < -1.6 && dy > -7) h.down = Math.max(h.down, -dy);
     }
   }
