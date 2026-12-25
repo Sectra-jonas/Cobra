@@ -494,9 +494,10 @@ const FX = {
   ripple: preset({ sprite: S.ring, size: 0.05, size1: [0.4, 0.62], life: [0.3, 0.45], c0: [0.34, 0.39, 0.5, 0.45], c1: [0.2, 0.24, 0.35, 0], lit: 0.75, rot: 0, sy: 0.2 }),
   droplet: preset({ sprite: S.drop, size: [0.035, 0.06], size1: 0.02, life: [0.2, 0.42], c0: [0.8, 0.92, 1.15, 0.8], c1: [0.4, 0.5, 0.6, 0], lit: 0.7, grav: 15, stretch: 1.4, bounce: 0 }),
   // explosion
-  boomStar: preset({ sprite: S.star, size: 5.4, size1: 7, life: 0.11, c0: [3.6, 2.9, 2.0, 1], c1: [2.4, 1.0, 0.2, 0] }),
-  boomGlow: preset({ sprite: S.glow, size: 6, size1: 4, life: 0.26, c0: [1.1, 0.58, 0.2, 0.8], c1: [0.6, 0.14, 0.02, 0] }),
-  fire: preset({ sprite: S.fire, size: [0.8, 1.3], size1: [1.7, 2.6], life: [0.3, 0.6], c0: [2.5, 1.05, 0.26, 1], c1: [0.7, 0.07, 0.01, 0.8], add: 0.5, e0: 0.02, e1: 1.05, drag: 4.5, grav: -2, spin: [-2, 2] }),
+  boomStar: preset({ sprite: S.star, size: 4.4, size1: 5.6, life: 0.075, c0: [2.2, 1.6, 0.95, 1], c1: [1.3, 0.45, 0.08, 0] }),
+  boomGlow: preset({ sprite: S.glow, size: 5.4, size1: 4, life: 0.24, c0: [0.5, 0.21, 0.06, 0.8], c1: [0.25, 0.05, 0.01, 0] }),
+  // nearly opaque: overlapping cards have to settle on the colour of fire, not add up to white
+  fire: preset({ sprite: S.fire, size: [0.8, 1.3], size1: [1.7, 2.6], life: [0.3, 0.6], c0: [2.1, 0.72, 0.13, 1], c1: [0.6, 0.055, 0.01, 0.85], add: 0.12, e0: 0.02, e1: 1.05, drag: 4.5, grav: -2, spin: [-2, 2] }),
   boomSmoke: preset({ sprite: S.puff, size: [0.9, 1.5], size1: [2.6, 4.2], life: [0.9, 1.9], c0: [0.15, 0.075, 0.045, 0.92], c1: [0.05, 0.05, 0.06, 0.4], add: 0, lit: 0.4, e0: 0.01, e1: 0.98, drag: 1.7, grav: -0.9, spin: [-0.5, 0.5], delay: 0.08, soft: 1 }),
   // drifting
   smoke: preset({ sprite: S.smoke, size: 1, size1: null, life: 1, c0: [1, 1, 1, 1], c1: [1, 1, 1, 0], add: 0, lit: 0.85, e0: 0, e1: 0.72, drag: 0.5, spin: [-0.4, 0.4], delay: 0.12 }),
@@ -504,7 +505,7 @@ const FX = {
 };
 const RGB = [1, 1, 1]; // scratch tint
 const tintOf = (c, k = 1) => { RGB[0] = c[0] * k; RGB[1] = c[1] * k; RGB[2] = c[2] * k; return RGB; };
-const DUST = [0.6, 0.58, 0.55], FAINT = [0.5, 0.5, 0.5];
+const DUST = [0.6, 0.58, 0.55], FAINT = [0.2, 0.17, 0.13];
 const CHIP_TINT = { wood: [1.1, 0.75, 0.45], wall: [1, 1, 1], concrete: [1, 1, 1], brick: [1.2, 0.6, 0.45] };
 
 export class Particles {
@@ -595,7 +596,7 @@ export class Particles {
       const k = kind === 'finisher' ? 1.7 : 1;
       A.emit(FX.star, x, y, z + 0.1, 0, 0, 0, k);
       A.emit(FX.flash, x, y, z, 0, 0, 0, 2 * k);
-      A.emit(FX.ring, x, y, z, 0, 0, 0, 1.7 * k, k > 1 ? null : FAINT);
+      A.emit(FX.ring, x, y, z, 0, 0, 0, 1.35 * k, FAINT);
       for (let i = N(8 * k); i > 0; i--) {
         const b = a + rand(-1.1, 1.1) * (i % 4 === 0 ? 2.6 : 1), sp = rand(7, 17);
         A.emit(FX.speedLine, x + Math.cos(b) * 0.15, y + Math.sin(b) * 0.15, z, Math.cos(b) * sp, Math.sin(b) * sp, 0, k);
