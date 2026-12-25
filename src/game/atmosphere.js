@@ -319,7 +319,8 @@ const SHAPES = {
     const grass = (n, h, bend) => { for (let i = 0; i < n; i++) { const x = 20 + R() * 216, l = h * (0.55 + R() * 0.5), b = (R() - 0.4) * bend; c.lineWidth = 3 + R() * 3; c.beginPath(); c.moveTo(x, 260); c.quadraticCurveTo(x + b * 0.2, 256 - l * 0.6, x + b, 256 - l); c.stroke(); } };
     return [
       () => branch(1), () => branch(-1),
-      () => { for (let i = 0; i < 9; i++) { const x = 24 + i * 25 + R() * 10, h = 50 + R() * 66; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, -4); c.quadraticCurveTo(x + 8, h * 0.6, x + 3, h); c.stroke(); for (let y = 6; y < h; y += 9) { leaf(x + 5, y, 17, 0.9); leaf(x + 5, y + 4, 17, 2.2); } } },
+      // a bough reaching in from one side with a spray of leaves at its tip
+      () => { branch(-1); for (let k = 0; k < 26; k++) leaf(60 + (R() - 0.5) * 80, 52 + (R() - 0.4) * 56, 18 + R() * 14, 1 + R() * 1.4); },
       () => { branch(1); },
       () => grass(46, 108, 70),
       () => { c.fillRect(112, 142, 26, 120); c.beginPath(); c.moveTo(108, 146); c.lineTo(125, 132); c.lineTo(142, 146); c.fill(); c.lineWidth = 3; for (const y of [170, 208]) { c.beginPath(); c.moveTo(-4, y - 4); c.quadraticCurveTo(64, y + 8, 125, y); c.quadraticCurveTo(190, y + 9, 260, y - 3); c.stroke(); } grass(16, 60, 40); },

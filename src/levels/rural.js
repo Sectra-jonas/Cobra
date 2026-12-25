@@ -80,12 +80,12 @@ export default {
   dusty: true,
   wet: null,
   fog: { color: '#d9ae90', density: 0.0046 },
-  sky: { top: '#2b5696', mid: '#8ea6d2', horizon: '#ffb678', bottom: '#b8805a', glow: '#ff8a42', glowAmt: 0.6, moon: false, sunDir: [-0.38, 0.165, -0.88], sunColor: '#ffb66c', sunSize: 0.9996, sunAmt: 0.6, stars: 0, clouds: 0.75, cloudColor: '#9a7fa6', cloudLit: '#ffc48e' },
+  sky: { top: '#2b5696', mid: '#8ea6d2', horizon: '#ffb678', bottom: '#b8805a', glow: '#ff8a42', glowAmt: 0.6, moon: false, sunDir: [-0.29, 0.165, -0.92], sunColor: '#ff8f3c', sunSize: 0.9996, sunAmt: 0.42, stars: 0, clouds: 0.75, cloudColor: '#9a7fa6', cloudLit: '#ffc48e' },
   hemi: { sky: '#94b8ff', ground: '#946f4a', intensity: 2.3 },
   sun: { color: '#ffd29a', intensity: 3.3, dir: [-0.42, 0.42, -0.8] },
   fill: { color: '#86a8ff', intensity: 0.9, dir: [0.5, 0.4, 0.8] },
   accents: { color: '#ffd9a8', ledges: 0.6 },
-  charLight: { key: '#cfe0ff', keyAmt: 1.0, bounce: '#b08a58', bounceAmt: 0.9 },
+  charLight: { key: '#cfe0ff', keyAmt: 1.6, bounce: '#b08a58', bounceAmt: 1.0 },
   atmos: {
     ambient: '#a89880',
     mist: [
@@ -98,7 +98,7 @@ export default {
     shafts: { color: '#ffcf90', gain: 0.22, lean: -0.8, top: 11 },
     front: 'rural', frontColor: '#1a130c',
   },
-  rim: { color: '#ffc27a', strength: 0.55, dir: [-0.62, 0.5, -0.6] },
+  rim: { color: '#ffdca6', strength: 0.8, dir: [-0.62, 0.5, -0.6] },
   envIntensity: 0.9,
   env: { bg: '#9fb8d8', room: '#6a5a48', panels: [{ color: '#ffd090', w: 20, h: 4, pos: [-6, 3, -8], i: 2.4 }, { color: '#8ab4ff', w: 30, h: 10, pos: [0, 10, 4], i: 1.2 }] },
   grade: { exposure: 1.0, lift: [0.01, 0.005, 0.0], gain: [1.04, 1.0, 0.955], gamma: [1, 1, 1], sat: 1.08, contrast: 1.06, vignette: 0.4, grain: 0.045, ca: 0.0012, heat: 0.12, bloom: { strength: 0.55, radius: 0.5, threshold: 0.92 } },
