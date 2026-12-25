@@ -1627,15 +1627,16 @@ export function makeGantryCrane({ span = 16, y = 9.6, columns = true, hookY = 4.
   b.add(iron, B(1.9, 0.06, 0.06, cx, cyy - 0.22, cz + 0.96), 1);
   for (const dx of [-0.92, 0, 0.92]) b.add(iron, B(0.06, 1.06, 0.06, cx + dx, cyy + 0.3, cz + 0.96), 1);
   b.build(g);
-  // beacons hanging under the girder near both ends + on the trolley
+  // beacons on top of the back girder near both ends (hung below it, the flare would sit on the
+  // faces of the men on the catwalk) + under the trolley
   const beacons = [];
-  for (const [bx, par, by] of [[-S / 2 + 4.2, g, y - gh], [S / 2 - 1.6, g, y - gh], [0, trolley, y - gh - 0.8]]) {
+  for (const [bx, par, by] of [[-S / 2 + 4.2, g, y], [S / 2 - 1.6, g, y], [0, trolley, y - gh - 0.8]]) {
     const bc = beacon('#ffa020', 1.3);
-    bc.group.rotation.x = PI;
-    const bz = par === g ? -1.55 : 0.25; // under the back girder: at head height, a flare in the lane hides a face
+    const top = par === g, bz = top ? -1.55 : 0.25;
+    if (!top) bc.group.rotation.x = PI;
     bc.group.position.set(bx, by, bz);
     par.add(bc.group);
-    bc.light.pos = V(bx + (par === trolley ? trolleyX : 0), by - 0.3, bz + 0.35);
+    bc.light.pos = V(bx + (par === trolley ? trolleyX : 0), top ? by + 0.3 : by - 0.3, bz + 0.35);
     beacons.push(bc);
   }
   const lights = beacons.slice(0, 2).map((bc) => bc.light);
