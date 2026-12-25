@@ -160,10 +160,10 @@ const CSS = `
 .pop.dmg.crit b { font-size: ${type(34, 19)}; color: #ffd21f; }
 
 /* ---- off-screen pointers */
-.h-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; will-change: transform; --c: #ff8ac4; }
+.h-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; will-change: transform; --c: #ff8ac4; --s: max(1px, var(--u)); }
 .h-arrow.on { display: block; }
-.h-arrow b { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; box-sizing: border-box; display: grid; place-items: center; padding: 6px; color: var(--c); background: rgba(4,6,14,.82); border: 2px solid var(--c); border-radius: 50%; animation: h-pulse 1.1s ease-in-out infinite; }
-.h-arrow i { position: absolute; left: 0; top: 0; margin: -8px 0 0 -6px; border: 8px solid transparent; border-right: 0; border-left: 12px solid var(--c); will-change: transform; }
+.h-arrow b { position: absolute; left: calc(var(--s) * -18); top: calc(var(--s) * -18); width: calc(var(--s) * 36); height: calc(var(--s) * 36); box-sizing: border-box; display: grid; place-items: center; padding: 6px; color: var(--c); background: rgba(4,6,14,.82); border: 2px solid var(--c); border-radius: 50%; animation: h-pulse 1.1s ease-in-out infinite; }
+.h-arrow i { position: absolute; left: 0; top: 0; margin: calc(var(--s) * -8) 0 0 calc(var(--s) * -6); border: calc(var(--s) * 8) solid transparent; border-right: 0; border-left: calc(var(--s) * 12) solid var(--c); will-change: transform; }
 .h-arrow.exit { --c: #7dff8a; } .h-arrow.burger { --c: #ffb347; }
 
 @keyframes h-throb { 50% { opacity: .55; } }
@@ -366,7 +366,8 @@ export class HUD {
     const port = l.kind === 'port', phone = port || l.kind === 'land';
     const t = l.top + (port ? 96 : phone ? 60 : 92 * l.u) + 34;
     const thumbs = Math.max(port ? l.h * 0.38 : 0, 240 * settings.get('touchScale')) + 32 + l.bottom;
-    this.edge = { l: l.left + 42, r: l.right + 42, t, b: l.touch ? Math.min(thumbs, l.h - t - 8) : 110 * l.u };
+    const m = 42 * Math.max(1, l.u);
+    this.edge = { l: l.left + m, r: l.right + m, t, b: l.touch ? Math.min(thumbs, l.h - t - 8) : 110 * l.u };
     if (this.said) this.fit(...this.said);
   }
 
@@ -715,7 +716,7 @@ export class HUD {
     if (other && Math.abs(other.x - x) < 46 && Math.abs(other.y - y) < 46) y = other.y + (other.y + 50 > h - e.b ? -50 : 50);
     const r = Math.round(Math.atan2(sy - y, sx - x) * 50) / 50;
     if (pos.x !== x || pos.y !== y) { pos.x = x; pos.y = y; a.style.transform = `translate(${x}px, ${y}px)`; }
-    if (pos.r !== r) { pos.r = r; a.lastChild.style.transform = `rotate(${r}rad) translateX(27px)`; }
+    if (pos.r !== r) { pos.r = r; a.lastChild.style.transform = `rotate(${r}rad) translateX(calc(var(--s) * 27))`; }
   }
 }
 

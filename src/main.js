@@ -26,6 +26,7 @@ function bootError(e, text) {
   console.error(e);
   boot.hidden = false;
   boot.classList.remove('done', 'ready');
+  boot.querySelector('.bar').hidden = true;
   boot.querySelector('.t').innerHTML = `<div style="font-family:var(--font-display);font-size:28px;letter-spacing:.04em;color:#fff;max-width:18em;line-height:1.1;padding:0 20px">${text}</div>
     <button type="button" class="interactive" style="margin-top:22px;min-height:48px;padding:0 24px;font:600 22px var(--font-display);letter-spacing:.06em;color:#fff;background:#b8125f;border:0;pointer-events:auto;cursor:pointer">RELOAD</button>`;
   boot.querySelector('button').onclick = () => location.reload();
