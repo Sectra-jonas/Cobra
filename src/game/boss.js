@@ -15,13 +15,13 @@ import { moveBody } from './physics.js';
 import { ballistic } from './nav.js';
 import { sound } from '../core/sound.js';
 
-const MAX_HP = 3200;
+const MAX_HP = 3600;
 // cultists answering his blade clang, in spawn order (the level pre-builds their rigs)
 export const SUMMONS = ['axeman', 'knifer', 'axeman', 'gunner', 'thug'];
 const WAVES = [[0, 1], [2, 3, 4]];     // who comes at the second and the third phase
 export const PHASES = [0.62, 0.3];
 
-const RAPID = 0.6;       // a steady stream of bullets would end the fight in seconds
+const RAPID = 0.5;       // a steady stream of bullets would end the fight in seconds
 const OPEN_MULT = 1.4, STAGGER_MULT = 1.5, POISE = 170;
 const STAGGER_TIME = 1.4, STEADY = 5;  // s he reels, and s after that in which he keeps his feet
 const _q = emptyPose();
