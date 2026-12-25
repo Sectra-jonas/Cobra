@@ -208,7 +208,7 @@ export default {
     }
     if (L.has('makeHayBales')) L.place('makeHayBales', 116.5, 0, 0, { opts: { kind: 'square', count: 4, rows: 3, stair: 'pyramid', seed: 9 } });
     if (L.has('makeTractor')) L.place('makeTractor', 134, 0, CARS - 0.25, { opts: { seed: 3 } });
-    if (L.has('makeHedge')) L.place('makeHedge', 143, 0, -0.65, { opts: { width: 6, height: 1.5, seed: 9 } });
+    if (L.has('makeHedge')) L.place('makeHedge', 143, 0, -1.35, { opts: { width: 6, height: 1.5, seed: 9 } });
     if (L.has('makeRocks')) L.place('makeRocks', 149, 0, 0, { opts: { seed: 12 } });
     L.ingrid(125, 4);
     L.encounter(112, [{ type: 'biker', x: 150, facing: -1 }, { type: 'bazooka', x: 108, y: 4.05, delay: 0.8 }, { type: 'thug', dx: 14, delay: 1.4 }]);
