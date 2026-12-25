@@ -281,7 +281,8 @@ class TouchControls {
     if (b) this.press(b, p);
     else if (this.inZone(p.x, p.y)) {
       p.walks = true;
-      if (!this.pushing) this.grab(p); // the heel of the hand or a stray tap does not stop a run
+      // the heel of the hand or a stray tap does not stop a run; a finger set on the pad itself steers
+      if (!this.pushing || this.onPad(p)) this.grab(p);
     }
   }
 
@@ -307,8 +308,11 @@ class TouchControls {
     const p = this.pointers.get(e.pointerId);
     if (!p) return;
     this.pointers.delete(p.id);
-    if (p.kind === 'stick') this.letGo();
-    else if (p.b) {
+    if (p.kind === 'stick') {
+      this.letGo();
+      const q = [...this.pointers.values()].filter((o) => o.walks && this.onPad(o)).pop();
+      if (q) this.grab(q); // two fingers on the pad: the one still down goes on
+    } else if (p.b) {
       const b = p.b;
       this.release(p);
       // pausing waits for the finger to lift, still on the button, like any other menu button
@@ -326,6 +330,9 @@ class TouchControls {
     if (y < z.y0 || x < z.x0 || x > z.x1) return false;
     return !this.isDpad || Math.hypot(x - this.S.x, y - this.S.y) < this.S.pad * 1.7;
   }
+
+  /** On the 8-way pad: a finger that presses it, not one that only lies near it. */
+  onPad(p) { return this.isDpad && Math.hypot(p.x - this.S.x, p.y - this.S.y) < this.S.pad; }
 
   /** The button under a finger: the nearest rim wins, within each button's tolerance. */
   hit(x, y, sliding = false) {
