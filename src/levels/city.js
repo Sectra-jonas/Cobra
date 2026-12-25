@@ -375,7 +375,7 @@ export default {
     simpleProp(L, 'makeParkingMeter', 33, 0, -0.65);
     simpleProp(L, 'makeManhole', 8, 0, 3.5, { rate: 0.9 });
     if (!L.has('makeManhole')) L.emitter('steam', 8, 0, 3.5, 3);
-    L.emitter('steam', 31, 0, -1.9, 2.5);
+    L.emitter('steam', 31, 0, -0.85, 2.5); // between the lane and the shop front
     // Cobretti's Mercury parked at the start: nose toward -x at the curb, driver door to the camera
     if (L.has('makeMercury50')) {
       const car = L.place('makeMercury50', 0.5, 0, 2.6, { opts: { headlights: true }, colliders: false, static: false, rotY: Math.PI });
