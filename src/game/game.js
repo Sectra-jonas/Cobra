@@ -170,6 +170,7 @@ export class Game {
     this.world.maxX = def.length + 6;
     const tier = this.renderer.quality ?? resolveQuality(this.renderer.gl);
     setParticleScale(tier.particles);
+    this.renderer.gl.shadowMap.type = tier.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.particles = new Particles(scene);
     this.lights = new LightPool(scene, def.lightPool ?? tier.lights);
     this.projectiles = new Projectiles(this);

@@ -83,13 +83,13 @@ export class Renderer {
 
   /**
    * Applies a quality tier (name, or none for the setting / the detected one) and returns it.
-   * Resolution, MSAA and the post passes change at once. The shadow filter and `quality.shadowSize`,
-   * `lights` etc. are read when a level is built, so those follow on the next load.
+   * Resolution, MSAA and the post passes change at once. What is part of the lit programs or of a
+   * level's resources (shadow filter and size, light count ...) is read when a level is built, so it
+   * follows on the next load: changing it here would compile shaders in the middle of the fight.
    */
   applyQuality(name) {
     const tier = TIERS[name] || resolveQuality(this.gl.getContext());
     this.quality = tier;
-    this.gl.shadowMap.type = tier.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.composer.configure(tier);
     const dpr = window.devicePixelRatio || 1;
     this.maxPixelRatio = ratioCap(tier, this.width, this.height, dpr);
