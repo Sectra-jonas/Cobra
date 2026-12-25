@@ -50,7 +50,8 @@ const glsl = (uniforms, vertexShader, fragmentShader, additive = true) => new TH
 
 // ------------------------------------------------------------------- mist
 
-// Wide cards standing in the world, one per depth, always as wide as the frame at their distance.
+// Wide cards standing in the world, one per depth, always wider than the frame at their distance
+// (three times, so that their ends stay outside when a scene turns the camera).
 // The noise is anchored to the world, so the camera travels through it.
 function mist(scene, U, cards) {
   const at = [], move = [], col = [];
@@ -70,7 +71,7 @@ function mist(scene, U, cards) {
     varying vec4 vCol;
     void main() {
       float d = uCam.z - aAt.x;
-      vP = vec3(uCam.x + position.x * 2.0 * (d * uSpread * 1.1 + 1.0), aAt.y + (position.y + 0.5) * aAt.z, position.y + 0.5);
+      vP = vec3(uCam.x + position.x * 2.0 * (d * uSpread * 3.0 + 6.0), aAt.y + (position.y + 0.5) * aAt.z, position.y + 0.5);
       vMove = aMove;
       vCol = vec4(aCol, aAt.w * smoothstep(1.5, 6.0, d));
       gl_Position = projectionMatrix * viewMatrix * vec4(vP.xy, aAt.x, 1.0);

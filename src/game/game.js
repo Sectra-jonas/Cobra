@@ -1351,6 +1351,8 @@ export class Game {
         if (k > 2.2) {
           const v = Math.min(18, (k - 2.2) * 9);
           car.position.x += v * dt;
+          car.updateMatrixWorld(true); // and its lights go with it
+          for (const L of car.userData.lights || []) if (L.ref?.src) L.ref.src.pos.copy(L.pos).applyMatrix4(car.matrixWorld);
           for (const n of ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']) { const w = car.getObjectByName(n); if (w) w.rotation.z -= v * dt / 0.36; }
           if (Math.random() < 0.7) this.particles.splash(car.position.x - 2.4, 0, car.position.z, 3);
         }

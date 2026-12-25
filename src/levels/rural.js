@@ -9,13 +9,12 @@ const T1 = 3.2;
 const CARS = -1.25; // parked vehicles stand behind the lane, see city.js
 
 // Rolling hills as a camera-facing strip with a noisy ridge line.
-function hills(L, { z, height, base = 0, color, seed, x0 = -120, x1 = 420, rough = 1 }) {
-  const n = 220;
+function hills(L, { z, height, base = 0, color, seed, x0 = -120, x1 = 1100, rough = 1 }) { // reaches past the frame when the camera turns after the car
+  const n = Math.round((x1 - x0) / 2.45);
   const pts = [];
   for (let i = 0; i <= n; i++) {
     const x = x0 + (x1 - x0) * i / n;
-    const u = i / n;
-    const h = base + height * (0.45 + 0.55 * TX.fbm(u * 6 * rough, seed * 0.37, 64, 5, seed));
+    const h = base + height * (0.45 + 0.55 * TX.fbm((x - x0) / 90 * rough, seed * 0.37, 64, 5, seed));
     pts.push([x, h]);
   }
   const pos = [], idx = [];
