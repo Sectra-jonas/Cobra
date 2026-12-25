@@ -2874,9 +2874,10 @@ export function makeDiner(opts = {}) {
   g.add(on);
   blob(g, L + 1.5, D + 2, 0, 0.3, 0.5);
   tuftsAlong(g, 16, seed + 1, -L / 2 - 0.5, L / 2 + 0.5, zf + 0.4, 0.3);
+  // the window glow falls from in front of the lane: on it, it would burn out every head that passes
   const lights = [
-    { pos: V(-L / 4, 1.9, zf + 1.6), color: '#ffd9a0', intensity: 5, distance: 7 },
-    { pos: V(L / 4, 1.9, zf + 1.6), color: '#ffd9a0', intensity: 5, distance: 7 },
+    { pos: V(-L / 4, 2.6, zf + 2.6), color: '#ffd9a0', intensity: 5, distance: 7 },
+    { pos: V(L * 0.37, 2.6, zf + 2.6), color: '#ffd9a0', intensity: 5, distance: 7 },
     { pos: V(-L * 0.18, crown + 0.9, 0.9), color: '#ff2a3a', intensity: 14, distance: 9 },
   ];
   g.userData.lights = lights;
