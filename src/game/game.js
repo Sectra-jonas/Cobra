@@ -1,6 +1,6 @@
 // Game orchestrator: owns the scene for the current level and runs gameplay.
 import * as THREE from 'three';
-import { World } from './physics.js';
+import { World, moveBody } from './physics.js';
 import { Particles, setParticleScale } from '../core/particles.js';
 import { LightPool } from '../core/lightpool.js';
 import { Sky, makeSkyline, Rain, Lightning, WetGround } from '../core/environment.js';
@@ -1274,16 +1274,19 @@ export class Game {
     const p = B.pose;
     for (const k in p) p[k] = 0;
     const hook = this.finaleHook;
+    const { lerp, smoothstep } = THREE.MathUtils;
     if (t < 1.4) {
       // staggers back toward the furnace while the hook comes down
-      const dir = Math.sign(A.furnaceX - b.x) || 1;
-      b.x += dir * 1.6 * dt;
+      const dir = Math.sign(A.furnaceX - b.x) || 1, x = b.x + dir * 1.6 * dt;
+      b.vx = 0;
+      moveBody(this.world, b, dt); // the last blow may have caught him in a leap: he comes down first
+      b.x = x;
       B.facing = -dir;
       B.rig.setFacing(B.facing);
       p.spineX = -0.3; p.headX = -0.4; p.shLZ = 0.8; p.shRZ = -0.8; p.knLX = 0.3; p.knRX = 0.4;
       B.rig.update(dt, p, 8);
       B.rig.root.position.set(b.x, b.y, 0);
-      if (hook) { hook.visible = true; hook.position.set(b.x, 12 - Math.min(1, t / 1.4) * 7.4, 0); }
+      if (hook) { hook.visible = true; hook.position.set(b.x, lerp(12, b.y + 1.6, Math.min(1, t / 1.4)), 0); }
       if (t > 0.2 && !this.fl1) { this.fl1 = true; sound.sfx('hookChain', { x: b.x }); }
     } else {
       if (!this.fl2) {
@@ -1294,13 +1297,13 @@ export class Game {
         this.camRig.shake(0.6);
         this.hud.banner("\u201CYOU'RE THE DISEASE\u2026\u201D", '', 2.2);
         this.hookX0 = b.x;
+        this.hookY0 = b.y + 1.6;
       }
-      // carried up and along, held in front of the fire, then swung back into the mouth
-      const { lerp, smoothstep } = THREE.MathUtils;
+      // hoisted from where he stands, carried along, held in front of the fire, then swung back into the mouth
       const k = Math.min(1, (t - 1.4) / 4.2), mouth = A.furnaceX + 2; // where the level puts the furnace
       const e = smoothstep(k, 0, 0.8);
       const hx = lerp(this.hookX0, mouth, e);
-      const hy = lerp(4.6 + Math.sin(e * Math.PI) * 3, 2.9, smoothstep(k, 0.5, 0.8));
+      const hy = lerp(this.hookY0, lerp(4.6 + Math.sin(e * Math.PI) * 3, 2.9, smoothstep(k, 0.5, 0.8)), smoothstep(k, 0, 0.24));
       const hz = 1.3 * smoothstep(k, 0, 0.18) - 2.9 * smoothstep(k, 0.88, 1); // out past the catwalks and the hood
       if (hook) hook.position.set(hx, hy, hz);
       b.x = hx; b.y = hy - 1.6;
