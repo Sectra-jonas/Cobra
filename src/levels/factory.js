@@ -118,7 +118,7 @@ export default {
     }
     // back wall
     for (let x = -12; x < 260; x += 24) {
-      if (L.has('makeFactoryWall')) L.place('makeFactoryWall', x + 12, 0, -3.4, { opts: { width: 24, height: 16, seed: Math.floor(x) + 50, noLampAt: 106 - (x + 12) } }); // no lamp inside the furnace's mouth
+      if (L.has('makeFactoryWall')) L.place('makeFactoryWall', x + 12, 0, -3.4, { opts: { width: 24, height: 16, seed: Math.floor(x) + 50, variant: (x + 12) / 24 % 3, noLampAt: 106 - (x + 12) } }); // no lamp inside the furnace's mouth
       else L.block(x, x + 24, 0, 16, -4, -3.4, 'corrugated');
     }
     // roof & trusses
