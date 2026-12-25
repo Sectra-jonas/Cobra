@@ -236,6 +236,7 @@ const CSS = `
 .ui-tight .h-toast { bottom: auto; top: calc(var(--in-top) + ${u(310)}); }
 .ui-tight .h-ing .txt, .ui-tight .h-kbar { display: none; }
 .ui-tight .h-obj { left: 54%; } /* the health side is the wider one */
+.ui-snug .h-obj { left: 57%; }
 @media (max-width: 640px) { [data-layout=land] .h-wpn:not(.fists) .h-wname, [data-layout=land] .fists .h-wbody { display: none; } [data-layout=land] .h-obj { gap: 8px; } }
 #hud.bossing::before { height: calc(var(--in-top) + ${u(200)}); }
 [data-layout=port] .bossing .h-banner { top: calc(var(--in-top) + 150px); }
@@ -333,6 +334,7 @@ export class HUD {
     this.queue = [];                 // those others: [text, time]
     this.noteT = 0;
     this.tipText = null;
+    this.line = null;                // where that line stands, see toast()
     this.rageMax = 1;
     this.arrowKinds = {};
     this.arrowPos = {};
@@ -691,6 +693,10 @@ export class HUD {
     this.n.note.classList.remove('on');
     this.noteT = 0;
     this.live.textContent = text;
+    // measured once per line: off-screen pointers go round it, and the place line makes room for it
+    const w = box.offsetWidth / 2, x = layout.w / 2, t = box.offsetTop, b = t + box.offsetHeight, loc = this.n.loc;
+    this.line = { l: x - w - 20, r: x + w + 20, t: t - 26, b: b + 26 };
+    if (loc.classList.contains('on') && loc.offsetTop < b && loc.offsetTop + loc.offsetHeight > t && loc.offsetLeft + Math.max(loc.offsetWidth, 290 * layout.u) > x - w) loc.classList.remove('on');
   }
 
   // '[J / CLICK]' -> two keycaps with a slash between them; '[← →]' -> one cap per arrow. A long
