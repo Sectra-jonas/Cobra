@@ -373,9 +373,9 @@ export default {
     simpleProp(L, 'makeFireHydrant', 14.5, 0, -0.6);
     simpleProp(L, 'makeTrashCan', 26, 0, -0.75);
     simpleProp(L, 'makeParkingMeter', 33, 0, -0.65);
-    simpleProp(L, 'makeManhole', 8, 0, 3.5);
+    simpleProp(L, 'makeManhole', 8, 0, 3.5, { rate: 0.9 });
     if (!L.has('makeManhole')) L.emitter('steam', 8, 0, 3.5, 3);
-    L.emitter('steam', 31, 0, 5.5, 2.5);
+    L.emitter('steam', 31, 0, -1.9, 2.5);
     // Cobretti's Mercury parked at the start: nose toward -x at the curb, driver door to the camera
     if (L.has('makeMercury50')) {
       const car = L.place('makeMercury50', 0.5, 0, 2.6, { opts: { headlights: true }, colliders: false, static: false, rotY: Math.PI });
@@ -416,7 +416,7 @@ export default {
     simpleProp(L, 'makeMailbox', 44, 0, -0.75);
     simpleProp(L, 'makeFireHydrant', 63, 0, -0.6);
     simpleProp(L, 'makeNewspaperBox', 79, 0, -0.75);
-    simpleProp(L, 'makeManhole', 62, 0, 4.5);
+    simpleProp(L, 'makeManhole', 62, 0, 4.5, { rate: 0.9 });
     simpleProp(L, 'makeTrafficLight', 96.8, 0, -0.7);
     L.checkpoint(42);
     L.door(44); L.door(65); L.door(79);
@@ -489,7 +489,7 @@ export default {
     streetLamp(L, 202, -0.75, true);
     simpleProp(L, 'makeBench', 178, 0, -0.85);
     simpleProp(L, 'makeFireHydrant', 197, 0, -0.6);
-    simpleProp(L, 'makeManhole', 175, 0, 3);
+    simpleProp(L, 'makeManhole', 175, 0, 3, { rate: 0.9 });
     simpleProp(L, 'makeTrafficLight', 216.5, 0, -0.7);
     L.ingrid(173 + 2.5, T2);
     L.checkpoint(160);
