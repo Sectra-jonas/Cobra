@@ -17,6 +17,7 @@ import { LevelBuilder, loadProps } from './level.js';
 import { buildAccents } from './accents.js';
 import { buildAtmosphere } from './atmosphere.js';
 import { resolveQuality } from '../core/quality.js';
+import { texturesIn, uploadTextures, evictTextures, setRelief, breathe } from '../core/textures.js';
 import { input } from '../core/input.js';
 import { sound } from '../core/sound.js';
 import { settings } from '../core/settings.js';
@@ -48,7 +49,8 @@ function makeEnvMap(renderer, colors) {
   const pm = new THREE.PMREMGenerator(renderer);
   const rt = pm.fromScene(s, 0.04);
   pm.dispose();
-  return rt.texture;
+  for (const m of s.children) { m.geometry.dispose(); m.material.dispose(); }
+  return rt; // dispose it with the level
 }
 
 // The shadow pass draws every caster with one shared depth material and only re-picks its
@@ -86,10 +88,11 @@ export class Game {
     this.renderer = renderer;
     this.hud = hud;
     this.levels = levels;
-    this.camRig = new CameraRig(renderer.container.clientWidth / renderer.container.clientHeight);
+    this.camRig = new CameraRig(renderer.width / renderer.height); // never 0/0, even in a hidden container
     this.state = 'idle';
     this.difficulty = DIFFICULTY.zombie;
     this.hi = 50000;
+    this.onProgress = null; // called with 0..1 while a level is built: for a loading bar
     try { this.hi = Math.max(this.hi, parseInt(localStorage.getItem('cobra.hi') || '0', 10) || 0); } catch (e) { /* storage blocked */ }
     this.timeScale = 1;
     this.slowT = 0;
@@ -107,8 +110,12 @@ export class Game {
   // was rendered on the GPU (the environment map) must be remade. True = play can go on.
   async restoreGpu() {
     if (!this.scene || this.loading || this.state !== 'paused') return false;
-    this.scene.environment = makeEnvMap(this.renderer.gl, this.def.env || {});
-    await this.warmGpu([], []);
+    this.loading = true; // nothing is drawn until the textures are back
+    try {
+      this.envRT = makeEnvMap(this.renderer.gl, this.def.env || {}); // the old one went with the context
+      this.scene.environment = this.envRT.texture;
+      await this.warmGpu([], []);
+    } finally { this.loading = false; }
     return true;
   }
 
@@ -157,7 +164,10 @@ export class Game {
     await this.propsPromise;
     this.dispose();
     this.loading = true;
-    this.loadId = (this.loadId || 0) + 1;
+    const loadId = this.loadId = (this.loadId || 0) + 1;
+    // Building a level takes seconds. Between its parts the page gets to draw and take input;
+    // false: another load has started meanwhile.
+    const next = async (done) => { this.onProgress?.(done); await breathe(); return loadId === this.loadId; };
     this.levelIndex = index;
     const def = this.levels[index];
     const scene = new THREE.Scene();
@@ -170,8 +180,11 @@ export class Game {
     this.world = new World();
     this.world.minX = def.minX ?? -6;
     this.world.maxX = def.length + 6;
+    this.renderer.reviewQuality?.(); // `auto` may step down here, and only here
     const tier = this.renderer.quality ?? resolveQuality(this.renderer.gl);
     setParticleScale(tier.particles);
+    if (setRelief(tier.relief)) evictTextures(this.oldTextures); // clones would hold on to the old size
+    this.renderer.gl.shadowMap.type = tier.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.particles = new Particles(scene);
     this.lights = new LightPool(scene, def.lightPool ?? tier.lights);
     this.projectiles = new Projectiles(this);
@@ -222,7 +235,8 @@ export class Game {
     // atmosphere
     scene.fog = new THREE.FogExp2(def.fog.color, def.fog.density);
     scene.background = new THREE.Color(def.fog.color);
-    scene.environment = makeEnvMap(this.renderer.gl, def.env || {});
+    this.envRT = makeEnvMap(this.renderer.gl, def.env || {});
+    scene.environment = this.envRT.texture;
     scene.environmentIntensity = def.envIntensity ?? 0.6;
     this.sky = new Sky(scene, def.sky);
     const hemi = new THREE.HemisphereLight(def.hemi.sky, def.hemi.ground, def.hemi.intensity);
@@ -257,9 +271,11 @@ export class Game {
     this.wet = def.wet ? new WetGround(this.renderer.gl, { strength: def.wet.strength ?? 0.85, coverage: def.wet.coverage ?? 0.55, rain: def.rain ? 1 : 0, scale: tier.reflections }) : null;
 
     // build
+    if (!await next(0.02)) return def;
     const L = new LevelBuilder(this, def, this.props || {});
     this.builder = L;
     def.build(L, this);
+    if (!await next(0.1)) return def;
     if (L.missing.size) console.warn('[cobra] missing props:', [...L.missing].join(', '));
     this.nav = new Nav(this.world);
     if (def.accents) scene.add(buildAccents(this.world, L, def.accents));
@@ -269,14 +285,17 @@ export class Game {
     // ambient life
     this.traffic = def.traffic ? new Traffic(this, def.traffic) : null;
     this.heli = def.helicopter ? new Helicopter(this, def.helicopter) : null;
+    if (!await next(0.12)) return def;
 
     // actors
     this.player = new Player(this);
     this.player.reset(true);
     this.player.spawnAt(def.start.x, def.start.y);
     this.checkpoint = { x: def.start.x, y: def.start.y };
+    if (!await next(0.13)) return def;
     this.ingrid = new Ingrid(this);
     this.ingrid.setSpots(L.ingridSpots);
+    if (!await next(0.14)) return def;
     this.ingridTrigger = def.ingridTrigger ?? def.length * 0.3;
     for (const b of L.burgers) this.pickups.push(new Pickup(this, 'burger', b.x, b.y, { weapon: b.weapon }));
     for (const p of L.pickups) this.pickups.push(new Pickup(this, p.kind, p.x, p.y));
@@ -289,8 +308,9 @@ export class Game {
     this.camRig.snap(def.start.x, def.start.y);
     this.renderer.setGrade(def.grade || {});
     this.hud.update(0, this.hudState());
+    if (!await next(0.15)) return def;
     const foes = prewarmEnemies(this, def.boss ? SUMMONS : []);
-    const loadId = this.loadId;
+    if (!await next(0.2)) return def;
     await this.warmGpu([...foes.extra, ...(this.traffic?.pool || []), projectileWarmSet(), pickupWarmSet()], [...foes.rigs, this.ingrid.rig]);
     if (loadId !== this.loadId) return def;
     this.loading = false;
@@ -339,8 +359,11 @@ export class Game {
   // variants), then one frame is drawn with everything visible and unculled so all meshes,
   // textures and shadow-depth variants are GPU-resident. `extra` are objects that only enter
   // the scene during play; `rigs` also get their fade-out (transparent) variants compiled.
+  // While the driver compiles, this thread computes the textures a slice at a time, and those
+  // only the level before this one used leave the GPU.
   async warmGpu(extra, rigs) {
     const R = this.renderer, gl = R.gl, scene = this.scene, cam = this.camRig.cam;
+    const loadId = this.loadId, wanted = () => loadId === this.loadId;
     const t0 = performance.now();
     const tmp = new THREE.Group();
     tmp.add(shadowDepthVariants());
@@ -375,9 +398,18 @@ export class Game {
     };
     const fade = R.fade;
     try {
-      await compile();
+      const compiled = Promise.all([compile(), R.composer.compile?.()]);
+      const textures = texturesIn(scene, gl);
+      for (const t of this.textures) textures.add(t); // after a lost context: what is pooled as well
+      this.textures = textures;
+      evictTextures([...this.oldTextures].filter((t) => !textures.has(t)));
+      this.oldTextures = [];
+      await uploadTextures(gl, textures, wanted, (f) => this.onProgress?.(0.2 + f * 0.65));
+      await compiled;
+      if (!wanted()) return;
       for (const r of rigs) r?.setOpacity(0.5);
       await compile();
+      if (!wanted()) return;
       R.fade = 1;
       draw(); // ANGLE finishes some D3D shader work on a program's first draw, not at link
       for (const r of rigs) r?.setOpacity(1);
@@ -386,7 +418,9 @@ export class Game {
       R.fade = fade;
       for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
       scene.remove(tmp);
+      tmp.clear(); // a pooled rig that still had a parent would be left out next time
     }
+    this.onProgress?.(1);
     this.warmMs = Math.round(performance.now() - t0);
   }
 
@@ -404,18 +438,29 @@ export class Game {
 
   dispose() {
     this.timers = [];
+    // warmGpu frees those the next level does without
+    this.oldTextures = [...(this.oldTextures || []), ...(this.textures || [])];
+    this.textures = [];
     if (!this.scene) return;
     // whatever is pooled across levels goes home first: it must survive the sweep below
     for (const e of this.enemies) e.remove();
     for (const p of this.prams) p.remove();
     for (const p of this.pickups) if (!p.taken) p.dispose();
     this.enemies = []; this.prams = []; this.pickups = [];
-    this.scene.traverse((o) => {
+    const free = (o) => {
       if (o.isMesh || o.isPoints) {
         if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.();
       }
-    });
+      if (o.isInstancedMesh) o.dispose(); // its instance buffers
+    };
+    this.scene.traverse(free);
+    for (const car of this.traffic?.pool || []) car.traverse(free); // most wait outside the scene
+    // render targets are not reachable from the scene graph
     this.wet?.rt.dispose();
+    this.sun?.dispose(); // the shadow map
+    this.envRT?.dispose();
+    this.envRT = null;
+    this.scene.clear(); // painters kept for their textures may still know the prop they belong to
     this.scene = null;
     this.skylineMeshes = [];
   }

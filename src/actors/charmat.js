@@ -137,7 +137,7 @@ export function addRim(material, kind = '') {
           .replace('normal *= faceDirection;', '')
           .replace('tbn[0] *= faceDirection;', '').replace('tbn[1] *= faceDirection;', ''));
         // strand direction = UV v-axis of the tangent frame built for the normal map
-        fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tgHairT = normalize( tbn[ 1 ] );');
+        fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tgHairT = tbn[ 1 ] / max( length( tbn[ 1 ] ), 1e-4 );');
         // highlights break up along individual strands (strand texture luminance)
         fs = fs.replace('#include <map_fragment>', '#include <map_fragment>\n\t#ifdef USE_MAP\n\tgHairSpec = sampledDiffuseColor.r * sampledDiffuseColor.r * 1.8;\n\t#endif');
         // hair is a porous volume: damp environment sheen at grazing angles (keeps dark hair dark)

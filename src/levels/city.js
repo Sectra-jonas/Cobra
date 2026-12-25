@@ -298,7 +298,11 @@ export default {
     // ---------------------------------------------------------- mid-distance city (second row)
     const midRow = [[-92, 22, 30], [-70, 24, 44], [-40, 20, 34], [-20, 16, 26], [-4, 22, 40], [18, 18, 30], [36, 24, 48], [60, 16, 28], [76, 22, 36], [98, 30, 52], [128, 20, 30], [148, 18, 44], [166, 26, 34], [192, 20, 58], [212, 24, 30], [236, 18, 40], [254, 28, 46], [282, 22, 34], [304, 26, 50], [330, 24, 36]];
     midRow.forEach(([x0, w, h], i) => {
-      const f = facadePlane(w, h, { ...LOOKS[i % LOOKS.length], seed: 40 + i, litRatio: 0.28 }, x0);
+      const look = i % LOOKS.length;
+      const f = facadePlane(w, h, { ...LOOKS[look], seed: 40 + look, litRatio: 0.28 }, x0);
+      // one texture set per look, shifted by whole bays and floors: no two neighbours light the same windows
+      const uv = f.geometry.attributes.uv, du = (((i * 7) >> 2) % 4) / 4, dv = ((i * 5) % 6) / 6;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) + du, uv.getY(k) + dv);
       f.position.set(x0 + w / 2, h / 2, -22 - (i % 3) * 4);
       S.add(f);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(w, 0.6, 8), solid('#0c0d12', 0.9));

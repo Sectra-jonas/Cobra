@@ -1,5 +1,11 @@
 // Procedural texture factory. Every surface in the game is generated at load
 // time from tileable noise, so the whole game ships without image assets.
+//
+// What the factories return are recipes: the pixels are computed when the GPU asks for them and
+// dropped once it has them, so a texture costs memory once, not twice, and a canvas (phones cap
+// their total) lives for a moment. After a lost context, or when a level comes back, three.js
+// asks again and gets the same pixels. `uploadTextures` does it behind the loading screen, a
+// slice at a time.
 import * as THREE from 'three';
 
 // ---------------------------------------------------------------- utilities
@@ -24,7 +30,7 @@ function hash2(x, y, seed) {
 const smooth = (t) => t * t * (3 - 2 * t);
 
 // Tileable value noise: lattice wraps at `period`.
-export function vnoise(x, y, period, seed = 0) {
+function anyNoise(x, y, period, seed) {
   const xi = Math.floor(x), yi = Math.floor(y);
   const xf = x - xi, yf = y - yi;
   const x0 = ((xi % period) + period) % period, y0 = ((yi % period) + period) % period;
@@ -35,13 +41,43 @@ export function vnoise(x, y, period, seed = 0) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
+// Neighbouring pixels mostly fall into the same lattice cell, so the last cell of each (period,
+// seed) is remembered: its corner value and three differences. Texture noise is most of what a
+// level load computes; this and the integer hash make it three times as fast, to the same bit.
+const CELLS = 512;
+const cellX = new Int32Array(CELLS), cellY = new Int32Array(CELLS), cellP = new Int32Array(CELLS), cellS = new Int32Array(CELLS);
+const cellV = new Float64Array(CELLS * 4);
+const corner = (h) => { h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+function cell(xi, yi, p, seed) {
+  const k = (seed + p * 5) & (CELLS - 1), j = k * 4;
+  if (cellP[k] === p && cellX[k] === xi && cellY[k] === yi && cellS[k] === seed) return j;
+  let x0 = xi % p, y0 = yi % p;
+  if (x0 < 0) x0 += p;
+  if (y0 < 0) y0 += p;
+  const x1 = x0 + 1 === p ? 0 : x0 + 1, y1 = y0 + 1 === p ? 0 : y0 + 1;
+  const s = Math.imul(seed, 2147483647), h0 = Math.imul(y0, 668265263) + s, h1 = Math.imul(y1, 668265263) + s;
+  const g0 = Math.imul(x0, 374761393), g1 = Math.imul(x1, 374761393);
+  const a = corner((g0 + h0) | 0), b = corner((g1 + h0) | 0), c = corner((g0 + h1) | 0), d = corner((g1 + h1) | 0);
+  cellX[k] = xi; cellY[k] = yi; cellP[k] = p; cellS[k] = seed;
+  cellV[j] = a; cellV[j + 1] = b - a; cellV[j + 2] = c - a; cellV[j + 3] = a - b - c + d;
+  return j;
+}
+
+export function vnoise(x, y, period, seed = 0) {
+  if ((period | 0) !== period || (seed | 0) !== seed) return anyNoise(x, y, period, seed);
+  const xi = Math.floor(x), yi = Math.floor(y), u = smooth(x - xi), v = smooth(y - yi), j = cell(xi, yi, period, seed);
+  return cellV[j] + cellV[j + 1] * u + cellV[j + 2] * v + cellV[j + 3] * u * v;
+}
+
 export function fbm(x, y, period, octaves = 5, seed = 0, gain = 0.5) {
-  let amp = 0.5, sum = 0, norm = 0, p = period, f = 1;
+  let amp = 0.5, sum = 0, norm = 0, p = period;
   for (let i = 0; i < octaves; i++) {
-    sum += amp * vnoise(x * f, y * f, p, seed + i * 17);
+    sum += amp * vnoise(x, y, p, seed + i * 17);
     norm += amp;
     amp *= gain;
-    f *= 2;
+    x *= 2;
+    y *= 2;
     p *= 2;
   }
   return sum / norm;
@@ -54,18 +90,232 @@ function makeCanvas(w, h) {
   return c;
 }
 
+// --------------------------------------------------------------- recipes
+
+// Computes the images of one or more textures together (a set shares its noise), in small steps.
+class Recipe {
+  /** `steps`: generator function that yields between steps and returns { part: pixels or canvas }. */
+  constructor(size, steps) {
+    this.size = size; // pixels, for the progress bar
+    this.steps = steps;
+    this.job = null;
+    this.out = null;
+  }
+
+  /** Works until `deadline` (performance.now() time). True once the images are there. */
+  work(deadline = Infinity) {
+    if (this.out) return true;
+    this.job ||= this.steps();
+    do {
+      const r = this.job.next();
+      if (!r.done) continue;
+      this.job = null;
+      this.out = r.value;
+      loaded.add(this);
+      return true;
+    } while (performance.now() < deadline);
+    return false;
+  }
+
+  image(part) {
+    if (this.out && !this.out[part]) this.out = null; // handed out before: once more
+    this.work();
+    return this.out[part];
+  }
+
+  drop(part) {
+    const img = this.out?.[part];
+    if (!img) return;
+    if (img.getContext) img.width = img.height = 0; // Safari counts canvases until they are collected
+    delete this.out[part];
+    if (Object.keys(this.out).length) return;
+    this.out = null;
+    loaded.delete(this);
+  }
+}
+
+const loaded = new Set();       // recipes holding images
+const recipes = new WeakMap();  // texture source (clones share it) -> recipe
+const reliefs = [];             // normal and roughness maps that follow setRelief()
+let relief = 1;
+
+/**
+ * Size of the big normal and roughness maps against their colour maps: 1, or 0.5 (half as wide and
+ * high, a third of the set's memory saved). Halves are averaged like the first mip level, so
+ * the slopes stay right and a surface looks the same from where the game sees it.
+ */
+export function setRelief(k = 1) {
+  if (k === relief) return false;
+  relief = k;
+  letGo();
+  evictTextures(reliefs);
+  return true;
+}
+
+// Drops computed images that no texture has asked for.
+function letGo() {
+  for (const r of loaded) for (const part of Object.keys(r.out)) r.drop(part);
+}
+
+function finish(t, recipe, srgb, repeat) {
+  recipes.set(t.source, recipe);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
+// The GPU wants the bottom row first. Letting WebGL flip pixel arrays is slow and on its way out.
+function flipRows(px, w) {
+  const row = w * 4, hold = new Uint8ClampedArray(row);
+  for (let a = 0, b = px.length - row; a < b; a += row, b -= row) {
+    hold.set(px.subarray(a, a + row));
+    px.copyWithin(a, b, b + row);
+    px.set(hold, b);
+  }
+  return px;
+}
+
+// Texture from a recipe's pixel array (RGBA, rows from the top like a canvas).
+function pixelTexture(recipe, part, w, h, srgb, repeat = true, halves = false) {
+  const t = new THREE.DataTexture(null, w, h);
+  t.image = {
+    get width() { return halves ? w * relief : w; },
+    get height() { return halves ? h * relief : h; },
+    get data() { // read once per upload
+      const px = recipe.image(part);
+      recipe.drop(part);
+      return flipRows(px, this.width);
+    },
+  };
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  if (halves) reliefs.push(t);
+  return finish(t, recipe, srgb, repeat);
+}
+
+// Texture from a canvas that `draw(ctx, w, h)` paints. It may run again later, so it must not
+// depend on anything that changes.
+function canvasTexture(w, h, draw, { repeat = false } = {}) {
+  const recipe = new Recipe(w * h, function* () {
+    const canvas = makeCanvas(w, h);
+    draw(canvas.getContext('2d'), w, h);
+    return { canvas };
+  });
+  return canvasPart(recipe, 'canvas', true, repeat);
+}
+
+// White sprite, linear: `alpha(x, y)` gives each pixel's opacity 0..1.
+function sprite(size, alpha) {
+  const t = canvasTexture(size, size, (ctx) => {
+    const img = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const j = (y * size + x) * 4;
+        img.data[j] = img.data[j + 1] = img.data[j + 2] = 255;
+        img.data[j + 3] = alpha(x, y) * 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  });
+  t.colorSpace = THREE.NoColorSpace;
+  t.anisotropy = 1;
+  return t;
+}
+
+function canvasPart(recipe, part, srgb, repeat) {
+  const t = new THREE.CanvasTexture(null);
+  Object.defineProperty(t.source, 'data', { get: () => recipe.image(part) });
+  t.onUpdate = () => recipe.drop(part);
+  return finish(t, recipe, srgb, repeat);
+}
+
+/** Every texture the objects under `root` draw with, also those only their shaders know. */
+export function texturesIn(root, gl) {
+  const out = new Set(), seen = new Set();
+  const add = (v) => {
+    if (Array.isArray(v)) v.forEach(add);
+    else if (v?.isTexture && !v.isRenderTargetTexture) out.add(v);
+  };
+  root.traverse((o) => {
+    if (!o.material) return;
+    for (const m of [].concat(o.material)) {
+      if (!m || seen.has(m)) continue;
+      seen.add(m);
+      for (const k in m) add(m[k]);
+      for (const u of [m.uniforms, gl.properties?.get?.(m).uniforms]) for (const k in u) add(u[k]?.value);
+    }
+  });
+  return out;
+}
+
+/**
+ * Frees the GPU copies of what textures.js made. The recipes stay, so whoever draws with one
+ * again gets it back: meant for what only the level being left used.
+ */
+export function evictTextures(textures) {
+  for (const t of textures || []) {
+    if (!recipes.has(t.source)) continue;
+    t.dispose();
+    t.needsUpdate = true;
+  }
+}
+
+/** Lets the browser draw, play and take input. Unlike a timer it is not held back in a hidden tab. */
+export const breathe = () => new Promise((go) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); go(); };
+  port2.postMessage(0);
+});
+
+const SLICE = 24; // ms of work between two breaths
+
+/**
+ * Computes and uploads `textures` in slices. `onStep(f)` gets the share done, 0..1, before each
+ * breath; the work is dropped once `wanted()` is false (the level was left).
+ */
+export async function uploadTextures(gl, textures, wanted = () => true, onStep = null) {
+  const props = (o) => gl.properties?.get?.(o) || {};
+  const todo = [...textures].filter((t) => t.version > 0 && props(t).__version !== t.version);
+  const size = (t) => recipes.get(t.source)?.size ?? 65536;
+  let until = performance.now() + SLICE, all = 0, n = 0;
+  for (const t of todo) all += size(t);
+  const rest = async () => {
+    onStep?.(n / all);
+    await breathe();
+    until = performance.now() + SLICE;
+    return wanted();
+  };
+  for (const t of todo) {
+    const recipe = props(t.source).__version !== t.source.version ? recipes.get(t.source) : null;
+    while (recipe && !recipe.work(until)) if (!await rest()) return;
+    gl.initTexture(t);
+    n += size(t);
+    if (performance.now() >= until && !await rest()) return;
+  }
+  letGo();
+}
+
+// --------------------------------------------------------------- surfaces
+
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-// Builds RGB albedo, height and roughness buffers in one pass via a per-pixel
-// callback, then derives a normal map from height.
+// A surface: `fn(x, y, out)` gives one pixel's colour, height, roughness, metalness and light.
+// `done`: called when the last pixel is computed.
 function generate(size, fn, opts = {}) {
-  const w = opts.w || size, h = opts.h || size;
+  return { w: opts.w || size, h: opts.h || size, fn, emissive: !!opts.emissive, done: opts.done };
+}
+
+// Builds albedo, height and roughness row by row, then derives the normal map from the height.
+function* bake({ w, h, fn, emissive, done }, normalStrength) {
   const albedo = new Uint8ClampedArray(w * h * 4);
   const height = new Float32Array(w * h);
   const rough = new Uint8ClampedArray(w * h * 4);
-  const emis = opts.emissive ? new Uint8ClampedArray(w * h * 4) : null;
+  const emis = emissive ? new Uint8ClampedArray(w * h * 4) : null;
   const out = { r: 0, g: 0, b: 0, h: 0, rough: 0.8, er: 0, eg: 0, eb: 0, metal: 0 };
-  for (let y = 0; y < h; y++) {
+  const row = (y) => {
     for (let x = 0; x < w; x++) {
       out.er = out.eg = out.eb = 0;
       out.metal = 0;
@@ -88,34 +338,41 @@ function generate(size, fn, opts = {}) {
         emis[j + 3] = 255;
       }
     }
-  }
-  return { w, h, albedo, height, rough, emis };
+  };
+  for (let y = 0; y < h; y++) { row(y); yield; }
+  done?.();
+  const normal = heightToNormal(height, w, h, normalStrength);
+  yield;
+  const small = relief < 1 && w * h >= BIG;
+  const set = { map: albedo, normal: small ? halve(normal, w, h) : normal, rough: small ? halve(rough, w, h) : rough };
+  if (emis) set.emissive = emis;
+  return set;
 }
 
-function toTexture(data, w, h, srgb, repeat = true) {
-  const c = makeCanvas(w, h);
-  const ctx = c.getContext('2d');
-  ctx.putImageData(new ImageData(data, w, h), 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
-  t.needsUpdate = true;
-  return t;
+const BIG = 512 * 512; // pixels from which a set's relief is worth halving
+
+// Half as wide and high, each pixel the mean of four: what the GPU makes of the full image for
+// its first mip level.
+function halve(px, w, h) {
+  const W = w >> 1, H = h >> 1, out = new Uint8ClampedArray(W * H * 4), row = w * 4;
+  for (let y = 0, j = 0; y < H; y++) {
+    for (let x = 0, i = y * 2 * row; x < W; x++, i += 8) {
+      for (let c = 0; c < 4; c++, j++) out[j] = (px[i + c] + px[i + c + 4] + px[i + c + row] + px[i + c + row + 4] + 2) >> 2;
+    }
+  }
+  return out;
 }
 
 export function heightToNormal(height, w, h, strength = 2) {
   const out = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const xl = height[y * w + ((x - 1 + w) % w)];
-      const xr = height[y * w + ((x + 1) % w)];
-      const yu = height[((y - 1 + h) % h) * w + x];
-      const yd = height[((y + 1) % h) * w + x];
-      let nx = (xl - xr) * strength, ny = (yd - yu) * strength, nz = 1;
-      const l = Math.hypot(nx, ny, nz);
+  for (let y = 0, i = 0; y < h; y++) {
+    const up = y ? -w : (h - 1) * w, down = y < h - 1 ? w : (1 - h) * w;
+    for (let x = 0; x < w; x++, i++) {
+      let nx = (height[x ? i - 1 : i + w - 1] - height[x < w - 1 ? i + 1 : i + 1 - w]) * strength;
+      let ny = (height[i + down] - height[i + up]) * strength, nz = 1;
+      const l = Math.sqrt(nx * nx + ny * ny + 1);
       nx /= l; ny /= l; nz /= l;
-      const j = (y * w + x) * 4;
+      const j = i * 4;
       out[j] = (nx * 0.5 + 0.5) * 255;
       out[j + 1] = (ny * 0.5 + 0.5) * 255;
       out[j + 2] = (nz * 0.5 + 0.5) * 255;
@@ -126,14 +383,20 @@ export function heightToNormal(height, w, h, strength = 2) {
 }
 
 function pack(g, normalStrength = 2) {
+  const { w, h } = g, recipe = new Recipe(w * h, () => bake(g, normalStrength)), halves = w * h >= BIG;
   const set = {
-    map: toTexture(g.albedo, g.w, g.h, true),
-    normalMap: toTexture(heightToNormal(g.height, g.w, g.h, normalStrength), g.w, g.h, false),
-    roughnessMap: toTexture(g.rough, g.w, g.h, false),
+    map: pixelTexture(recipe, 'map', w, h, true),
+    normalMap: pixelTexture(recipe, 'normal', w, h, false, true, halves),
+    roughnessMap: pixelTexture(recipe, 'rough', w, h, false, true, halves),
   };
   set.metalnessMap = set.roughnessMap;
-  if (g.emis) set.emissiveMap = toTexture(g.emis, g.w, g.h, true);
+  if (g.emissive) set.emissiveMap = pixelTexture(recipe, 'emissive', w, h, true);
   return set;
+}
+
+// One tiling image without a set, computed in one go.
+function single(w, h, pixels) {
+  return pixelTexture(new Recipe(w * h, function* () { return { map: pixels() }; }), 'map', w, h, false);
 }
 
 const cache = new Map();
@@ -142,7 +405,7 @@ function cached(key, fn) {
   return cache.get(key);
 }
 
-// Linear components, which toTexture() then stores in an sRGB map: authored tones come out a
+// Linear components, which bake() then stores in an sRGB map: authored tones come out a
 // good deal darker than written. The levels are lit for that, but it crushed the darkest ones
 // (iron, dark timber) to 0.1% reflectance, black holes under any light. TOE is the floor real
 // paint, soot and weathered wood keep; it fades out before the mid tones.
@@ -218,21 +481,25 @@ export function concrete({ color = '#77757a', size = 512, seed = 7, stain = 0.6,
 
 export function asphalt({ size = 1024, seed = 13 } = {}) {
   return cached(`asphalt${size}${seed}`, () => {
-    const R = rng(seed);
     // crack polylines
-    const crackMask = new Float32Array(size * size);
-    for (let k = 0; k < 26; k++) {
-      let x = R() * size, y = R() * size, a = R() * Math.PI * 2;
-      const len = 40 + R() * 220;
-      for (let s = 0; s < len; s++) {
-        a += (R() - 0.5) * 0.6;
-        x += Math.cos(a); y += Math.sin(a);
-        const xi = ((Math.floor(x) % size) + size) % size, yi = ((Math.floor(y) % size) + size) % size;
-        crackMask[yi * size + xi] = 1;
-        if (R() < 0.3) crackMask[yi * size + ((xi + 1) % size)] = 0.6;
+    const cracks = () => {
+      const R = rng(seed), mask = new Float32Array(size * size);
+      for (let k = 0; k < 26; k++) {
+        let x = R() * size, y = R() * size, a = R() * Math.PI * 2;
+        const len = 40 + R() * 220;
+        for (let s = 0; s < len; s++) {
+          a += (R() - 0.5) * 0.6;
+          x += Math.cos(a); y += Math.sin(a);
+          const xi = ((Math.floor(x) % size) + size) % size, yi = ((Math.floor(y) % size) + size) % size;
+          mask[yi * size + xi] = 1;
+          if (R() < 0.3) mask[yi * size + ((xi + 1) % size)] = 0.6;
+        }
       }
-    }
+      return mask;
+    };
+    let crackMask = null;
     const g = generate(size, (x, y, o) => {
+      crackMask ||= cracks();
       const u = x / size, v = y / size;
       const n = fbm(u * 6, v * 6, 6, 5, seed);
       const agg = hash2(x, y, seed);
@@ -245,14 +512,14 @@ export function asphalt({ size = 1024, seed = 13 } = {}) {
       o.r = k; o.g = k * 1.01; o.b = k * 1.05;
       o.h = n * 0.3 + agg * 0.25 - crack * 0.6;
       o.rough = 0.62 + n * 0.3;
-    });
+    }, { done: () => { crackMask = null; } });
     return pack(g, 2.5);
   });
 }
 
 // Puddle mask: white = standing water (mirror-like), black = rough asphalt.
 export function puddleMask({ size = 512, seed = 31, coverage = 0.5 } = {}) {
-  return cached(`puddle${size}${seed}${coverage}`, () => {
+  return cached(`puddle${size}${seed}${coverage}`, () => single(size, size, () => {
     const data = new Uint8ClampedArray(size * size * 4);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
@@ -263,8 +530,8 @@ export function puddleMask({ size = 512, seed = 31, coverage = 0.5 } = {}) {
         data[j + 3] = 255;
       }
     }
-    return toTexture(data, size, size, false);
-  });
+    return data;
+  }));
 }
 
 export function metalPlate({ color = '#5b5f64', size = 512, seed = 17, rust = 0.3, diamond = true } = {}) {
@@ -299,27 +566,23 @@ export function metalPlate({ color = '#5b5f64', size = 512, seed = 17, rust = 0.
 export function grating({ size = 256, seed = 23, color = '#2b2d30' } = {}) {
   return cached(`grating${size}${seed}${color}`, () => {
     const c = hex(color);
-    const cv = makeCanvas(size, size);
-    const ctx = cv.getContext('2d');
-    const img = ctx.createImageData(size, size);
     const cell = size / 8, bar = Math.max(2, size / 64);
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const lx = x % cell, ly = y % (cell * 0.5);
-        const solid = lx < bar || ly < bar * 0.8;
-        const n = fbm(x / size * 4, y / size * 4, 4, 3, seed);
-        const j = (y * size + x) * 4;
-        const k = 0.7 + n * 0.5;
-        img.data[j] = c[0] * 255 * k; img.data[j + 1] = c[1] * 255 * k; img.data[j + 2] = c[2] * 255 * k;
-        img.data[j + 3] = solid ? 255 : 0;
+    const draw = (ctx) => {
+      const img = ctx.createImageData(size, size);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const lx = x % cell, ly = y % (cell * 0.5);
+          const solid = lx < bar || ly < bar * 0.8;
+          const n = fbm(x / size * 4, y / size * 4, 4, 3, seed);
+          const j = (y * size + x) * 4;
+          const k = 0.7 + n * 0.5;
+          img.data[j] = c[0] * 255 * k; img.data[j + 1] = c[1] * 255 * k; img.data[j + 2] = c[2] * 255 * k;
+          img.data[j + 3] = solid ? 255 : 0;
+        }
       }
-    }
-    ctx.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    return { map: t };
+      ctx.putImageData(img, 0, 0);
+    };
+    return { map: canvasTexture(size, size, draw, { repeat: true }) };
   });
 }
 
@@ -542,11 +805,9 @@ export function neonSign(text, { color = '#ff2a6d', font = '700 120px "Teko", "A
     const fontPx = parseInt(font.match(/(\d+)px/)[1]);
     const W = Math.ceil(Math.max(tw, sw) + pad * 2 + (border ? 40 : 0));
     const H = Math.ceil(fontPx * (sub ? 1.55 : 1.15) + pad * 2);
-    const c = makeCanvas(W, H);
-    const ctx = c.getContext('2d');
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const draw = (blur, width, style, alpha) => {
+    const stroke = (ctx, blur, width, style, alpha) => {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.shadowColor = color;
@@ -569,87 +830,53 @@ export function neonSign(text, { color = '#ff2a6d', font = '700 120px "Teko", "A
       }
       ctx.restore();
     };
-    draw(30, 10, color, 0.55);
-    draw(12, 6, color, 0.9);
-    draw(0, 2.4, '#ffffff', 0.95);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return { texture: t, aspect: W / H, canvas: c };
+    const texture = canvasTexture(W, H, (ctx) => {
+      stroke(ctx, 30, 10, color, 0.55);
+      stroke(ctx, 12, 6, color, 0.9);
+      stroke(ctx, 0, 2.4, '#ffffff', 0.95);
+    });
+    return { texture, aspect: W / H };
   });
 }
 
-// Painted billboard / poster with arbitrary drawing callback.
+// Painted billboard / poster with arbitrary drawing callback, which runs when the texture is
+// uploaded and again if it is ever needed again.
 export function painted(key, w, h, draw) {
-  return cached(`painted${key}`, () => {
-    const c = makeCanvas(w, h);
-    const ctx = c.getContext('2d');
-    draw(ctx, w, h);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  });
+  return cached(`painted${key}`, () => canvasTexture(w, h, draw));
 }
 
 // Soft radial sprite for particles/glows.
 export function radial(size = 128, inner = 0.0, falloff = 2.2) {
-  return cached(`radial${size}${inner}${falloff}`, () => {
-    const c = makeCanvas(size, size);
-    const ctx = c.getContext('2d');
-    const img = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        const a = d < inner ? 1 : Math.pow(clamp01(1 - (d - inner) / (1 - inner)), falloff);
-        const j = (y * size + x) * 4;
-        img.data[j] = img.data[j + 1] = img.data[j + 2] = 255;
-        img.data[j + 3] = a * 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(c);
-    return t;
-  });
+  return cached(`radial${size}${inner}${falloff}`, () => sprite(size, (x, y) => {
+    const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    return d < inner ? 1 : Math.pow(clamp01(1 - (d - inner) / (1 - inner)), falloff);
+  }));
 }
 
 // Puffy smoke sprite (noise-shaped alpha) for steam/smoke particles.
 export function smokeSprite(size = 128, seed = 101) {
-  return cached(`smoke${size}${seed}`, () => {
-    const c = makeCanvas(size, size);
-    const ctx = c.getContext('2d');
-    const img = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        const n = fbm(x / size * 4, y / size * 4, 4, 5, seed);
-        const a = clamp01((1 - d) * 1.6 - 0.2) * clamp01(n * 1.8 - 0.25);
-        const j = (y * size + x) * 4;
-        img.data[j] = img.data[j + 1] = img.data[j + 2] = 255;
-        img.data[j + 3] = a * 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    return new THREE.CanvasTexture(c);
-  });
+  return cached(`smoke${size}${seed}`, () => sprite(size, (x, y) => {
+    const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    const n = fbm(x / size * 4, y / size * 4, 4, 5, seed);
+    return clamp01((1 - d) * 1.6 - 0.2) * clamp01(n * 1.8 - 0.25);
+  }));
 }
 
 // Rain-ripple normal atlas is animated in shader; this returns a tiling noise normal
 // used for ground micro-detail and water disturbance.
 export function noiseNormal(size = 256, seed = 111, scale = 8, strength = 3) {
-  return cached(`nn${size}${seed}${scale}${strength}`, () => {
+  return cached(`nn${size}${seed}${scale}${strength}`, () => single(size, size, () => {
     const hgt = new Float32Array(size * size);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) hgt[y * size + x] = fbm(x / size * scale, y / size * scale, scale, 4, seed);
-    const t = toTexture(heightToNormal(hgt, size, size, strength), size, size, false);
-    return t;
-  });
+    return heightToNormal(hgt, size, size, strength);
+  }));
 }
 
 // Tileable monochrome fbm texture (for shaders: clouds, smoke, heat haze).
 export function noiseTexture(size = 256, seed = 121, scale = 4, octaves = 5) {
-  return cached(`noise${size}${seed}${scale}${octaves}`, () => {
+  return cached(`noise${size}${seed}${scale}${octaves}`, () => single(size, size, () => {
     const data = new Uint8ClampedArray(size * size * 4);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
@@ -660,8 +887,8 @@ export function noiseTexture(size = 256, seed = 121, scale = 4, octaves = 5) {
         data[j + 3] = 255;
       }
     }
-    return toTexture(data, size, size, false);
-  });
+    return data;
+  }));
 }
 
 // ------------------------------------------------------- factory (appended)
@@ -791,10 +1018,8 @@ export function bark({ color = '#5e5145', size = 256, seed = 313, fissure = 1, l
 // Leaf cluster card (RGBA, alpha-tested foliage). A spray of pointed leaves on twigs radiating
 // from the centre, darker toward the bottom/core for self-shadowing. `hue` 0.2..0.35, `dry` 0..1.
 export function leafCard({ size = 256, seed = 321, leaves = 70, hue = 0.27, dry = 0.15, shape = 'oak' } = {}) {
-  return cached(`leaf${size}${seed}${leaves}${hue}${dry}${shape}`, () => {
+  const draw = (ctx) => {
     const R = rng(seed);
-    const cv = makeCanvas(size, size);
-    const ctx = cv.getContext('2d');
     const C = size / 2;
     ctx.lineCap = 'round';
     // twigs
@@ -831,11 +1056,8 @@ export function leafCard({ size = 256, seed = 321, leaves = 70, hue = 0.27, dry 
       ctx.beginPath(); ctx.moveTo(len * 0.1, -wid * 0.35); ctx.quadraticCurveTo(len * 0.45, -wid * 0.95, len * 0.92, -wid * 0.08); ctx.stroke();
       ctx.restore();
     }
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return { map: t };
-  });
+  };
+  return cached(`leaf${size}${seed}${leaves}${hue}${dry}${shape}`, () => ({ map: canvasTexture(size, size, draw) }));
 }
 
 // ------------------------------------------------------- city props (appended)
@@ -945,47 +1167,45 @@ function paintSash(c, x, y, w, h, col) {
 // i % cols, row floor(i / cols) counted from the top of the texture).
 export function windowAtlas({ seed = 211, cols = 4, rows = 4, cw = 128, ch = 192 } = {}) {
   return cached(`winatlas${seed}${cols}${rows}${cw}${ch}`, () => {
-    const R = rng(seed);
     const W = cols * cw, H = rows * ch;
-    const ca = makeCanvas(W, H), ce = makeCanvas(W, H);
-    const a = ca.getContext('2d'), e = ce.getContext('2d');
-    e.fillStyle = '#000';
-    e.fillRect(0, 0, W, H);
     const types = ['dark', 'warm', 'darkCurtain', 'warmCurtain', 'tv', 'dark', 'warmBlinds', 'darkBlinds',
       'warmLamp', 'dark', 'cool', 'silhouette', 'darkCurtain', 'warmPlant', 'neon', 'warmCurtain'];
     const cells = [];
     for (let i = 0; i < cols * rows; i++) {
       const type = types[i % types.length];
-      const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
-      const lit = !type.startsWith('dark');
-      cells.push({ lit, type });
-      a.save();
-      a.beginPath(); a.rect(x, y, cw, ch); a.clip();
-      paintWindowRoom(a, x, y, cw, ch, type, R);
-      a.restore();
-      if (lit) {
-        e.drawImage(ca, x, y, cw, ch, x, y, cw, ch);
-        a.fillStyle = 'rgba(0,0,0,0.6)';
-        a.fillRect(x, y, cw, ch);
-      }
-      paintSash(a, x, y, cw, ch, '#2e2a26');
-      paintSash(e, x, y, cw, ch, '#000');
+      cells.push({ lit: !type.startsWith('dark'), type });
     }
-    const mk = (cv) => {
-      const t = new THREE.CanvasTexture(cv);
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 8;
-      return t;
-    };
-    return { map: mk(ca), emissiveMap: mk(ce), cols, rows, cells };
+    const recipe = new Recipe(W * H, function* () {
+      const R = rng(seed);
+      const ca = makeCanvas(W, H), ce = makeCanvas(W, H);
+      const a = ca.getContext('2d'), e = ce.getContext('2d');
+      e.fillStyle = '#000';
+      e.fillRect(0, 0, W, H);
+      for (let i = 0; i < cells.length; i++) {
+        const { lit, type } = cells[i];
+        const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+        a.save();
+        a.beginPath(); a.rect(x, y, cw, ch); a.clip();
+        paintWindowRoom(a, x, y, cw, ch, type, R);
+        a.restore();
+        if (lit) {
+          e.drawImage(ca, x, y, cw, ch, x, y, cw, ch);
+          a.fillStyle = 'rgba(0,0,0,0.6)';
+          a.fillRect(x, y, cw, ch);
+        }
+        paintSash(a, x, y, cw, ch, '#2e2a26');
+        paintSash(e, x, y, cw, ch, '#000');
+        yield;
+      }
+      return { map: ca, emissive: ce };
+    });
+    return { map: canvasPart(recipe, 'map', true, false), emissiveMap: canvasPart(recipe, 'emissive', true, false), cols, rows, cells };
   });
 }
 
 // Galvanised chain-link mesh (RGBA, alpha = wire). Tile = `cells` diamonds across.
 export function chainLink({ size = 128, color = '#a4abb2', cells = 4 } = {}) {
-  return cached(`chainlink${size}${color}${cells}`, () => {
-    const cv = makeCanvas(size, size);
-    const c = cv.getContext('2d');
+  const draw = (c) => {
     const s = size / cells;
     const col = new THREE.Color(color);
     const css = (k, a) => `rgba(${(col.r * 255 * k) | 0},${(col.g * 255 * k) | 0},${(col.b * 255 * k) | 0},${a})`;
@@ -1000,12 +1220,8 @@ export function chainLink({ size = 128, color = '#a4abb2', cells = 4 } = {}) {
     };
     pass(size / 22, css(0.55, 1), 0);
     pass(size / 48, css(1.25, 0.9), -size / 160);
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    return { map: t };
-  });
+  };
+  return cached(`chainlink${size}${color}${cells}`, () => ({ map: canvasTexture(size, size, draw, { repeat: true }) }));
 }
 
 // Square ceramic tiles with grout; optional checkerboard with `color2`.

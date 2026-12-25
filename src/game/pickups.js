@@ -25,7 +25,7 @@ function beamMesh(color) {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform vec3 uColor; uniform float uTime; varying vec2 vUv;
-      void main(){ float a = pow(1.0 - vUv.y, 2.2) * (0.5 + 0.5 * sin(vUv.x * 40.0 + uTime * 3.0)) * 0.35;
+      void main(){ float a = pow(max(0.0, 1.0 - vUv.y), 2.2) * (0.5 + 0.5 * sin(vUv.x * 40.0 + uTime * 3.0)) * 0.35;
       gl_FragColor = vec4(uColor * 1.6, a); }`,
   });
   return new THREE.Mesh(beamGeo, mat);

@@ -2,7 +2,7 @@
 // screen effects the game triggers. The passes themselves live in post/ (see post/chain.js).
 import * as THREE from 'three';
 import { settings } from './settings.js';
-import { TIERS, resolveQuality, detectTier, ratioCap } from './quality.js';
+import { TIERS, resolveQuality, autoTier, chosenTier, lowerAutoTier, ratioCap } from './quality.js';
 import { PostChain } from './post/chain.js';
 import { FrameGovernor } from './post/governor.js';
 import { guardContext } from './post/contextloss.js';
@@ -11,6 +11,13 @@ import { SHOCKS } from './post/final.js';
 const clamp01 = (v) => Math.min(1, Math.max(0, v || 0));
 // flash ceiling and pulse depth with "flashes" switched off (photosensitive players)
 const CALM_FLASH = 0.12;
+
+// Opaque draw order: near things first in steps of 8 m, so most of what is hidden is rejected before
+// it is lit; within a step by material, which saves program changes. three's own order puts the
+// material first and shades the city two to three times over.
+const LAYER = 8;
+const nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder
+  || Math.floor(a.z / LAYER) - Math.floor(b.z / LAYER) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
 
 // Looks a level may tune in its `grade` on top of the classic fields.
 const LOOK = { ao: 0.9, dof: 1, shafts: 0.2, streaks: 0.14, halation: 0.35 };
@@ -22,6 +29,7 @@ export class Renderer {
     r.toneMappingExposure = 1.0;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = true;
+    r.setOpaqueSort(nearFirst);
     container.appendChild(r.domElement);
     r.domElement.tabIndex = 0;
     this.gl = r;
@@ -56,7 +64,7 @@ export class Renderer {
     this.measure();
     this.setGrade({ exposure: 1 });
     this.applyQuality();
-    settings.on('quality', (v) => this.applyQuality(v === 'auto' ? detectTier(r.getContext()) : v));
+    settings.on('quality', (v) => this.applyQuality(v === 'auto' ? autoTier(r.getContext()) : v));
     settings.on('flashes', (v) => { this.flashes = v; });
 
     // The container's box is what counts, whatever changed it (window, iOS toolbars, rotation):
@@ -83,13 +91,13 @@ export class Renderer {
 
   /**
    * Applies a quality tier (name, or none for the setting / the detected one) and returns it.
-   * Resolution, MSAA and the post passes change at once. The shadow filter and `quality.shadowSize`,
-   * `lights` etc. are read when a level is built, so those follow on the next load.
+   * Resolution, MSAA and the post passes change at once. What is part of the lit programs or of a
+   * level's resources (shadow filter and size, light count ...) is read when a level is built, so it
+   * follows on the next load: changing it here would compile shaders in the middle of the fight.
    */
   applyQuality(name) {
     const tier = TIERS[name] || resolveQuality(this.gl.getContext());
     this.quality = tier;
-    this.gl.shadowMap.type = tier.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.composer.configure(tier);
     const dpr = window.devicePixelRatio || 1;
     this.maxPixelRatio = ratioCap(tier, this.width, this.height, dpr);
@@ -107,6 +115,16 @@ export class Renderer {
     return tier;
   }
 
+  /**
+   * Called before a level is built: takes the automatic choice one tier down if the last level ran
+   * at the lowest resolution without its optional passes and was still slow. Never during play,
+   * where the new lights and shadows would have to be compiled.
+   */
+  reviewQuality() {
+    if (!this.governor.stuck || chosenTier() || !lowerAutoTier(this.gl.getContext())) return;
+    this.applyQuality();
+  }
+
   /** Caches the CSS size and keeps the camera in step. The canvas stretches by CSS until resize(). */
   measure() {
     const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
@@ -121,7 +139,7 @@ export class Renderer {
 
   fitCamera() {
     const cam = this.camera, a = this.width / this.height;
-    if (cam && cam.isPerspectiveCamera && Math.abs(cam.aspect - a) > 1e-4) {
+    if (cam && cam.isPerspectiveCamera && !(Math.abs(cam.aspect - a) <= 1e-4)) { // NaN counts as wrong too
       cam.aspect = a;
       cam.updateProjectionMatrix();
     }

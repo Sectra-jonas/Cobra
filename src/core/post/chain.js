@@ -8,7 +8,7 @@
 // The scene target follows the dynamic resolution; the canvas, and the bloom and shaft targets
 // with it, keep a fixed size until the window changes.
 import * as THREE from 'three';
-import { target } from './fullscreen.js';
+import { target, compile } from './fullscreen.js';
 import { Bloom } from './bloom.js';
 import { Shafts } from './shafts.js';
 import { AO, DepthOfField } from './depthfx.js';
@@ -136,6 +136,12 @@ export class PostChain {
     u.uBloom.value = this.bloom.mix;
     this.final.render(gl);
     gl.setRenderTarget(null);
+  }
+
+  /** Builds the programs of every tier's passes, so a change of quality in the pause menu has them. */
+  compile() {
+    const passes = [this.ao, this.dof, this.bloom, this.shafts, this.final];
+    return compile(this.gl, new Set(passes.flatMap((p) => Object.values(p)).filter((v) => v?.isMaterial)));
   }
 
   /** Draws every pass of the tier once, so no program is first compiled during play. */
