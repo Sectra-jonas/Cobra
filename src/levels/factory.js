@@ -9,7 +9,10 @@ import { sound } from '../core/sound.js';
 const T1 = 3.2, T2 = 6.4, T3 = 9.6;
 const ARENA = { x0: 199, x1: 241, furnaceX: 239, hookY: 11 };
 
-function ladder(L, x, y0, y1, z = -0.4) {
+// `deck`: x of the catwalk end this ladder serves; a small plate bridges the gap, so stepping
+// off the top is a step and not a leap
+function ladder(L, x, y0, y1, z = -0.4, deck = null) {
+  if (deck !== null) L.block(Math.min(deck, x - 0.42), Math.max(deck, x + 0.42), y1 - 0.07, y1, -0.18, 0.55, 'diamondPlate', { ledge: true });
   if (L.has('makeLadderSteel')) {
     const m = L.prop('makeLadderSteel', { height: y1 - y0 });
     m.position.set(x, y0, z);
@@ -124,7 +127,7 @@ export default {
     if (L.has('makeCrateStack')) L.place('makeCrateStack', 13, 0, 0, { opts: { cols: 3, seed: 3 } });
     else { L.block(11, 13, 0, 1.2, -0.6, 0.6, 'woodWeathered', { solid: true }); L.block(13, 15, 0, 2.4, -0.6, 0.6, 'woodWeathered', { solid: true }); }
     catwalk(L, 18, 30, T1);
-    ladder(L, 30.8, 0, T1);
+    ladder(L, 30.8, 0, T1, -0.4, 30);
     L.burger(24, T1, 'knife');
     if (L.has('makePipes')) L.place('makePipes', 8, 0, -1.6, { opts: { length: 10, count: 4, y: 1.2, walkable: false, seed: 2 } });
     if (L.has('makeControlBooth')) L.place('makeControlBooth', 36, 0, -1.9);
@@ -132,7 +135,7 @@ export default {
     if (L.has('makeWarningLight')) { L.place('makeWarningLight', 10, 0, -0.6, { lightScale: 0.35, opts: { pole: 3.4 } }); L.place('makeWarningLight', 40, 0, -0.6, { lightScale: 0.35, opts: { pole: 3.4 } }); }
     L.door(6);
     L.encounter(16, [{ type: 'axeman', dx: 16 }, { type: 'thug', x: 6, emerge: true, delay: 1.5 }]);
-    L.crate(12); L.drum(25); L.drum(26.4); L.crate(34.5); L.crate(21, T1);
+    L.crate(9.6); L.drum(25); L.drum(26.4); L.crate(34.5); L.crate(21, T1);
 
     // ---------------------------------------------------------- 2. conveyor line (40–90)
     L.checkpoint(42);
@@ -146,8 +149,8 @@ export default {
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 60.5, 0, -5.2, { colliders: false, opts: { width: 6, depth: 2.5 } });
     catwalk(L, 45, 59, T2);
     catwalk(L, 61, 76, T2);
-    ladder(L, 44.4, 0, T2);
-    ladder(L, 76.8, T1 - T1, T2);
+    ladder(L, 44.4, 0, T2, -0.4, 45);
+    ladder(L, 76.8, T1 - T1, T2, -0.4, 76);
     L.burger(69, T2, 'pistol');
     L.light(60, 2.2, 1.5, '#ff6a18', 90, 12, { flicker: 0.1 });
     L.encounter(46, [{ type: 'bomber', x: 66, y: T2 + 0.05 }, { type: 'knifer', dx: 18, delay: 0.8 }]);
@@ -166,10 +169,10 @@ export default {
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 127, 0, 0, { opts: { width: 6, depth: 3 } });
     else L.world.addHazard(124, 130, -1, 0.6, 'molten');
     catwalk(L, 122, 133, T1);
-    ladder(L, 133.6, 0, T1);
+    ladder(L, 133.6, 0, T1, -0.4, 133);
     L.ingrid(127, T1);
     // first locked fight: shift change in the furnace hall
-    L.drum(86); L.crate(90); L.drum(98.5); L.crate(103); L.drum(109.5); L.drum(110.9);
+    L.drum(86); L.crate(90); L.drum(98.5); L.crate(103); L.drum(107.4); L.drum(108.6);
     L.encounter(100, [
       { type: 'axeman', dx: 13 }, { type: 'axeman', dx: -13, delay: 0.7 },
       { type: 'knifer', dx: 13, wave: 2 }, { type: 'thug', dx: -13, elite: true, delay: 0.9, wave: 2 },
@@ -180,13 +183,13 @@ export default {
     // ---------------------------------------------------------- 4. crane bay (140–196)
     L.checkpoint(138);
     catwalk(L, 140, 156, T2);
-    ladder(L, 139.4, 0, T2);
+    ladder(L, 139.4, 0, T2, -0.4, 140);
     if (L.has('makeGantryCrane')) L.place('makeGantryCrane', 152, 0, -0.2, { opts: { span: 22, y: T3, hookY: 4, trolleyX: 4 } });
     else L.block(141, 163, T3 - 0.8, T3, -0.4, 0.4, 'safetyYellow', { ledge: true });
     ladder(L, 155.4, T2, T3);
     L.burger(146, T3, 'pill');
     catwalk(L, 158, 170, T1);
-    ladder(L, 170.6, 0, T1);
+    ladder(L, 170.6, 0, T1, -0.4, 170);
     if (L.has('makePipes')) L.place('makePipes', 168, 0, -1.6, { opts: { length: 14, count: 5, y: 1.0, walkable: false, seed: 7 } });
     if (L.has('makeCrateStack')) { L.place('makeCrateStack', 175, 0, 0, { opts: { cols: 2, seed: 8 } }); L.place('makeCrateStack', 180, 0, 0, { opts: { cols: 3, seed: 11, drums: false } }); }
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 186.3, 0, 0, { opts: { width: 4.4, depth: 3 } });
@@ -194,13 +197,13 @@ export default {
     if (L.has('makeControlBooth')) L.place('makeControlBooth', 192, 0, -1.9);
     L.ingrid(176, 0);
     if (L.has('makeWarningLight')) { L.place('makeWarningLight', 160, 0, -0.6, { lightScale: 0.35, opts: { pole: 3.6 } }); L.place('makeWarningLight', 194, 0, -0.6, { lightScale: 0.35, opts: { pole: 4, color: '#ff2a1a' } }); }
-    L.crate(116); L.drum(136.6); L.drum(146.5); L.crate(150.5); L.drum(158.5); L.crate(149, T2); L.crate(164, T1);
+    L.crate(118.2); L.drum(136.6); L.drum(146.5); L.crate(150.5); L.drum(158.5); L.crate(149, T2); L.crate(164, T1);
     // second locked fight, under the crane
     L.encounter(150, [
       { type: 'axeman', dx: 13 }, { type: 'gunner', x: 146, y: T2 + 0.05, delay: 1 },
       { type: 'grabber', dx: -13, wave: 2 }, { type: 'thug', dx: 13, delay: 0.6, wave: 2 }, { type: 'gunner', dx: 13, elite: true, delay: 1.6, wave: 2 },
     ], { lock: 12.5, banner: 'UNDER THE CRANE', sub: 'Watch the catwalk above you' });
-    L.drum(174.5); L.crate(179); L.crate(191.5); L.drum(193);
+    L.drum(176); L.crate(180.8); L.crate(191.5); L.drum(193);
     L.encounter(178, [
       { type: 'thug', dx: -12 }, { type: 'axeman', dx: -13, delay: 0.7 }, { type: 'knifer', dx: -12, delay: 1.5 },
       { type: 'axeman', dx: -13, elite: true, wave: 2 }, { type: 'bazooka', x: 168, y: T1 + 0.05, delay: 1, wave: 2 }, { type: 'thug', dx: -13, delay: 1.6, wave: 2 },
@@ -230,9 +233,9 @@ export default {
 
     // ---------------------------------------------------------- arena: the pour floor
     catwalk(L, 200, 209, T1);
-    ladder(L, 209.6, 0, T1);
+    ladder(L, 209.6, 0, T1, -0.4, 209);
     catwalk(L, 221, 231, T1);
-    ladder(L, 220.4, 0, T1);
+    ladder(L, 220.4, 0, T1, -0.4, 221);
     if (L.has('makeFurnace')) L.place('makeFurnace', ARENA.furnaceX + 2, 0, -3.1, { opts: { width: 10, height: 14, ladder: false } });
     if (L.has('makeHookConveyor')) L.place('makeHookConveyor', 220, 0, -0.4, { opts: { length: 36, count: 8, y: 13.5, chain: 2.6, speed: 1.2 } });
     if (L.has('makeWarningLight')) { L.place('makeWarningLight', 203, 0, -0.6, { lightScale: 0.35, opts: { pole: 5 } }); L.place('makeWarningLight', 228, 0, -0.6, { lightScale: 0.35, opts: { pole: 5, color: '#ff2a1a' } }); }

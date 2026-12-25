@@ -15,12 +15,13 @@ import { moveBody } from './physics.js';
 import { ballistic } from './nav.js';
 import { sound } from '../core/sound.js';
 
-const MAX_HP = 1400;
+const MAX_HP = 2800;
 // cultists answering his blade clang, in spawn order (the level pre-builds their rigs)
 export const SUMMONS = ['axeman', 'knifer', 'axeman', 'gunner', 'thug'];
 const WAVES = [[0, 1], [2, 3, 4]];     // who comes at the second and the third phase
 export const PHASES = [0.62, 0.3];
 
+const RAPID = 0.5;       // a steady stream of bullets would end the fight in seconds
 const OPEN_MULT = 1.4, STAGGER_MULT = 1.8, POISE = 170;
 const _q = emptyPose();
 const ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
@@ -74,9 +75,11 @@ export class Boss {
       return;
     }
     const mult = this.state === 'stagger' ? STAGGER_MULT : this.state === 'open' ? OPEN_MULT : 1;
-    const real = dmg * mult * 0.85;
-    this.hp -= real;
-    this.recent += dmg;
+    const real = dmg * mult * 0.85 * (kind === 'bullet' ? RAPID : 1);
+    // no blow, however big, skips a phase
+    const floor = this.phase < 3 ? PHASES[this.phase - 1] * this.maxHp - 1 : -1;
+    this.hp = Math.max(floor, this.hp - real);
+    this.recent += real;
     this.rig.flash(0.08);
     this.rig.impulse('spineX', kind === 'melee' ? -4 : -1.5);
     this.rig.impulse('headX', -3);
@@ -263,7 +266,10 @@ export class Boss {
           if (!this.struck) this.struck = this.strike(26, 0.8, 1.22, 1.6, 0.6);
         } else {
           b.vx *= Math.pow(0.0006, dt);
-          if (this.phase === 3 && !this.again && Math.random() < 0.5) { this.again = true; this.setState('lunge'); } else if (this.stateT > w + 0.62) { this.again = false; this.open(1.05); }
+          if (this.stateT > w + 0.62) {
+            // in the last phase he may turn round and come back once
+            if (this.phase === 3 && !this.again && Math.random() < 0.5) { this.again = true; this.setState('lunge'); } else { this.again = false; this.open(1.05); }
+          }
         }
         break;
       }
@@ -342,7 +348,7 @@ export class Boss {
           const v = Math.sign(dx) * 5.6;
           b.vx += (v - b.vx) * Math.min(1, dt * 2.6);       // heavy: overshoots when rolled past
           this.hitT -= dt;
-          if (this.hitT <= 0 && this.strike(19, 1.75, 0.5, 2, 1.75)) { this.hitT = 1; g.particles.sparks(P.x, P.y + 1.2, 0.2, 8); }
+          if (this.hitT <= 0 && this.strike(19, 1.75, 0.5, 1.5, 1.75)) { this.hitT = 1; g.particles.sparks(P.x, P.y + 1.2, 0.2, 8); }
           if (Math.random() < 0.5) g.particles.sparks(b.x + Math.sin(this.yaw) * 1.3, b.y + 1.3, Math.cos(this.yaw) * 0.6, 1, 0, [6, 2, 0.8]);
           if (Math.random() < 0.3) g.particles.dust(b.x, b.y, 0, 1, [0.5, 0.35, 0.25]);
           if (Math.floor(u / 0.33) !== this.stepN) { this.stepN = Math.floor(u / 0.33); sound.sfx('whoosh', { x: b.x, volume: 0.6, pitch: 0.8 }); }

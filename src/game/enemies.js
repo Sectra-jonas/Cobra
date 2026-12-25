@@ -555,7 +555,9 @@ export class Enemy {
     if (this.hop) {
       if (b.onGround && this.hop.t > 0.05) { this.hop = null; this.link = null; } else {
         this.hop.t += dt;
-        if (this.stun <= 0) b.vx = this.hop.vx;
+        // steers for the landing spot: a rim brushed on the way up costs time, not the jump
+        const h = this.hop;
+        if (this.stun <= 0) b.vx = Math.max(-11, Math.min(11, (h.tx - b.x) / Math.max(0.06, h.T - h.t)));
       }
     } else if (this.attack) {
       // steps are driven by the attack itself
@@ -586,7 +588,7 @@ export class Enemy {
   safeAhead(dir) {
     const W = this.game.world, b = this.body, x = b.x + Math.sign(dir) * 0.75;
     const gy = W.groundAt(x, b.y + 0.4);
-    return b.y - gy < 0.65 && !W.hazardAt(x, b.y - 0.1, 0.4, 1);
+    return b.y - gy < 1.35 && !W.hazardAt(x, Math.min(b.y - 0.1, gy), 0.4, 1);
   }
 
   // Not getting anywhere: hop whatever is in the way, then try another route, finally give up
@@ -604,11 +606,11 @@ export class Enemy {
     if (this.lostT > 5 && !this.onScreen(-1)) { this.lostT = 0; g.relocate?.(this); }
   }
 
-  jump(dx, dy) {
-    const b = this.body, k = ballistic(dx, dy);
+  jump(dx, dy, over) {
+    const b = this.body, k = ballistic(dx, dy, over);
     b.vy = k.vy;
     b.onGround = false;
-    this.hop = { vx: k.vx, t: 0 };
+    this.hop = { tx: b.x + dx, T: k.T, t: 0 };
     if (Math.abs(dx) > 0.3) this.facing = Math.sign(dx);
     sound.sfx('jump', { x: b.x, volume: 0.35, pitch: 0.85 });
   }
@@ -645,7 +647,7 @@ export class Enemy {
         return 0;
       case 'drop': if (!dropThrough(b)) this.ban = l; this.link = null; return 0;
       case 'hop': this.jump(0, l.dy); return 0;
-      case 'leap': this.jump(l.tx - b.x, l.dy); return 0;
+      case 'leap': this.jump(l.tx - b.x, l.dy, l.over); return 0;
       case 'off': return l.dir;
       default: return Math.sign((l.tx ?? gx) - b.x) || 1;
     }
@@ -693,7 +695,7 @@ export class Enemy {
     if (!level && hero) {
       // shooters use a perch for a while, then come down to him: nobody has to be hunted for
       this.perchT = (this.perchT || 0) + dt;
-      const mayStay = ranged && this.cfg.behavior !== 'thrower' && adx < this.cfg.range[1] && this.perchT < (g.lock ? 11 : 20);
+      const mayStay = ranged && this.cfg.behavior !== 'thrower' && adx < this.cfg.range[1] && see && this.perchT < (g.lock ? 11 : 20) && (this.blindT || 0) < 2.5;
       if (!mayStay) {
         const goal = g.nav.at(P.x, P.y);
         const w = b.onGround ? this.travel(dt, goal, P.x) : 0;
@@ -713,11 +715,11 @@ export class Enemy {
     }
     this.canJeer = false;
     // on his level but with something in between (a car, a crate, a pool): over it, not into it
-    if (level && hero && b.onGround && !ranged && !this.pram && adx > (this.token ? 1.3 : this.slot + 0.4)) {
+    if (level && hero && b.onGround && !this.pram && adx > (ranged ? (see ? this.cfg.range[1] : 3) : this.token ? 1.3 : this.slot + 0.4)) {
       const goal = g.nav.at(P.x, P.y), here = g.nav.at(b.x, b.y);
       if (goal && here && goal !== here) {
         const w = this.travel(dt, goal, P.x);
-        if (w !== null) { if (this.cool <= 0 && this.react <= 0 && see && adx < 9) { this.wants = !this.token; this.waitT += dt; } return w; }
+        if (w !== null) { if (this.cool <= 0 && this.react <= 0 && see && adx < 9) { this.wants = !this.token && !ranged; this.waitT += dt; } return w; }
       }
     }
 
@@ -774,6 +776,7 @@ export class Enemy {
     const steep = Math.abs(Math.atan2(dy, adx));
     const canAim = kind === 'thrower' ? level : kind === 'shooter' ? steep < 0.62 : kind === 'bazooka' ? steep < 1 : true;
     const los = canAim && adx > 2 && adx <= rmax + 1 && (kind === 'bomber' || !g.world.blocked(b.x, b.y + 1.42, P.x, P.y + 1.1));
+    this.blindT = los || level || !see ? 0 : (this.blindT || 0) + dt;    // a perch without a view is no perch
     if (adx < 2 && level && (kind === 'thrower' || kind === 'bomber')) {
       // too close to throw: one stab or shove, then away
       if (this.token) { if (adx < ATTACKS.stab.from) { this.facing = Math.sign(dx) || this.facing; this.startAttack('stab'); return 0; } return -side * 0.8; }
@@ -784,7 +787,7 @@ export class Enemy {
       this.waitT += dt;
     }
     // keeps its distance; backs off when crowded, closes in when out of reach or blind
-    if (adx > rmax || (!los && !level && adx > rmin)) return -side * 0.9;
+    if (adx > rmax || !see || (!los && !level && adx > rmin)) return -side * 0.9;
     if (!los && level && adx > 2.5) return -side * 0.6;
     if (adx < rmin) return this.safeAhead(side) && this.wallT <= 0 ? side * (adx < 3 ? 1 : 0.65) : 0;
     const drift = Math.sin(this.t * 0.5 + this.phase * 2);

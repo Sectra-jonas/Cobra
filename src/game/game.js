@@ -629,7 +629,7 @@ export class Game {
 
   updateWaves() {
     for (const enc of this.builder.encounters) {
-      if (!enc.done || enc.wave >= enc.lastWave || this.time < enc.waveEnd || !this.player.alive) continue;
+      if (!enc.done || !enc.spawned || enc.wave >= enc.lastWave || this.time < enc.waveEnd || !this.player.alive) continue;
       if (enc.spawned.reduce((n, e) => n + (e.alive ? 1 : 0), 0) <= 1) this.nextWave(enc);
     }
   }
@@ -654,6 +654,9 @@ export class Game {
   // they step out of the dark behind the lane (upper tiers) or walk in from the edge instead.
   spawnFor(s, enc) {
     let x = s.x ?? enc.x + (s.dx || 0), y = s.y ?? 0.05;
+    // on top of whatever stands at that spot, never inside it
+    const top = this.world.groundAt(x, y + 2.4);
+    if (isFinite(top) && top > y) y = top + 0.05;
     const opts = { emerge: s.emerge, facing: s.facing, elite: s.elite };
     const seen = Math.abs(x - this.camRig.focus.x) < this.camRig.visibleHalfWidth() + 0.7;
     if (s.type === 'biker' && !s.emerge) {

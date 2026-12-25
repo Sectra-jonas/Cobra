@@ -99,7 +99,12 @@ export class Nav {
           const x = right ? a.x1 - 0.1 : a.x0 + 0.1, tx = right ? Math.min(b.x0 + 0.4, (b.x0 + b.x1) / 2) : Math.max(b.x1 - 0.4, (b.x0 + b.x1) / 2);
           // nothing solid in the flight path, and a real gap (not a stretch with floor to walk on)
           const mid = (x + tx) / 2, top = Math.max(a.y, b.y);
-          if (clear(mid, top + 0.5, top + 2) && Math.abs(tx - x) < 6.6) add(a, b, 'leap', x, tx, 1.6 + gap * 0.25);
+          if (clear(mid, top + 0.5, top + 2) && Math.abs(tx - x) < 6.6) {
+            // high enough for the rims on either side
+            let rim = top;
+            for (const s of W.solids) if (s.x1 > Math.min(x, tx) && s.x0 < Math.max(x, tx) && s.y1 > rim && s.y1 < top + 2) rim = s.y1;
+            add(a, b, 'leap', x, tx, 1.6 + gap * 0.25, { over: 0.7 + (rim - top) });
+          }
         }
       }
       if (a.drop && a.y > 0.4) {
