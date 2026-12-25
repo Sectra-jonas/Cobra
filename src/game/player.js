@@ -133,6 +133,7 @@ export class Player {
     this.manual = null;
     this.target = null;
     this.cock = -1;             // s the grenade button has been held, -1 when it is not
+    this.throwAim.t = -9;       // the clock below starts again
     this.lift = 0;              // visual offset easing out a ledge snap
     this.guard = 0;
     this.deadT = 0;
