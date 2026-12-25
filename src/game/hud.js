@@ -323,9 +323,10 @@ export class HUD {
     this.scoreT = 0;
     this.bannerT = 0;
     this.toastT = 0;
-    this.tipHold = 0;                // while > 0 a tip is being read and status lines wait
-    this.queued = null;
+    this.hold = 0;                   // while > 0 the line on screen is being read and others wait
+    this.queue = [];                 // those others: [text, time]
     this.noteT = 0;
+    this.tipText = null;
     this.rageMax = 1;
     this.arrowKinds = {};
     this.arrowPos = {};
@@ -360,7 +361,10 @@ export class HUD {
     this.pop = 0;
 
     layout.onChange((l) => this.resize(l));
-    input.onDevice?.(() => this.keys());
+    input.onDevice?.(() => {
+      this.keys();
+      if (this.toastT > 0 && this.tipText) n.toast.innerHTML = this.caps(this.tipText()); // the keys of the one just picked up
+    });
     this.keys();
   }
 
@@ -373,8 +377,8 @@ export class HUD {
     this.cine(false);
     this.dim(false);
     this.n.toast.classList.remove('on');
-    this.toastT = this.tipHold = 0;
-    this.queued = null;
+    this.toastT = this.hold = 0;
+    this.queue.length = 0;
   }
 
   /** While a scene plays inside the level only banners show. */
@@ -388,7 +392,8 @@ export class HUD {
     const port = l.kind === 'port', phone = port || l.kind === 'land';
     const t = l.top + (port ? 96 : phone ? 60 : 122 * l.u) + 34;
     const m = 42 * Math.max(1, l.u);
-    const e = this.edge = { l: l.left + m, r: l.right + m, t, tb: port ? l.top + 172 : t, b: 110 * l.u }; // tb: under a boss's bar
+    const tight = document.documentElement.classList.contains('ui-tight');
+    const e = this.edge = { l: l.left + m, r: l.right + m, t, tb: port ? l.top + 172 : tight ? l.top + 155 * l.u + 32 : t, b: 110 * l.u }; // tb: under a boss's bar
     if (l.touch) {
       const box = l.thumbs;
       e.b = Math.min(Math.max(port ? l.h * 0.38 + 32 : 0, (box ? box.h : 240 + l.bottom) + 28), l.h - t - 8);
@@ -476,8 +481,10 @@ export class HUD {
     this.styleRank(s);
 
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) n.banner.classList.remove('on'); }
-    if (this.tipHold > 0 && (this.tipHold -= dt) <= 0 && this.queued) { const [text, time] = this.queued; this.queued = null; this.toast(text, time); }
-    if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) n.toast.classList.remove('on'); }
+    if (!this.scene) { // out of sight in a scene: nothing runs out there
+      if (this.hold > 0 && (this.hold -= dt) <= 0 && this.queue.length) this.toast(...this.queue.shift());
+      if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) n.toast.classList.remove('on'); }
+    }
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) n.note.classList.remove('on'); }
   }
 
@@ -652,17 +659,22 @@ export class HUD {
   }
 
   /**
-   * One line of news. A tip (`tip`: true) may name controls in brackets, 'HOLD [SPACE]', which
-   * are drawn as keycaps; it gets time to be read, and the latest status line waits for it. One
-   * that it cuts short comes back afterwards.
+   * One line of news. A tip (`tip`: true, or the function that words it) may name controls in
+   * brackets, 'HOLD [SPACE]', which are drawn as keycaps. Every line gets time to be read, a tip
+   * more of it, and what arrives meanwhile waits its turn. A line that a tip cuts short comes back
+   * afterwards.
    */
   toast(text, time = 2, tip = false) {
-    if (!tip && this.tipHold > 0) { this.queued = [text, time]; return; }
     const box = this.n.toast;
-    if (tip && this.toastT > 0.6 && !box.classList.contains('tip')) this.queued = [box.textContent, Math.max(1.2, this.toastT)];
-    this.tipHold = tip ? Math.min(2.4, time) : 0;
+    if (!tip && this.hold > 0) {
+      if (this.queue.length < 3 && !this.queue.some((q) => q[0] === text)) this.queue.push([text, time]);
+      return;
+    }
+    if (tip && this.toastT > 0.6 && !box.classList.contains('tip')) this.queue.unshift([box.textContent, Math.max(1.2, this.toastT)]);
+    this.hold = Math.min(tip ? 2.4 : 1, time);
+    this.tipText = typeof tip === 'function' ? tip : null;
     if (tip) { box.innerHTML = this.caps(text); text = text.replace(/[[\]]/g, ''); } else box.textContent = text;
-    box.classList.toggle('tip', tip);
+    box.classList.toggle('tip', !!tip);
     box.classList.add('on');
     this.toastT = time;
     this.n.note.classList.remove('on');

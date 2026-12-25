@@ -44,12 +44,10 @@ let reveal = false;                            // fading back in behind a card
 // Modules the game can do without: a failed download must not cost the player the game.
 const optional = (p) => import(p).catch((e) => { console.warn('[cobra] running without', p, e.message); return null; });
 
+// All of them or none: with one missing the game would start in the wrong place.
 async function loadLevels() {
-  const list = [];
-  for (const p of ['./levels/city.js', './levels/rural.js', './levels/factory.js']) {
-    try { list.push((await import(p)).default); } catch (e) { console.warn('[cobra] level missing', p, e.message); }
-  }
-  return list;
+  const list = await Promise.all(['./levels/city.js', './levels/rural.js', './levels/factory.js'].map((p) => import(p)));
+  return list.map((m) => m.default);
 }
 
 const unlockAudio = () => { sound.unlock(); };
@@ -218,7 +216,7 @@ function victory(stats) {
 async function start() {
   setBoot(0.1);
   const [list, platform, touchModule] = await Promise.all([q.get('level') === 'test' ? [testLevel] : loadLevels(), optional('./core/platform.js'), optional('./core/touch.js')]);
-  levels = list.length ? list : [testLevel];
+  levels = list;
   touch = touchModule?.touch || null;
   if (touch) { touch.onLayout = (box) => layout.setThumbs(box); if (touch.box) layout.setThumbs(touch.box); }
   wirePlatform(platform);
@@ -235,6 +233,8 @@ async function start() {
   wireGame();
   game.newGame(q.get('difficulty') || menus.difficulty);
   setBoot(0.5);
+  await game.propsPromise;
+  window.bootLoaded?.();
 
   const direct = q.has('level');
   await game.loadLevel(direct ? (q.get('level') === 'test' ? 0 : Math.min(parseInt(q.get('level'), 10) || 0, levels.length - 1)) : 0);

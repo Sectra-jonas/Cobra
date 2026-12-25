@@ -212,7 +212,8 @@ class Input {
       const [lx, ly] = deadzone(p.axes[0] || 0, p.axes[1] || 0);
       const [rx, ry] = deadzone(p.axes[2] || 0, p.axes[3] || 0, 0.3);
       const any = p.buttons.some((b) => b.pressed) || Math.hypot(lx, ly) > 0.3 || Math.hypot(rx, ry) > 0.3;
-      if (any || !this.pad) this.pad = p;
+      if (any) this.padUsed = p.index;
+      if (!this.pad || p.index === this.padUsed) this.pad = p; // with two connected, the one last used
       if (any) this.setDevice('gamepad'); // after the pad is known: prompts repaint with its signs
       for (const a in PADMAP) if (PADMAP[a].some((i) => p.buttons[i] && p.buttons[i].pressed)) s[a] = true;
       if (Math.abs(lx) > Math.abs(mx)) mx = lx;

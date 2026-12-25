@@ -9,14 +9,7 @@ const PROP_MODULES = ['../props/city.js', '../props/vehicles.js', '../props/rura
 
 export async function loadProps() {
   const all = {};
-  await Promise.all(PROP_MODULES.map(async (p) => {
-    try {
-      const m = await import(p);
-      Object.assign(all, m);
-    } catch (e) {
-      console.warn('[cobra] prop module unavailable', p, e.message);
-    }
-  }));
+  for (const m of await Promise.all(PROP_MODULES.map((p) => import(p)))) Object.assign(all, m);
   return all;
 }
 

@@ -1010,7 +1010,7 @@ export class Game {
       if (this.tipGap <= 0 && !this.lock && P.control && P.alive) {
         const busy = this.hud.toastT > 0;
         const i = this.tips.findIndex((t) => (t.now || !busy) && this.tipT > t.at && (!t.when || t.when()));
-        if (i >= 0) { const [t] = this.tips.splice(i, 1); this.hud.toast(t.text(), t.dur || 3.2, true); this.tipGap = (t.dur || 3.2) + 1; }
+        if (i >= 0) { const [t] = this.tips.splice(i, 1); this.hud.toast(t.text(), t.dur || 3.2, t.text); this.tipGap = (t.dur || 3.2) + 1; }
       }
     }
     // pull the camera back a touch when a crowd is on screen
@@ -1200,7 +1200,6 @@ export class Game {
     if (this.state === 'play') {
       this.state = 'paused';
       if (this.player.cock >= 0) this.player.cancelAction(); // pausing lets go of every button: not a throw
-      this.hud.$?.('h-banner')?.classList.remove('on');
       this.hud.dim(true);
       sound.setMuffle(0.85);
       sound.sfx('pause');
