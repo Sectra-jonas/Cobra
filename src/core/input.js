@@ -73,6 +73,7 @@ class Input {
     this.pad = null;
     this.padAim = { x: 0, y: 0 };
     this.mouse = { x: 0, y: 0, t: -1e9, armed: false }; // armed: he fights with it, so the aim stays on the cursor
+    this.sight = false;               // the mouse pointer is drawn as a sight, see index.html
     this.stickDirs = { left: false, right: false, up: false, down: false };
     this.mode = 'menu';               // 'game' | 'menu' | 'cine': see setMode
     this.modeT = performance.now() / 1000;
@@ -251,6 +252,13 @@ class Input {
     this.latched.clear();
     this.touchLatched.clear();
     this.repressed.clear();
+    const sight = this.mode === 'game' && this.mouseAims;
+    if (sight !== this.sight) { this.sight = sight; document.body.classList.toggle('sight', sight); }
+  }
+
+  /** True while shots follow the mouse pointer. */
+  get mouseAims() {
+    return this.device === 'keyboard' && (this.mouse.armed || this.keys.has('Mouse0') || performance.now() / 1000 - this.mouse.t < MOUSE_AIM_TIME);
   }
 
   down(a) { return !!this.cur.get(a); }
@@ -268,8 +276,7 @@ class Input {
     if (this.touchAim) return { x: this.touchAim.x, y: this.touchAim.y, source: 'touch' };
     const m = Math.hypot(this.padAim.x, this.padAim.y);
     if (m > 0.35) return { x: this.padAim.x / m, y: this.padAim.y / m, source: 'stick' };
-    const live = this.mouse.armed || this.keys.has('Mouse0') || performance.now() / 1000 - this.mouse.t < MOUSE_AIM_TIME;
-    if (this.device !== 'keyboard' || !live) return null;
+    if (!this.mouseAims) return null;
     const dx = this.mouse.x - sx, dy = sy - this.mouse.y, d = Math.hypot(dx, dy);
     return d > 24 ? { x: dx / d, y: dy / d, source: 'mouse' } : null;
   }
