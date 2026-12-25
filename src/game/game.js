@@ -1186,7 +1186,6 @@ export class Game {
     if (this.state === 'play') {
       this.state = 'paused';
       if (this.player.cock >= 0) this.player.cancelAction(); // pausing lets go of every button: not a throw
-      this.hud.$?.('h-banner')?.classList.remove('on');
       this.hud.dim(true);
       sound.setMuffle(0.85);
       sound.sfx('pause');
