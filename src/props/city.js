@@ -2122,8 +2122,8 @@ export function makeBillboard(opts = {}) {
   const beam = beamMat('#ffe6b8', 0.045);
   for (let i = 0; i < nl; i++) {
     const x = -W / 2 + (W * (i + 0.5)) / nl;
-    const lp = v3(x, cy + 1.3, zf + 0.5);
-    k.bar(iron, v3(x, cy + 1.0, zf), lp, 0.018, 0.018, { round: true });
+    const lp = v3(x, cy - 0.25, zf + 0.5); // slung under the deck edge, clear of whoever walks up there
+    k.bar(iron, v3(x, cy - 0.05, zf), lp, 0.018, 0.018, { round: true });
     const tgt = v3(x, pb + PH * 0.55, pz);
     const dir = tgt.clone().sub(lp).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(_up, dir);
