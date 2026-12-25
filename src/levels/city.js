@@ -187,7 +187,7 @@ function neonSign(L, text, x, y, z, color, h = 1.2, vertical = false, flicker = 
 export default {
   id: 'city',
   name: 'LEVEL 1 — THE CITY',
-  subtitle: 'FIND FOUR BURGERS AND INGRID · TAKE DOWN 25 OF THE GANG',
+  subtitle: 'GET 4 BURGERS, INGRID AND 25 OF THE GANG',
   location: 'LOS ANGELES · 11:47 PM',
   locationSub: 'NIGHT SLASHER VICTIMS: 16',
   hudName: 'L1 · THE CITY',
