@@ -270,7 +270,7 @@ export default {
     // lane markings (wet paint)
     // worn: fresh paint would be the brightest thing in the lower half of the frame
     const lineMat = new THREE.MeshStandardMaterial({ color: '#6e5718', roughness: 0.5 });
-    const dashMat = new THREE.MeshStandardMaterial({ color: '#5a5e68', roughness: 0.5 });
+    const dashMat = new THREE.MeshStandardMaterial({ color: '#38352f', roughness: 0.95 });
     for (const zz of [7.8, 8.05]) {
       const ln = new THREE.Mesh(new THREE.PlaneGeometry(420, 0.12), lineMat);
       ln.rotation.x = -Math.PI / 2;
