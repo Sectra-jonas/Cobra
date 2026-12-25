@@ -413,12 +413,14 @@ export class Game {
     for (const p of this.prams) p.remove();
     for (const p of this.pickups) if (!p.taken) p.dispose();
     this.enemies = []; this.prams = []; this.pickups = [];
-    this.scene.traverse((o) => {
+    const free = (o) => {
       if (o.isMesh || o.isPoints) {
         if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.();
       }
       if (o.isInstancedMesh) o.dispose(); // its instance buffers
-    });
+    };
+    this.scene.traverse(free);
+    for (const car of this.traffic?.pool || []) car.traverse(free); // most wait outside the scene
     // render targets are not reachable from the scene graph
     this.wet?.rt.dispose();
     this.sun?.dispose(); // the shadow map
