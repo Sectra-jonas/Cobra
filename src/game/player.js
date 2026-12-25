@@ -1322,7 +1322,7 @@ export class Player {
     const a = this.action = {
       type: 'finisher', t: 0, dur: FINISH.dur, lockFacing: true, dir, hitDone: false,
       drive: (dt) => {
-        if (a.t < 0.15 && g.world.groundAt(b.x + dir * 0.45, b.y + 0.1) > b.y - 0.6) b.vx = dir * go / 0.15;
+        if (a.t < 0.15 && g.world.groundAt(b.x + dir * 0.45, b.y + 0.1) > b.y - 0.6 && !g.world.hazardAt(b.x + dir * 0.45, b.y - 0.3, 0.5, 0.5)) b.vx = dir * go / 0.15;
         else b.vx = approach(b.vx, 0, 80 * dt);
       },
       run: () => {
