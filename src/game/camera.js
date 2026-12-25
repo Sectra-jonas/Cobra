@@ -78,7 +78,7 @@ export class CameraRig {
     this.dist = f.dist;
     this.baseFov = f.fov;
     // how far from the middle he may get, in half-widths (a phone on its side: clear of the thumbs)
-    this.keepIn = phone && a > 1.1 ? 0.42 : touch ? 0.56 : 0.74;
+    this.keepIn = phone && a > 1.1 ? 0.38 : touch ? 0.56 : 0.74;
     // lens shift that puts the ground line at the wanted height
     const halfH = Math.tan(degToRad(f.fov / 2)) * f.dist;
     this.shift = 0.5 + 0.5 * this.lookY / halfH - f.ground;

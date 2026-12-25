@@ -594,8 +594,9 @@ export class Director {
         if (P.rig.matchTip) { P.rig.matchTip.material.emissiveIntensity = 8; setTimeout(() => { if (P.rig.matchTip) P.rig.matchTip.material.emissiveIntensity = 0.5; }, 900); }
       }
       if (t > 21.3 && !this.flags.cock) { this.flags.cock = true; sound.sfx('gunCock'); }
-      if (t > 21.8 && !this.flags.laser) { this.flags.laser = true; sound.sfx('laserOn'); }
-      this.aimBeam(t > 21.8, camPos);
+      // not before the gun is up: while it is still coming round, the line would hang in the air beside it
+      if (t > 22.05 && !this.flags.laser) { this.flags.laser = true; sound.sfx('laserOn'); }
+      this.aimBeam(t > 22.05, camPos);
     }
     // --- shot 5: red dot on the lens (23.6 - 24.5)
     else if (t >= 23.0 && t < 23.85) {
