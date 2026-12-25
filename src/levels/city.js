@@ -394,7 +394,7 @@ export default {
     fireEscape(L, 46, 3, 6);
     // alley
     simpleProp(L, 'makeChainLinkFence', 55, 0, -4.5, { width: 6, height: 3.4 });
-    simpleProp(L, 'makeDumpster', 54.2, 0, -0.4);
+    simpleProp(L, 'makeDumpster', 54.2, 0, -0.75);
     simpleProp(L, 'makeTrashCan', 56.6, 0, -0.9);
     simpleProp(L, 'makeGraffitiWall', 55, 0, -8, { width: 6, height: 6 });
     L.emitter('steam', 55.5, 0.2, -2.5, 2);
@@ -431,7 +431,7 @@ export default {
     simpleProp(L, 'makeChainLinkFence', 103, 0, -2.2, { width: 12, height: 3.2 });
     simpleProp(L, 'makeChainLinkFence', 116, 0, -2.2, { width: 12, height: 3.2 });
     simpleProp(L, 'makeGraffitiWall', 110, 0, -6, { width: 26, height: 4.5 });
-    if (L.has('makePoliceCar')) L.place('makePoliceCar', 103, 0, CARS, { opts: { seed: 2 }, static: false });
+    if (L.has('makePoliceCar')) L.place('makePoliceCar', 103, 0, CARS, { opts: { seed: 2 }, lightScale: 0.35, static: false }); // full beam would bleach whoever stands in it
     if (L.has('makeSedan80s')) L.place('makeSedan80s', 111, 0, CARS, { opts: { seed: 5 } });
     if (L.has('makeGangVan')) { const van = L.place('makeGangVan', 120, 0, CARS, { opts: { seed: 3 } }); van.userData.setDoor?.(0.85); }
     L.door(120.5);
@@ -440,7 +440,7 @@ export default {
     for (const x of [107, 114.5, 122.5]) L.light(x, 3.4, 1.9, '#9fc0ff', 24, 9); // the lot's floodlights
     simpleProp(L, 'makeBarrel', 107, 0, -1.6);
     simpleProp(L, 'makePowerBox', 124.5, 0, -1.8);
-    L.emitter('steam', 108, 0, 4, 2);
+    L.emitter('steam', 108, 0, -1.9, 2); // behind the fight, not over it
     L.ingrid(118, 2.06);
     L.checkpoint(98);
     // first locked fight: a van full of bouncers between parked cars, the last one plated
@@ -501,10 +501,10 @@ export default {
     L.encounter(205, [
       { type: 'granny', dx: 14 }, { type: 'knifer', dx: -14, delay: 1.2 },
       { type: 'biker', x: 235, facing: -1, wave: 2 }, { type: 'grabber', dx: -14, delay: 1.5, wave: 2 }, { type: 'gunner', x: 210, y: T1 + 0.05, delay: 2.4, wave: 2 },
+      { type: 'thug', dx: 14, delay: 3.2, wave: 2 },
     ], { lock: 12, banner: 'MARKET CLOSED', sub: 'They come from both ends of the street' });
 
     // ---------------------------------------------------------- block E: construction site
-      { type: 'thug', dx: 14, delay: 3.2, wave: 2 },
     building(L, 236, 24, 28.8, { style: 'panel', seed: 16, z: -9, walkable: false });
     simpleProp(L, 'makeChainLinkFence', 224, 0, -2.5, { width: 12, height: 3.2 });
     simpleProp(L, 'makeChainLinkFence', 236, 0, -2.5, { width: 12, height: 3.2 });
@@ -536,7 +536,7 @@ export default {
     streetLamp(L, 256);
     streetLamp(L, 274);
     streetLamp(L, 290);
-    simpleProp(L, 'makeDumpster', 262.5, 0, -0.4);
+    simpleProp(L, 'makeDumpster', 262.5, 0, -0.75);
     L.checkpoint(250);
     L.crate(247.5); L.drum(260); L.drum(267.5, T1); L.glass(273.5); L.crate(280);
     L.door(256); L.door(270); L.door(285);
