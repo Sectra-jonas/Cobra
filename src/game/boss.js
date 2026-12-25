@@ -136,6 +136,7 @@ export class Boss {
   open(time) {
     this.setState('open');
     this.openT = time * (this.phase === 3 ? 0.85 : 1);
+    if (time > 0.6) this.game.particles.ring(this.body.x, this.body.y + 1.3, 0.3, [2.6, 1.4, 0.3], 1.6, 0.35);
   }
 
   defeat() {
@@ -345,6 +346,7 @@ export class Boss {
         } else if (this.stateT < w + dur) {
           const u = this.stateT - w;
           this.yaw = u * 19;
+          g.tells.mark(b.x, b.y, 1.75, 1);       // how far the blade reaches
           const v = Math.sign(dx) * 5.6;
           b.vx += (v - b.vx) * Math.min(1, dt * 2.6);       // heavy: overshoots when rolled past
           this.hitT -= dt;
@@ -387,7 +389,7 @@ export class Boss {
         break;
       case 'stagger':
         b.vx *= Math.pow(0.004, dt);
-        if (Math.floor(this.stateT / 0.35) !== this.stepN) { this.stepN = Math.floor(this.stateT / 0.35); g.particles.ring(b.x, b.y + 1.4, 0.3, [3.4, 1.8, 0.4], 1.5, 0.3); g.particles.glow(b.x, b.y + 1.4, 0.4, [5, 2.6, 0.5], 1.8, 0.22); }
+        if (Math.floor(this.stateT / 0.35) !== this.stepN) { this.stepN = Math.floor(this.stateT / 0.35); g.particles.ring(b.x, b.y + 1.4, 0.3, [3.4, 1.8, 0.4], 1.5, 0.3); g.particles.glow(b.x, b.y + 1.4, 0.4, [0.8, 0.4, 0.06], 1.3, 0.28); }
         if (this.stateT > 1.7) this.recover(0.4);
         break;
       case 'finale':
@@ -440,9 +442,9 @@ export class Boss {
       const gy = g.world.groundAt(w.x, w.y + 0.3);
       if (Math.abs(gy - w.y) > 0.4 || w.x < this.arena.x0 - 1 || w.x > this.arena.x1 + 1) { w.left = 0; continue; }
       w.acc += v;
-      while (w.acc > 0.22) {
-        w.acc -= 0.22;
-        g.particles.glow(w.x, w.y + 0.28, 0.25, [6, 2.4, 0.5], 0.85, 0.2);
+      while (w.acc > 0.3) {
+        w.acc -= 0.3;
+        g.particles.glow(w.x, w.y + 0.24, 0.25, [2.4, 0.85, 0.16], 0.55, 0.15);
         g.particles.embers(w.x, w.y + 0.15, 0.2, 1, 0.3);
         g.particles.sparks(w.x, w.y + 0.1, 0.2, 2, w.dir * 0.3);
       }

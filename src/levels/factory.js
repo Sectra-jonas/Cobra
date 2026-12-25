@@ -182,6 +182,7 @@ export default {
 
     // ---------------------------------------------------------- 4. crane bay (140–196)
     L.checkpoint(138);
+    L.checkpoint(165); L.checkpoint(192);    // past the crane fight, and past the last pool
     catwalk(L, 140, 156, T2);
     ladder(L, 139.4, 0, T2, -0.4, 140);
     if (L.has('makeGantryCrane')) L.place('makeGantryCrane', 152, 0, -0.2, { opts: { span: 22, y: T3, hookY: 4, trolleyX: 4 } });
@@ -203,7 +204,7 @@ export default {
       { type: 'axeman', dx: 13 }, { type: 'gunner', x: 146, y: T2 + 0.05, delay: 1 },
       { type: 'grabber', dx: -13, wave: 2 }, { type: 'thug', dx: 13, delay: 0.6, wave: 2 }, { type: 'gunner', dx: 13, elite: true, delay: 1.6, wave: 2 },
     ], { lock: 12.5, banner: 'UNDER THE CRANE', sub: 'Watch the catwalk above you' });
-    L.drum(176); L.crate(180.8); L.crate(191.5); L.drum(193);
+    L.drum(172.2); L.crate(191.5); L.drum(193);
     L.encounter(178, [
       { type: 'thug', dx: -12 }, { type: 'axeman', dx: -13, delay: 0.7 }, { type: 'knifer', dx: -12, delay: 1.5 },
       { type: 'axeman', dx: -13, elite: true, wave: 2 }, { type: 'bazooka', x: 168, y: T1 + 0.05, delay: 1, wave: 2 }, { type: 'thug', dx: -13, delay: 1.6, wave: 2 },

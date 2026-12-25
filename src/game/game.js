@@ -642,12 +642,23 @@ export class Game {
   // Ground just beyond the edge of the frame, for walking in: { x, y, facing } or null.
   edgeSpot(side, extra = 1.3) {
     const x = this.camRig.focus.x + side * (this.camRig.visibleHalfWidth() + extra);
-    const gy = this.world.groundAt(x, 2.6);
-    if (!isFinite(gy) || gy < -1 || x < (this.def.minX ?? -6) + 1 || x > this.def.length + 5 || this.world.hazardAt(x, gy + 0.05, 1.2, 1)) return null;
+    const gy = this.standOn(x, 0.05) - 0.05;
+    if (!isFinite(gy) || gy > 2.6 || !(Math.abs(this.world.groundAt(x, gy + 0.1) - gy) < 0.1) || x < (this.def.minX ?? -6) + 1 || x > this.def.length + 5 || this.world.hazardAt(x, gy + 0.05, 1.2, 1)) return null;
     // somewhere he can actually walk in from (not behind a closed gate or a wall)
     const P = this.player.body, from = this.nav.at(x, gy), to = this.nav.at(P.x, P.y);
     if (!from || (to && from !== to && !this.nav.route(from, x, to, P.x, false))) return null;
     return { x, y: gy + 0.05, facing: -side };
+  }
+
+  // The feet height for a body put down at (x, y): raised above any crate or car in that spot.
+  standOn(x, y) {
+    for (let k = 0; k < 5; k++) {
+      let top = -Infinity;
+      for (const s of this.world.solids) if (s.x0 < x + 0.36 && s.x1 > x - 0.36 && s.y0 < y + 1.7 && s.y1 > y + 0.02) top = Math.max(top, s.y1);
+      if (top === -Infinity) break;
+      y = top + 0.05;
+    }
+    return y;
   }
 
   // Scripted spawns happen where the level says as long as nobody can see it; in plain sight
@@ -655,8 +666,7 @@ export class Game {
   spawnFor(s, enc) {
     let x = s.x ?? enc.x + (s.dx || 0), y = s.y ?? 0.05;
     // on top of whatever stands at that spot, never inside it
-    const top = this.world.groundAt(x, y + 2.4);
-    if (isFinite(top) && top > y) y = top + 0.05;
+    y = this.standOn(x, y);
     const opts = { emerge: s.emerge, facing: s.facing, elite: s.elite };
     const seen = Math.abs(x - this.camRig.focus.x) < this.camRig.visibleHalfWidth() + 0.7;
     if (s.type === 'biker' && !s.emerge) {
@@ -730,7 +740,12 @@ export class Game {
     // collect tiers at x
     const tiers = [];
     for (const it of this.world.query(x - 0.1, x + 0.1)) {
-      if ((it._kind === 'ledge' || it._kind === 'solid') && x >= it.x0 + 0.4 && x <= it.x1 - 0.4) tiers.push(it._kind === 'ledge' ? it.y : it.y1);
+      if ((it._kind === 'ledge' || it._kind === 'solid') && x >= it.x0 + 0.4 && x <= it.x1 - 0.4) {
+        // with room to stand, and a way from there to Cobra
+        const y = it._kind === 'ledge' ? it.y : it.y1, from = this.nav.at(x, y, 0.2), to = this.nav.at(P.x, P.y);
+        if (this.standOn(x, y + 0.05) > y + 0.06 || !from || (to && from !== to && !this.nav.route(from, x, to, P.x, ENEMY_TYPES[type].agile))) continue;
+        tiers.push(y);
+      }
     }
     if (!tiers.length) return null;
     const preferHigh = type === 'bazooka' || type === 'bomber';

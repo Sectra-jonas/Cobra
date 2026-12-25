@@ -417,7 +417,7 @@ export class Enemy {
         // the cue: a slow amber heartbeat on the chest, quicker as the chance runs out
         if (this.cueT <= 0) {
           this.cueT = this.stateT > STAGGER_T * 0.6 ? 0.2 : 0.36;
-          g.particles.glow(b.x, b.y + 1.25, 0.45, [5, 2.6, 0.5], 1.7, 0.26);
+          g.particles.glow(b.x, b.y + 1.25, 0.45, [0.7, 0.34, 0.05], 1.05, 0.3);
           g.particles.ring(b.x, b.y + 1.25, 0.3, [3.2, 1.7, 0.35], 1.3, 0.3);
         }
         if (this.stateT > STAGGER_T) { this.setState('active'); this.cool = 0.5; }
@@ -549,6 +549,11 @@ export class Enemy {
     let want = 0;
     if (!this.attack && this.stun <= 0) want = this.think(dt, dx, dy, adx, hero, see);
     if (this.removed || this.state !== 'active' || b.climbing) return;
+    // still beyond the edge of a locked fight: comes in first, whatever the ring says
+    if (this.entering && !this.link && !this.hop && b.onGround) {
+      const inn = b.x > g.world.maxX - 1.2 ? -1 : b.x < g.world.minX + 1.2 ? 1 : 0;
+      if (inn) want = inn;
+    }
 
     // being shoved along by a jump in progress
     const speed = this.cfg.speed * this.speedMul * (this.carrying ? 0.78 : 1) * g.difficulty.enemySpeed;
