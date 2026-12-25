@@ -22,12 +22,15 @@ function ladder(L, x, y0, y1, z = -0.4, deck = null) {
   } else L.ladder(x, y0, y1, { z });
 }
 
+// `supports`: where its columns stand (evenly spread by default), false for none
 function catwalk(L, x0, x1, y, o = {}) {
   const len = x1 - x0;
   if (L.has('makeCatwalk')) {
     L.place('makeCatwalk', (x0 + x1) / 2, 0, 0, { opts: { length: len, y, ...o } });
     if (L.has('makeCatwalkSupport') && o.supports !== false) {
-      for (let x = x0 + 1; x <= x1 - 0.9; x += Math.max(4, len / Math.ceil(len / 6))) L.place('makeCatwalkSupport', x, 0, 0, { opts: { height: y } });
+      const at = o.supports || [];
+      if (!o.supports) for (let x = x0 + 1; x <= x1 - 0.9; x += Math.max(4, len / Math.ceil(len / 6))) at.push(x);
+      for (const x of at) L.place('makeCatwalkSupport', x, 0, -0.45, { opts: { height: y } }); // columns behind the lane
     }
   } else L.block(x0, x1, y - 0.12, y, -0.6, 0.6, 'diamondPlate', { ledge: true });
 }
@@ -162,8 +165,9 @@ export default {
     else L.world.addHazard(58, 62.4, -1, 0.6, 'molten');
     if (L.has('makeLadle')) L.place('makeLadle', 60, 0, -5.2, { colliders: false, opts: { tilt: 0.6, hangY: 7.5 } });
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 60.5, 0, -5.2, { colliders: false, opts: { width: 6, depth: 2.5 } });
-    catwalk(L, 45, 59, T2);
-    catwalk(L, 61, 76, T2);
+    // the jump up here is over the belt's end and not over the pool: a hit in the air costs a climb, no more
+    catwalk(L, 45, 53, T2);
+    catwalk(L, 55, 76, T2, { supports: [56, 64, 69.5, 75] });
     ladder(L, 44.4, 0, T2, -0.4, 45);
     ladder(L, 76.8, T1 - T1, T2, -0.4, 76);
     L.burger(69, T2, 'pistol');
