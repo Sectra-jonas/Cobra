@@ -76,6 +76,9 @@ function shadowDepthVariants() {
 
 const _p = new THREE.Vector3();
 
+// Motion streaks at the edges of the picture for his fastest moves (renderer.speed).
+const RUSH = { airDash: 0.7, slide: 0.45, roll: 0.35, dive: 0.7 };
+
 export class Game {
   constructor(renderer, hud, levels) {
     this.renderer = renderer;
@@ -183,6 +186,7 @@ export class Game {
     this.beatT = 0;
     this.lastHp = 100;
     this.fadeIn = 0;
+    this.renderer.rageLook = this.renderer.lowHealth = this.renderer.speed = 0;
     this.slowT = this.stopT = 0;
     this.heard = 1;
     sound.setSlowMo(1);
@@ -807,6 +811,7 @@ export class Game {
     const def = this.def;
     const P = this.player;
     P.update(dt);
+    this.renderer.speed = RUSH[P.move?.type || P.action?.type] || 0;
     // Cold Blood: Cobra keeps his pace while everything below runs slower
     const ws = P.worldScale ?? 1;
     const heard = this.slowT > 0 ? this.slowScale : ws < 1 ? Math.max(ws, 0.5) : 1;

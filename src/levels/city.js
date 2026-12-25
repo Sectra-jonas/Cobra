@@ -6,6 +6,7 @@ import { mat, facadeMat, neonMat, glow, solid, box } from '../core/materials.js'
 import * as TX from '../core/textures.js';
 
 const T1 = 3.2, T2 = 6.4, T3 = 9.6;
+const CARS = -1.25; // parked vehicles stand behind the lane: he passes in front of them and jumps onto their roofs
 
 // ---------------------------------------------------------------- helpers
 
@@ -224,7 +225,7 @@ export default {
     { color: '#ff2f8e', w: 6, h: 3, pos: [-8, 2, -6], i: 4 }, { color: '#2fd2ff', w: 6, h: 3, pos: [8, 3, -6], i: 4 },
     { color: '#ff9a40', w: 12, h: 2, pos: [0, 7, 4], i: 3 }, { color: '#6070ff', w: 20, h: 6, pos: [0, 9, -2], i: 0.6 },
   ] },
-  grade: { exposure: 1.12, lift: [0.015, 0.01, 0.035], gain: [1.0, 0.97, 1.04], gamma: [1, 1, 1], sat: 1.12, contrast: 1.1, vignette: 0.5, grain: 0.055, ca: 0.0016, heat: 0, lensRain: 0.8, bloom: { strength: 0.75, radius: 0.55, threshold: 0.84 } },
+  grade: { exposure: 1.3, lift: [0.017, 0.012, 0.038], gain: [1.0, 0.97, 1.04], gamma: [1, 1, 1], sat: 1.12, contrast: 1.1, vignette: 0.5, grain: 0.055, ca: 0.0016, heat: 0, lensRain: 0.8, bloom: { strength: 0.75, radius: 0.55, threshold: 0.84 } },
   skyline: [
     { z: -48, minH: 18, maxH: 42, lit: 0.32, layerFade: 0.18, seed: 21, wall: '#0d0f17' },
     { z: -105, minH: 30, maxH: 95, lit: 0.28, layerFade: 0.38, seed: 3, wall: '#0b0d14' },
@@ -429,9 +430,9 @@ export default {
     simpleProp(L, 'makeChainLinkFence', 103, 0, -2.2, { width: 12, height: 3.2 });
     simpleProp(L, 'makeChainLinkFence', 116, 0, -2.2, { width: 12, height: 3.2 });
     simpleProp(L, 'makeGraffitiWall', 110, 0, -6, { width: 26, height: 4.5 });
-    if (L.has('makePoliceCar')) L.place('makePoliceCar', 103, 0, 0, { opts: { seed: 2 }, static: false });
-    if (L.has('makeSedan80s')) L.place('makeSedan80s', 111, 0, 0, { opts: { seed: 5 } });
-    if (L.has('makeGangVan')) { const van = L.place('makeGangVan', 120, 0, 0, { opts: { seed: 3 } }); van.userData.setDoor?.(0.85); }
+    if (L.has('makePoliceCar')) L.place('makePoliceCar', 103, 0, CARS, { opts: { seed: 2 }, static: false });
+    if (L.has('makeSedan80s')) L.place('makeSedan80s', 111, 0, CARS, { opts: { seed: 5 } });
+    if (L.has('makeGangVan')) { const van = L.place('makeGangVan', 120, 0, CARS, { opts: { seed: 3 } }); van.userData.setDoor?.(0.85); }
     L.door(120.5);
     streetLamp(L, 99.5);
     streetLamp(L, 116, -2.0, true);

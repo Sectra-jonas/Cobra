@@ -3071,7 +3071,7 @@ export function makeScaffold(opts = {}) {
     grimeCanvas(c, w, h, TX.rng(4), 0.6);
   }, { roughness: 0.8, side: THREE.DoubleSide });
   const bw = Math.min(5, W * 0.5);
-  k.add(banner, xf(new THREE.PlaneGeometry(bw, bw / 4), (R() - 0.5) * (W - bw), lh * 0.5, zo + 0.06), 0, true);
+  k.add(banner, xf(new THREE.PlaneGeometry(bw, bw / 4), (R() - 0.5) * (W - bw), lh * 0.5, zi + 0.06), 0, true); // on the far side: in front it would hide the fight
   k.box(yellow, 0.5, 0.05, 0.05, ladX(0) + 0.6, 1.2, zo + 0.05);
   const lampX = (R() - 0.5) * (W - 2), lampY = lh * levels - 0.35;
   k.add(clamp, xf(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 8, 1, true), lampX, lampY, zo - 0.2), 0, true);

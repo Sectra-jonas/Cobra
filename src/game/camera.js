@@ -24,8 +24,9 @@ export function framing(aspect, phone = false, touch = false) {
   const half = lerp(8.2, 5.55, narrow);               // least street visible to each side
   const near = phone && narrow === 0 ? 18.4 : 21;
   const dist = Math.max(near, half / (Math.tan(degToRad(fov / 2)) * a));
-  // portrait: the thumbs own the lower 38%, so the street sits above them
-  const ground = lerp(phone ? 0.675 : 0.685, touch ? 0.56 : 0.6, narrow);
+  // Without thumbs on the glass the street needs little room: a low ground line shows more of
+  // the tiers above. Portrait: the thumbs own the lower 38%, so the street sits above them.
+  const ground = lerp(phone ? 0.675 : touch ? 0.685 : 0.725, touch ? 0.56 : 0.6, narrow);
   return { fov, dist, ground };
 }
 

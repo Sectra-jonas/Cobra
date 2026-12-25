@@ -6,6 +6,7 @@ import { mat, solid, box, neonMat } from '../core/materials.js';
 import * as TX from '../core/textures.js';
 
 const T1 = 3.2;
+const CARS = -1.25; // parked vehicles stand behind the lane, see city.js
 
 // Rolling hills as a camera-facing strip with a noisy ridge line.
 function hills(L, { z, height, base = 0, color, seed, x0 = -120, x1 = 420, rough = 1 }) {
@@ -206,7 +207,7 @@ export default {
       L.block(121.5, 128.5, 0, 4, -4.3, -0.3, 'woodWeathered', { ledge: true }); L.ladder(128, 0, 4);
     }
     if (L.has('makeHayBales')) L.place('makeHayBales', 116.5, 0, 0, { opts: { kind: 'square', count: 4, rows: 3, stair: 'pyramid', seed: 9 } });
-    if (L.has('makeTractor')) L.place('makeTractor', 134, 0, 0, { opts: { seed: 3 } });
+    if (L.has('makeTractor')) L.place('makeTractor', 134, 0, CARS - 0.25, { opts: { seed: 3 } });
     if (L.has('makeHedge')) L.place('makeHedge', 143, 0, -0.65, { opts: { width: 6, height: 1.5, seed: 9 } });
     if (L.has('makeRocks')) L.place('makeRocks', 149, 0, 0, { opts: { seed: 12 } });
     L.ingrid(125, 4);
@@ -247,7 +248,7 @@ export default {
     else motelFallback(L, 228, 28);
     if (L.has('makeDiner')) L.place('makeDiner', 252, 0, -3.8);
     else L.block(246, 258, 0, 3.6, -7, -1.4, 'chrome', { ledge: true });
-    if (L.has('makeSedan80s')) { L.place('makeSedan80s', 212, 0, 0, { opts: { seed: 11 } }); L.place('makeSedan80s', 240, 0, 0, { opts: { seed: 4 } }); }
+    if (L.has('makeSedan80s')) { L.place('makeSedan80s', 206.4, 0, CARS, { opts: { seed: 11 } }); L.place('makeSedan80s', 240, 0, CARS, { opts: { seed: 4 } }); }
     L.burger(219, T1, 'pill');
     L.ingrid(234, T1);
     L.door(216); L.door(223); L.door(230); L.door(237);

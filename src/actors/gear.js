@@ -43,7 +43,7 @@ function prof(pts, width, bevel = 0.0012) {
   const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, width - bevel * 2), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 4 });
   g.translate(0, 0, -(width - bevel * 2) / 2);
   g.rotateY(-Math.PI / 2); // shape x -> model +z, extrusion -> model x
-  return g.toNonIndexed();
+  return g; // extrusions are unindexed already
 }
 // Orients a support anchor: fingers point along `fingers`, thumb along `thumb` (model space).
 function orientAnchor(o, fingers, thumb) {
@@ -166,7 +166,7 @@ export function makeKnife() {
   bg.rotateY(-Math.PI / 2);
   bg.translate(0.002, 0.0, 0.02);
   const g = meshOf([
-    [[bg.toNonIndexed()], steel()],
+    [[bg], steel()],
     [[cyl(0.014, 0.012, 0.1, 0, 0, -0.04)], polymer()],
     [[bx(0.06, 0.012, 0.012, 0, 0, 0.015)], darkSteel()],
   ]);
@@ -190,7 +190,7 @@ export function makeSlasherKnife() {
     spikes.push(c.toNonIndexed());
   }
   const g = meshOf([
-    [[bg.toNonIndexed()], steel()],
+    [[bg], steel()],
     [[cyl(0.016, 0.014, 0.11, 0, 0, -0.04)], grip()],
     [[bx(0.012, 0.075, 0.012, 0, -0.03, 0.02), bx(0.012, 0.012, 0.07, 0, -0.068, -0.015), ...spikes], darkSteel()],
   ]);
@@ -234,7 +234,7 @@ export function makeAxe() {
   hg.translate(0, 0.0, 0.52);
   const g = meshOf([
     [[cyl(0.016, 0.019, 0.7, 0, 0, 0.22)], wood()],
-    [[hg.toNonIndexed()], m('axeSteel', () => new THREE.MeshStandardMaterial({ color: '#7d8389', roughness: 0.42, metalness: 0.85 }))],
+    [[hg], m('axeSteel', () => new THREE.MeshStandardMaterial({ color: '#7d8389', roughness: 0.42, metalness: 0.85 }))],
   ]);
   // hammer grip: haft runs out of the fist along the hand's +z
   const w = new THREE.Group();

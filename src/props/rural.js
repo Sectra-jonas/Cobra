@@ -2678,7 +2678,7 @@ export function makeMotel(opts = {}) {
   // ---------------- roadside neon sign
   const sign = new THREE.Group();
   sign.name = 'neonSign';
-  sign.position.set(-W / 2 - 3.6, 0, zf + 3.0);
+  sign.position.set(-W / 2 - 3.6, 0, zf + 0.45); // just behind the fighting line
   g.add(sign);
   const sb = new Batch();
   const cab = solid('#2f7f80', 0.45, 0.4), cabEdge = solid('#d9cfb8', 0.5, 0.3);
