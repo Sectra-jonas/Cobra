@@ -21,9 +21,12 @@ function shapeFor(ch, slant) {
 
 // Classic 80s chrome: a studio environment with a blue sky, a hard white horizon
 // line, a sunset band and dark ground – what makes airbrushed chrome lettering read.
-let chromeEnvTex = null;
+let chromeEnvTex = null, chromeMats = [], guarded = false;
 function chromeEnv(renderer) {
   if (chromeEnvTex || !renderer) return chromeEnvTex;
+  // it exists on the GPU only: after a lost context the logo gets a new one
+  if (!guarded) renderer.domElement.addEventListener('webglcontextrestored', () => { chromeEnvTex = null; const env = chromeEnv(renderer); for (const m of chromeMats) m.envMap = env; });
+  guarded = true;
   const s = new THREE.Scene();
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -94,6 +97,7 @@ export function makeLogo({ text = 'COBRA', height = 1, depth = 0.22, slant = 0.2
   const env = chromeEnv(renderer);
   const chrome = new THREE.MeshPhysicalMaterial({ color: '#f2f5fa', metalness: 1, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03, envMap: env, envMapIntensity: 0.95, normalMap: chromeBandNormal() });
   const sides = new THREE.MeshPhysicalMaterial({ color: '#b3101c', metalness: 0.9, roughness: 0.22, clearcoat: 0.8, emissive: '#4a0006', emissiveIntensity: 0.6, envMap: env, envMapIntensity: 0.6 });
+  chromeMats = [chrome, sides];
   const letters = [];
   let x = 0;
   for (const ch of text) {

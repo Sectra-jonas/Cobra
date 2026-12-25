@@ -109,16 +109,25 @@ export class Game {
   // After a lost WebGL context three.js uploads geometry and textures again by itself; only what
   // was rendered on the GPU (the environment map) must be remade. True = play can go on.
   async restoreGpu() {
-    if (this.state === 'play') this.togglePause(); // a gamepad can resume behind the message
-    if (!this.scene || this.loading || this.state !== 'paused') return false;
-    const loadId = this.loadId;
-    this.loading = true; // nothing is drawn until the textures are back
+    this.restoring = true; // a level that is ready meanwhile starts paused (main.js)
+    // a gamepad can resume behind the message
+    const pause = () => { if (this.state === 'play' && input.mode === 'game') this.togglePause(); };
+    let loadId = 0;
     try {
+      pause();
+      while (this.loading) await new Promise((r) => setTimeout(r, 100)); // the level on its way comes first
+      if (!this.scene) return false;
+      pause();
+      loadId = this.loadId;
+      this.loading = true; // nothing is drawn until the textures are back
       this.envRT = makeEnvMap(this.renderer.gl, this.def.env || {}); // the old one went with the context
       this.scene.environment = this.envRT.texture;
       const { extra, rigs } = this.pooled; // people, cars and pickups still to come went with it as well
       await this.warmGpu(extra.filter((o) => !o.parent), rigs);
-    } finally { if (loadId === this.loadId) this.loading = false; } // or a level load has taken over
+    } finally {
+      if (loadId === this.loadId) this.loading = false; // or a level load has taken over
+      this.restoring = false;
+    }
     return true;
   }
 
@@ -426,7 +435,6 @@ export class Game {
       if (this.wet) this.wet.update(0, scene, cam);
       R.render(scene, cam, 0);
     };
-    const fade = R.fade;
     try {
       const compiled = Promise.all([compile(), R.composer.compile?.()]);
       const textures = texturesIn(scene, gl);
@@ -440,12 +448,14 @@ export class Game {
       for (const r of rigs) r?.setOpacity(0.5);
       await compile();
       if (!wanted()) return;
-      R.fade = 1;
-      draw(); // ANGLE finishes some D3D shader work on a program's first draw, not at link
-      for (const r of rigs) r?.setOpacity(1);
-      draw();
+      const fade = R.fade; // read here: the screen may have been faded in while this waited
+      try {
+        R.fade = 1;
+        draw(); // ANGLE finishes some D3D shader work on a program's first draw, not at link
+        for (const r of rigs) r?.setOpacity(1);
+        draw();
+      } finally { R.fade = fade; }
     } finally {
-      R.fade = fade;
       for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
       scene.remove(tmp);
       tmp.clear(); // a pooled rig that still had a parent would be left out next time
