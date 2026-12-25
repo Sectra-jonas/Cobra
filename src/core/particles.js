@@ -466,15 +466,15 @@ class Holes {
 
 const HOT = [7, 4.4, 1.9], WHITE = [6, 5.6, 5];
 const FX = {
-  // impacts
-  star: preset({ sprite: S.star, size: 1.15, size1: 1.5, life: 0.1, c0: [4.2, 3.7, 3.0, 1], c1: [3.2, 1.4, 0.4, 0], rot: [-0.35, 0.35] }),
+  // impacts: bright enough to pop, never so bright or so large that the blow itself is hidden
+  star: preset({ sprite: S.star, size: 0.95, size1: 1.35, life: 0.1, c0: [1.7, 1.2, 0.62, 1], c1: [1.2, 0.45, 0.1, 0], rot: [-0.35, 0.35] }),
   starSmall: preset({ sprite: S.star, size: [0.35, 0.5], size1: 0.7, life: 0.07, c0: [...WHITE, 1], c1: [4, 1.8, 0.5, 0] }),
   flash: preset({ sprite: S.glow, size: 1, size1: 0.7, life: 0.1, c0: [1.1, 0.75, 0.42, 0.8], c1: [0.6, 0.25, 0.08, 0] }),
   ring: preset({ sprite: S.ring, size: 0.3, size1: 1, life: 0.26, c0: [1.5, 1.2, 0.9, 0.8], c1: [0.5, 0.28, 0.14, 0], e0: 0, e1: 0.9 }),
   groundRing: preset({ sprite: S.ring, size: 0.3, size1: 1, life: 0.42, c0: [1.6, 1.4, 1.2, 0.8], c1: [0.5, 0.4, 0.3, 0], sy: 0.17, e1: 0.8, rot: 0 }),
-  speedLine: preset({ sprite: S.streak, size: [0.10, 0.17], size1: 0.02, life: [0.1, 0.2], c0: [...WHITE, 1], c1: [4, 1.6, 0.4, 0], drag: 5, stretch: 8 }),
-  slashCore: preset({ sprite: S.slash, size: 1, size1: 1.12, life: 0.17, c0: [2.6, 2.6, 2.6, 1], c1: [1.5, 1.5, 1.5, 0.7], e0: 0.01, e1: 1.15 }),
-  slashGlow: preset({ sprite: S.slash, size: 1.05, size1: 1.3, life: 0.27, c0: [0.75, 0.75, 0.75, 0.8], c1: [0.3, 0.3, 0.3, 0], e0: 0.01, e1: 1.1 }),
+  speedLine: preset({ sprite: S.streak, size: [0.08, 0.13], size1: 0.02, life: [0.1, 0.2], c0: [2.0, 1.6, 1.1, 1], c1: [1.6, 0.6, 0.15, 0], drag: 5, stretch: 8 }),
+  slashCore: preset({ sprite: S.slash, size: 1, size1: 1.12, life: 0.17, c0: [1.05, 1.05, 1.05, 1], c1: [0.7, 0.7, 0.7, 0.7], e0: 0.01, e1: 1.15 }),
+  slashGlow: preset({ sprite: S.slash, size: 1.05, size1: 1.3, life: 0.27, c0: [0.38, 0.38, 0.38, 0.8], c1: [0.15, 0.15, 0.15, 0], e0: 0.01, e1: 1.1 }),
   // sparks and embers
   spark: preset({ sprite: S.streak, size: [0.07, 0.13], size1: 0.02, life: [0.25, 0.75], c0: [5, 5, 5, 1], c1: [2.6, 0.9, 0.35, 0], grav: 20, drag: 1.1, stretch: 5, bounce: 0.45 }),
   ember: preset({ sprite: S.glow, size: [0.05, 0.1], size1: 0.01, life: [1.4, 3.4], c0: [6, 1.9, 0.35, 1], c1: [2, 0.2, 0, 0], drag: 0.6, grav: -0.3 }),
@@ -501,7 +501,7 @@ const FX = {
   boomSmoke: preset({ sprite: S.puff, size: [0.9, 1.5], size1: [2.6, 4.2], life: [0.9, 1.9], c0: [0.15, 0.075, 0.045, 0.92], c1: [0.05, 0.05, 0.06, 0.4], add: 0, lit: 0.4, e0: 0.01, e1: 0.98, drag: 1.7, grav: -0.9, spin: [-0.5, 0.5], delay: 0.08, soft: 1 }),
   // drifting
   smoke: preset({ sprite: S.smoke, size: 1, size1: null, life: 1, c0: [1, 1, 1, 1], c1: [1, 1, 1, 0], add: 0, lit: 0.85, e0: 0, e1: 0.72, drag: 0.5, spin: [-0.4, 0.4], delay: 0.12 }),
-  ghost: preset({ sprite: S.ghost, size: 2.05, size1: 2.1, life: 0.32, c0: [0.32, 0.85, 1.7, 0.8], c1: [0.05, 0.2, 0.8, 0], rot: 0, e0: 0.01, e1: 0.85, sx: 1.15 }),
+  ghost: preset({ sprite: S.ghost, size: 2.05, size1: 2.1, life: 0.26, c0: [0.09, 0.24, 0.5, 0.8], c1: [0.02, 0.06, 0.22, 0], rot: 0, e0: 0.01, e1: 0.85, sx: 1.15 }),
 };
 const RGB = [1, 1, 1]; // scratch tint
 const tintOf = (c, k = 1) => { RGB[0] = c[0] * k; RGB[1] = c[1] * k; RGB[2] = c[2] * k; return RGB; };
@@ -594,8 +594,8 @@ export class Particles {
     const l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, a = Math.atan2(uy, ux), A = this.add;
     if (kind === 'melee' || kind === 'finisher') {
       const k = kind === 'finisher' ? 1.7 : 1;
-      A.emit(FX.star, x, y, z + 0.1, 0, 0, 0, k);
-      A.emit(FX.flash, x, y, z, 0, 0, 0, 2 * k);
+      A.emit(FX.star, x, y, z + 0.1, 0, 0, 0, Math.min(k, 1.15));
+      A.emit(FX.flash, x, y, z, 0, 0, 0, 1.4 * k);
       A.emit(FX.ring, x, y, z, 0, 0, 0, 1.35 * k, FAINT);
       for (let i = N(8 * k); i > 0; i--) {
         const b = a + rand(-1.1, 1.1) * (i % 4 === 0 ? 2.6 : 1), sp = rand(7, 17);
