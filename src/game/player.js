@@ -50,7 +50,7 @@ const THROW_V = 14.5, FUSE = 1.3, DOTS = 24;
 
 const YAW = Math.PI / 2 - 0.35;            // the rig's side-on stance
 const TAU = Math.PI * 2;
-const C_WHITE = [3, 3, 3], C_CYAN = [1.2, 3.6, 5], C_LASER = [6, 0.3, 0.2], C_RAGE = [1.5, 3.2, 5];
+const C_WHITE = [3, 3, 3], C_CYAN = [0.8, 2.2, 3], C_LASER = [6, 0.3, 0.2], C_RAGE = [0.6, 1.4, 2.2];
 const approach = (v, to, d) => (v < to ? Math.min(to, v + d) : Math.max(to, v - d));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -209,8 +209,8 @@ export class Player {
     this.rageT = RAGE_TIME;
     sound.sfx('rageOn');
     input.rumble(0.7, 0.7, 260);
-    g.particles.ring(b.x, b.y + 1, 0.1, C_RAGE, 5, 0.45);
-    g.particles.shockwave?.(b.x, b.y + 1, 0.1, C_RAGE, 5);
+    if (g.particles.shockwave) g.particles.shockwave(b.x, b.y + 1, 0.1, C_RAGE, 4.5);
+    else g.particles.ring(b.x, b.y + 1, 0.1, C_RAGE, 5, 0.45);
     g.renderer.doFlash('#bfe6ff', 0.25, 4);
     g.renderer.punch?.(0.35);
     g.camRig.pulse(0.1, 0.5);
@@ -428,7 +428,7 @@ export class Player {
     this.trailT = (this.trailT || 0) - dt;
     if (this.trailT > 0) return;
     this.trailT = every;
-    this.game.particles.afterimage?.(b.x, b.y + b.h * 0.5, -0.1, this.facing);
+    this.game.particles.afterimage?.(b.x, b.y, -0.1, this.facing);
   }
 
   // Tells the camera where he aims and how far hostile tiers reach, so it can make room.
@@ -453,7 +453,8 @@ export class Player {
   /** One movement step of at most 1/60 s. */
   step(dt, ctl) {
     const g = this.game, b = this.body, W = g.world;
-    this.jumpBuffer -= dt; this.dodgeBuffer -= dt; this.downBuffer -= dt;
+    if (!(this.action && this.action.melee && !this.action.hitDone)) this.jumpBuffer -= dt; // a blow holds the jump back, it does not eat it
+    this.dodgeBuffer -= dt; this.downBuffer -= dt;
     this.dodgeCool = Math.max(0, this.dodgeCool - dt);
     this.regrab = Math.max(0, this.regrab - dt);
     this.contactGrace = Math.max(0, this.contactGrace - dt);
@@ -493,7 +494,8 @@ export class Player {
     // "up" jumps too, joystick-style, but only on keys: on a stick it means the ladder, or aiming up
     if (ctl && input.device === 'keyboard' && input.pressed('up') && !this.nearLadder && !this.upSpent) { this.jumpBuffer = JUMP_BUFFER; jump = true; this.upSpent = true; }
     if (!input.pressed('up')) this.upSpent = false;
-    if (jump && wantDown && b.onGround && !this.move && dropThrough(b)) {
+    if (jump && wantDown && b.onGround && (!this.move || this.move.type === 'slide') && dropThrough(b)) {
+      this.move = null; // pressing down at a run had started a slide
       this.crouching = false;
       this.jumpBuffer = this.coyote = 0;
       this.jumpCut = true;
@@ -512,8 +514,10 @@ export class Player {
     }
 
     // ---- horizontal
-    if (this.move) this.stepDodge(dt);
-    else if (this.action && this.action.drive) this.action.drive(dt); // the attack moves him
+    if (this.move) {
+      this.stepDodge(dt);
+      if (!this.move && b.onGround && !W.fits(b.x, b.y, b.w, STAND)) this.crouching = true; // came out of it under something low
+    } else if (this.action && this.action.drive) this.action.drive(dt); // the attack moves him
     else if (this.hurtT <= 0) this.run(dt, mx, mag, ax, roof);
     if (ax && !this.move && !(this.action && this.action.lockFacing) && !this.aimsManually()) this.facing = ax;
 
@@ -922,6 +926,7 @@ export class Player {
     const dx = Math.cos(ang), dy = Math.sin(ang);
     g.projectiles.spawn({ kind: 'bullet', owner: 'player', x: m.x, y: m.y, z: m.z, vx: dx * W.speed, vy: dy * W.speed, dmg: W.dmg * this.dmgScale, fromX: b.x + this.chest.x, fromY: b.y + this.chest.y });
     g.projectiles.muzzle(m.x, m.y, m.z, dx, dy, big ? 1.05 : 0.72);
+    if (big) g.particles.smoke(m.x + dx * 0.15, m.y + dy * 0.15, m.z, { vx: dx * 1.2, vy: 0.5 + dy, size: 0.14, size1: 0.8, life: 0.6, color: [0.6, 0.58, 0.56, 0.22] });
     g.particles.shell(m.x - dx * 0.25, m.y - dy * 0.25 + 0.04, m.z, this.facing);
     g.lights.flash(m.x + dx * 0.7, m.y + dy * 0.7, 1.1, '#ffb35a', big ? 70 : 45, 9, 0.06); // ahead of the barrel: his face must not white out
     sound.sfx(big ? 'pistol' : 'mg', { x: b.x });
@@ -1070,8 +1075,8 @@ export class Player {
     const x = clamp(b.x + dir * 0.75, tb.x0, tb.x1), y = clamp(o.y ?? b.y + 1.5, tb.y0 + 0.1, tb.y1);
     t.hit(dmg * this.dmgScale, { x, y, dir, kind: o.kind || 'melee', move: o.move, owner: 'player', push: o.push, launch: o.launch, stun: o.stun });
     this.dealt(t, dmg, 'melee', !t.alive);
-    g.particles.sparks(x, y, 0.15, 5, dir, C_WHITE);
-    g.particles.impact?.(x, y, 0.2, -dir, 0, 'flesh');
+    if (g.particles.impact) g.particles.impact(x, y, 0.2, dir, o.move === 'kick' ? 0.5 : o.kind === 'stomp' ? -1 : 0.1, 'melee');
+    else g.particles.sparks(x, y, 0.15, 5, dir, C_WHITE);
   }
 
   startMelee() {
@@ -1146,7 +1151,7 @@ export class Player {
     const g = this.game, b = this.body, d = a.def, dir = a.dir;
     const box = this.meleeBox(d);
     const y = a.type === 'kick' ? b.y + 1.25 : b.y + 1.55;
-    if (a.type === 'kick') g.particles.slash?.(b.x + dir * 0.7, b.y + 1.2, 0.3, dir, { angle: 0.15, size: 2.1, color: [2.2, 2.4, 2.8] });
+    if (a.type === 'kick') g.particles.slash?.(b.x + dir * 0.7, b.y + 1.2, 0.3, dir, { angle: 0.15, size: 1.9, color: [0.8, 0.95, 1.2] });
     // nearest first, so a crowd shares the blow sensibly
     let hits = 0;
     const seen = this.seen || (this.seen = []);
@@ -1168,7 +1173,7 @@ export class Player {
     g.hitStop(d.stop);
     g.camRig.shake(d.shake);
     g.camRig.kick(dir * d.kick, a.type === 'kick' ? 0.06 : -0.03);
-    if (a.type === 'kick') { g.renderer.punch?.(0.2); g.particles.ring(b.x + dir * 1.2, b.y + 1.25, 0.2, [1.6, 1.6, 1.8], 2, 0.2); input.rumble(0.8, 0.5, 120); }
+    if (a.type === 'kick') { g.renderer.punch?.(0.2); input.rumble(0.8, 0.5, 120); }
   }
 
   // ---- jump attacks
@@ -1265,6 +1270,7 @@ export class Player {
         if (!a.hitDone && t.alive) { // hold him still at arm's length
           t.stun = Math.max(t.stun || 0, 0.4);
           t.attack = null;
+          if (t.stateT > 0.2) t.stateT = 0.2; // he does not get to recover meanwhile
           t.facing = -dir;
           t.body.vx = 0;
           t.body.x = lerp(x0, tx, smoothstep(k, 0, 0.2));
@@ -1284,10 +1290,13 @@ export class Player {
           g.camRig.shake(0.5);
           g.camRig.kick(dir * 0.45, 0.05);
           g.renderer.punch?.(0.45);
-          g.renderer.doFlash('#ffffff', 0.22, 7);
+          g.renderer.doFlash('#ffffff', 0.1, 9);
           g.particles.bloodSpray?.(hx, hy, dir, 0.3);
-          g.particles.ring(hx, hy, 0.2, [2.4, 2.2, 2], 3, 0.3);
-          g.particles.sparks(hx, hy, 0.2, 14, dir, C_WHITE);
+          if (g.particles.impact) g.particles.impact(hx, hy, 0.2, dir, 0.2, 'finisher');
+          else {
+            g.particles.ring(hx, hy, 0.2, [2.4, 2.2, 2], 3, 0.3);
+            g.particles.sparks(hx, hy, 0.2, 14, dir, C_WHITE);
+          }
           input.rumble(1, 0.8, 260);
         }
         if (k >= 0.97) { this.invuln = Math.max(this.invuln, 0.35); this.action = null; }
