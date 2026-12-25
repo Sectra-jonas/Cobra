@@ -459,6 +459,7 @@ export class Game {
     this.sun?.dispose(); // the shadow map
     this.envRT?.dispose();
     this.envRT = null;
+    this.scene.clear(); // painters kept for their textures may still know the prop they belong to
     this.scene = null;
     this.skylineMeshes = [];
   }
