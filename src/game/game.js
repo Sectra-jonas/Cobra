@@ -1076,7 +1076,7 @@ export class Game {
 
     // camera
     const cb = P.body;
-    this.camRig.update(rawDt * (this.slowT > 0 ? 0.6 : 1), { x: cb.x, y: cb.y, facing: P.facing, vx: cb.vx, onGround: cb.onGround, climbing: cb.climbing });
+    this.camRig.update(rawDt * (this.slowT > 0 ? 0.6 : 1), { x: cb.x, y: cb.y, facing: P.facing, vx: cb.vx, vy: cb.vy, onGround: cb.onGround, climbing: cb.climbing });
     sound.setListenerX(this.camRig.focus.x);
     this.updateAtmosphere(dt);
     this.particles.update(dt);

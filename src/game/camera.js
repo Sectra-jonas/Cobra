@@ -51,6 +51,7 @@ export class CameraRig {
     this.maxX = 1e9;
     this.minY = 0;
     this.groundY = 0;
+    this.dropping = false;     // on his way down past the level he stood on
     this.override = null;
     this.blend = 0;
     this.lookAt = new THREE.Vector3();
@@ -72,10 +73,12 @@ export class CameraRig {
     this.framedAspect = this.cam.aspect;
     const touch = isTouchDevice() || document.body.classList.contains('has-touch');
     const h = window.innerHeight || 720, w = window.innerWidth || 1280;
-    const f = framing(a, touch && Math.min(w, h) < 600, touch);
+    const phone = touch && Math.min(w, h) < 600;
+    const f = framing(a, phone, touch);
     this.dist = f.dist;
     this.baseFov = f.fov;
-    this.keepIn = touch ? 0.56 : 0.74;  // how far from the middle he may get, in half-widths
+    // how far from the middle he may get, in half-widths (a phone on its side: clear of the thumbs)
+    this.keepIn = phone && a > 1.1 ? 0.42 : touch ? 0.56 : 0.74;
     // lens shift that puts the ground line at the wanted height
     const halfH = Math.tan(degToRad(f.fov / 2)) * f.dist;
     this.shift = 0.5 + 0.5 * this.lookY / halfH - f.ground;
@@ -107,13 +110,14 @@ export class CameraRig {
     this.focus.set(x, y, 0);
     this.anchor = x;
     this.groundY = y;
+    this.dropping = false;
     this.lead = this.leadY = 0;
     this.off.x = this.off.y = this.off.vx = this.off.vy = 0;
     this.trauma = 0;
     this.update(0, null, true);
   }
 
-  // target: { x, y, facing, vx, onGround, climbing }
+  // target: { x, y, facing, vx, vy, onGround, climbing }
   update(dt, target, instant = false) {
     this.time += dt;
     if (this.cam.aspect !== this.framedAspect) this.reframe();
@@ -131,10 +135,14 @@ export class CameraRig {
       this.leadY += (wantY - this.leadY) * damp(2.4, dt);
       // small steps (jabs, recoil, footwork) move him inside the frame, not the frame
       this.anchor = clamp(this.anchor, target.x - 0.35, target.x + 0.35);
-      // vertical: follow grounded height; when airborne only follow if leaving the framing band
-      if (target.onGround || target.climbing) this.groundY = target.y;
-      else if (target.y < this.groundY - 1.5) this.groundY = target.y + 1.5;
-      else if (target.y > this.groundY + 4.5) this.groundY = target.y - 4.5;
+      // vertical: follow grounded height; when airborne only follow if leaving the framing band.
+      // The faster he falls, the further ahead of him the view goes: he must see where he lands.
+      const fall = clamp((-(target.vy || 0) - 9) / 9, 0, 1);
+      if (target.onGround || target.climbing) { this.groundY = target.y; this.dropping = false; } else {
+        if (target.y < this.groundY - 1.5) this.dropping = true;
+        if (this.dropping) this.groundY = Math.min(this.groundY, target.y + 1.5 - 2.5 * fall);
+        if (target.y > this.groundY + 4.5) this.groundY = target.y - 4.5;
+      }
       const lo = this.minX + halfW, hi = this.maxX - halfW;
       let fx = lo > hi ? (this.minX + this.maxX) / 2 : clamp(this.anchor + this.lead, lo, hi);
       // the bounds may never push him to the edge of the picture (or under the thumb buttons)
@@ -142,7 +150,7 @@ export class CameraRig {
       const fy = Math.max(this.minY, this.groundY + this.leadY);
       const ey = fy - this.focus.y;
       this.focus.x += (fx - this.focus.x) * (instant ? 1 : damp(5, dt));
-      this.focus.y += ey * (instant ? 1 : damp(3.2 + Math.max(0, Math.abs(ey) - 1.5) * 1.6, dt)); // long falls: keep up
+      this.focus.y += ey * (instant ? 1 : damp(3.2 + Math.max(0, Math.abs(ey) - 1.5) * (1.6 + fall), dt)); // long falls: keep up
       this.crowd += (Math.min(1, (h.up + h.down) / 4) - this.crowd) * damp(1.6, dt);
     }
     this.zoom += (this.zoomTarget * (1 - 0.07 * this.crowd) - this.zoom) * damp(3, dt);
