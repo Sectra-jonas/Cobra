@@ -425,7 +425,7 @@ export class Director {
   toTitle(instant = false) {
     const g = this.game;
     this.mode = 'title';
-    this.titleT = 0;
+    this.titleT = instant ? 1.6 : 0; // skipped or coming back: the logo is already in its place
     this.text.hidden = true;
     this.hint.hidden = true;
     this.dot.style.opacity = 0;
@@ -461,7 +461,8 @@ export class Director {
     if (instant) caption(); else setTimeout(caption, 1100); // once the logo has moved out of its way
     if (instant) sound.playMusic('title', { fade: 0.6 });
     else setTimeout(() => { if (this.mode === 'title') sound.playMusic('title', { fade: 2.5 }); }, 2500);
-    if (this.onTitle) this.onTitle();
+    // after the slam the menu waits for the logo to have cleared the middle of the screen
+    if (instant) this.onTitle?.(); else setTimeout(() => { if (this.mode === 'title') this.onTitle?.(); }, 1000);
   }
 
   // Leave the title: blend to gameplay.
