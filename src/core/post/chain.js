@@ -51,6 +51,7 @@ export class PostChain {
     this.scene = null;       // the main render target
     this.shed = 0;           // optional passes switched off by the frame governor
     this.depthFx = 1;        // 0 while something without depth covers the picture (the title logo)
+    this.playfield = 1;      // 0 in cutscenes, where depth of field has no fixed plane to keep sharp
     this.streaks = 0;
     this.proj = new THREE.Vector4();
     this.fwd = new THREE.Vector3();
@@ -117,7 +118,7 @@ export class PostChain {
     cam.getWorldDirection(this.fwd);
     const side = THREE.MathUtils.smoothstep(-this.fwd.z, 0.86, 0.96);
     const ao = this.aoOn ? this.ao.amount * this.depthFx : 0;
-    const dof = this.dofOn ? side * this.depthFx : 0;
+    const dof = this.dofOn ? side * this.depthFx * this.playfield : 0;
     this.shafts.update(cam, this.shed < 3 ? this.depthFx : 0);
 
     this.renderPass.render(this.scene);

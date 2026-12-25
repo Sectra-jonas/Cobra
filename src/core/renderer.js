@@ -292,6 +292,9 @@ export class Renderer {
     }
     const C = this.composer;
     if (C.depthFx < this.wantDepthFx) C.depthFx = Math.min(this.wantDepthFx, C.depthFx + dt * 1.5);
+    // letterboxed scenes put actors at any depth, close to the camera: everything stays sharp there
+    const cine = u.uLetterbox.value > 0.01 ? 0 : 1;
+    C.playfield += Math.max(-dt * 4, Math.min(dt * 1.5, cine - C.playfield));
     const speed = S.speed[0], rage = S.rage[0], low = S.low[0];
     const f = this.flash;
     u.uFlash.value.set(f.color.r, f.color.g, f.color.b, Math.min(calm ? CALM_FLASH : 1, f.amount));
