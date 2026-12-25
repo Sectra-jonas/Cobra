@@ -21,6 +21,8 @@
 //   &t=1.3 (freeze time) &zoom=1 &face=1 &ty=0.95 (look-at height) &yaw=rad (override root yaw)
 //   &cam=front|side|34|back (camera direction) &cy=height &light=night|studio &spacing=1.3 &gun=pistol|smg|none
 //   &tstep=0.05 (time offset per rig, e.g. kinds=cobra,cobra,cobra,cobra to see a cycle)
+//   anim=roll|slide|airDash|elbow|spinKick|diveKick|stomp|skid|land|finisher (moves.js; t is 0..1 through the move)
+//   &aim=deg (with anim=aim|smg|run: where the gun points, 90 = straight up)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -30,6 +32,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createCharacter, CHARACTER_KINDS } from '../src/actors/characters.js';
 import { Poses, emptyPose, layerUpper, copyPose, rimUniforms } from '../src/actors/rig.js';
+import { Moves } from '../src/actors/moves.js';
 
 const q = new URLSearchParams(location.search);
 const kinds = (q.get('kinds') || CHARACTER_KINDS.join(',')).split(',');
@@ -137,12 +140,21 @@ composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight),
 composer.addPass(new OutputPass());
 
 const target = emptyPose();
+const aimDeg = q.has('aim') ? parseFloat(q.get('aim')) : null, aimStep = parseFloat(q.get('aimstep') || '0');
 const clock = new THREE.Clock();
 let simT = 0;
 function poseFor(r, t) {
   t += r.index * tstep;
   for (const k in target) target[k] = 0;
   const f = r.facing;
+  r.moveYaw = null;
+  if (aimDeg !== null) r.aimAngle = (aimDeg + r.index * aimStep) * Math.PI / 180;
+  if (Moves[anim]) {
+    const turn = Moves[anim](target, Math.min(1, t), f);
+    r.moveYaw = (f > 0 ? 1 : -1) * (Math.PI / 2 - 0.35) + turn;
+    r.yaw = r.moveYaw;
+    return target;
+  }
   switch (anim) {
     case 'run': Poses.run(target, t * 2 * Math.PI * 2.2, 1); if (r.kind === 'cobra') layerUpper(target, Poses.aimPistol(copyPose({}, target), f, 0), 1); break;
     case 'runfree': Poses.run(target, t * 2 * Math.PI * 2.2, 1); break;
@@ -153,8 +165,8 @@ function poseFor(r, t) {
     case 'fall': Poses.jump(target, -8); break;
     case 'crouch': Poses.crouch(target, t); break;
     case 'climb': Poses.climb(target, t * 6); break;
-    case 'aim': Poses.idle(target, t); Poses.aimPistol(target, f, 0); break;
-    case 'smg': Poses.idle(target, t); Poses.aimSMG(target, f, 0); break;
+    case 'aim': Poses.idle(target, t); Poses.aimPistol(target, f, 0); Moves.aimLean(target, r.aimAngle); break;
+    case 'smg': Poses.idle(target, t); Poses.aimSMG(target, f, 0); Moves.aimLean(target, r.aimAngle); break;
     case 'throw': Poses.idle(target, t); Poses.throwArm(target, f, (t % 1)); break;
     case 'headbutt': Poses.idle(target, t); Poses.headbutt(target, (t % 1)); break;
     case 'punch': Poses.idle(target, t); Poses.punch(target, (t % 1), f); break;
@@ -177,7 +189,7 @@ function frame(dt) {
   simT += dt;
   const t = fixedT !== null ? fixedT : simT;
   for (const r of rigs) {
-    r.update(dt, poseFor(r, t), fixedT !== null ? 60 : 14, yawO);
+    r.update(dt, poseFor(r, t), fixedT !== null ? 60 : 14, yawO ?? r.moveYaw);
     if (anim === 'run' || anim === 'runfree' || anim === 'walk') {
       // keep the rig in place, but feed velocity to the secondary motion
     }

@@ -427,6 +427,7 @@ export class Rig {
     this.yaw = Math.PI / 2 - 0.35;
     this.hitFlash = 0;
     this.items = {};
+    this.aimAngle = 0; // where aimR points the gun: radians above the horizon, see _aim
     // cinematic hand contacts: { pos: world Vector3 (palm centre), quat: world Quaternion, w: 0..1 }
     this.handIK = { L: null, R: null };
     this.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
@@ -966,7 +967,7 @@ export class Rig {
     this._dynamics(dt, p);
 
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
-    const hf = this.hitFlash > 0 ? Math.min(1, this.hitFlash * 8) * 0.85 : 0;
+    const hf = this.hitFlash > 0 ? Math.min(1, this.hitFlash * 8) * 0.07 : 0; // held through hit-stops: it must not white out
     for (const m of this.mats) if (m.userData.hit) m.userData.hit.value = hf;
   }
 
@@ -984,24 +985,31 @@ export class Rig {
   }
 
   // Aim IK: put the shooting hand in front of the chest and point the held weapon (hand -y
-  // axis) exactly along the facing direction (or the root's forward when scripted), upright.
+  // axis) exactly along the aim, upright: the facing direction (or the root's forward when
+  // scripted) raised by `aimAngle` (radians, set by the player). `pitch` is muzzle climb on top.
   _aim(w, pitch, scripted) {
     const J = this.j, S = this.scale;
     let fx, fz;
     if (scripted) { const f = _v2.set(0, 0, 1).transformDirection(this.root.matrixWorld); fx = f.x; fz = f.z; } else { fx = this.facing; fz = 0; }
     const hl = Math.hypot(fx, fz) || 1;
     fx /= hl; fz /= hl;
-    const D = new THREE.Vector3(fx * Math.cos(pitch), Math.sin(pitch), fz * Math.cos(pitch));
+    const base = scripted ? 0 : this.aimAngle, ang = base + pitch;
+    const D = new THREE.Vector3(fx * Math.cos(ang), Math.sin(ang), fz * Math.cos(ang));
     const R = new THREE.Vector3(-fz, 0, fx).negate(); // character's right when facing D
     const smg = this.items.smg && this.items.smg.visible;
     // tuned so muzzles line up with the gameplay bullet spawn (player.gunY / muzzle offsets)
     const reach = (smg ? 0.5 : 0.56) * S, drop = (smg ? 0.15 : 0.13) * S, side = (smg ? 0.06 : 0.02) * S;
     const c = J.chest.localToWorld(_v1.set(0, (this.spec.female ? 0.19 : 0.21) * S, 0.04 * S));
     const kick = Math.max(0, pitch) * 0.12 * S;
-    const palm = c.addScaledVector(new THREE.Vector3(fx, 0, fz), reach - kick).addScaledVector(R, side).add(_v2.set(0, -drop, 0));
-    // hand basis: fingers' axis (-y) along D, thumb (+z) up
+    // the fist swings about the shoulders with the aim; steep angles push it out so the arm
+    // clears the face (up) and the belt (down)
+    const sn = Math.sin(base), cs = Math.cos(base);
+    const out = (reach - kick) * cs + drop * sn + (sn > 0 ? 0.14 * sn : -0.34 * sn) * S;
+    const up = (reach - kick) * sn * (sn < 0 ? 0.86 : 1) - drop * cs;
+    const palm = c.addScaledVector(_v3.set(fx, 0, fz), out).addScaledVector(R, side).add(_v2.set(0, up, 0));
+    // hand basis: fingers' axis (-y) along D, thumb (+z) up, square to the barrel at any angle
     const y = D.clone().negate();
-    const z = _v3.set(0, 1, 0).addScaledVector(y, -y.y).normalize();
+    const z = _v3.set(-fx * Math.sin(ang), Math.cos(ang), -fz * Math.sin(ang));
     const x = new THREE.Vector3().crossVectors(y, z);
     _m2.makeBasis(x, y, z);
     const q = new THREE.Quaternion().setFromRotationMatrix(_m2);
@@ -1093,14 +1101,14 @@ export class Rig {
 
 // ------------------------------------------------------------ pose library
 
-const LEG = 0.45; // metres per leg unit (thigh = shin = 1)
+export const LEG = 0.45; // metres per leg unit (thigh = shin = 1)
 const TAU = Math.PI * 2;
 const ease = (t) => t * t * (3 - 2 * t);
 const frac = (x) => x - Math.floor(x);
 
 // Ankle target (z forward, y up; leg units, relative to the hip socket), foot world pitch
 // (positive = toes down) and lateral offset (+ = outward) -> thigh/knee/foot angles.
-function legIK(o, side, z, y, pitch, x = 0) {
+export function legIK(o, side, z, y, pitch, x = 0) {
   const d = Math.min(1.997, Math.hypot(z, y, x));
   const kb = Math.acos(clamp(d * d / 2 - 1, -1, 1));
   const alpha = Math.atan2(z, -y);
@@ -1112,10 +1120,10 @@ function legIK(o, side, z, y, pitch, x = 0) {
   return o;
 }
 // ground height for the ankle in leg units given the pose's pelvis drop
-const groundY = (o) => -2 - (o.hipsY || 0) / LEG;
+export const groundY = (o) => -2 - (o.hipsY || 0) / LEG;
 
 // Arm two-bone IK in the sagittal plane: wrist target (z fwd, y up) metres from the shoulder.
-function armIK(o, side, z, y, L1 = 0.295, L2 = 0.265) {
+export function armIK(o, side, z, y, L1 = 0.295, L2 = 0.265) {
   const d = clamp(Math.hypot(z, y), Math.abs(L1 - L2) + 0.01, (L1 + L2) * 0.998);
   const alpha = Math.atan2(z, -y);
   const a1 = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
