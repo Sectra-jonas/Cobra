@@ -142,9 +142,14 @@ function cached(key, fn) {
   return cache.get(key);
 }
 
+// Linear components, which toTexture() then stores in an sRGB map: authored tones come out a
+// good deal darker than written. The levels are lit for that, but it crushed the darkest ones
+// (iron, dark timber) to 0.1% reflectance, black holes under any light. TOE is the floor real
+// paint, soot and weathered wood keep; it fades out before the mid tones.
+const TOE = 0.075;
 const hex = (c) => {
   const col = new THREE.Color(c);
-  return [col.r, col.g, col.b];
+  return [col.r, col.g, col.b].map((v) => v + TOE * Math.exp(-v * 9));
 };
 
 // ----------------------------------------------------------------- surfaces
