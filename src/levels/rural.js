@@ -144,7 +144,7 @@ export default {
     L.checkpoint(4);
     // anything taller than a man that can be walked past stands with its front on the fighting line:
     // nobody disappears behind it, and whoever is on top still has it under his feet
-    if (L.has('makePickupTruck')) L.place('makePickupTruck', 6.2, 0, -0.75, { opts: { seed: 2 } });
+    if (L.has('makePickupTruck')) L.place('makePickupTruck', 6.2, 0, -1, { opts: { seed: 2 } });
     else L.block(3.5, 8.8, 0, 1.86, -1, 1, 'rustMetal', { ledge: true });
     if (L.has('makeGasStation')) L.place('makeGasStation', 19.5, 0, -3.5, { opts: { seed: 16 } });
     else { L.block(10, 16.5, 0, 3.6, -6, -0.5, 'stuccoWhite', { ledge: true }); L.block(18, 27, 4.6, 4.8, -2, 2, 'steelPainted', { ledge: true }); }
@@ -201,7 +201,7 @@ export default {
 
     // ---------------------------------------------------------- 4. water tower & silo (150–200)
     L.checkpoint(152);
-    if (L.has('makePickupTruck')) L.place('makePickupTruck', 156, 0, -0.75, { opts: { seed: 9 } });
+    if (L.has('makePickupTruck')) L.place('makePickupTruck', 156, 0, -1, { opts: { seed: 9 } });
     if (L.has('makeWaterTowerRural')) {
       const wt = L.place('makeWaterTowerRural', 168, 0, -3.7, { opts: { height: 14, name: 'HAYDEN', seed: 5 } });
       L.burger(165.5, 14 * 0.55, 'smg');
