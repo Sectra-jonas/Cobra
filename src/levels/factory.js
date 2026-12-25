@@ -197,7 +197,7 @@ export default {
     L.encounter(100, [
       { type: 'axeman', dx: 13 }, { type: 'axeman', dx: -13, delay: 0.7 },
       { type: 'knifer', dx: 13, wave: 2 }, { type: 'thug', dx: -13, elite: true, delay: 0.9, wave: 2 },
-      { type: 'bomber', dx: 13, wave: 3 }, { type: 'axeman', dx: -13, elite: true, delay: 1, wave: 3 },
+      { type: 'bomber', dx: 13, wave: 3 }, { type: 'axeman', dx: -13, elite: true, delay: 1, wave: 3 }, { type: 'thug', dx: 13, delay: 2.2, wave: 3 },
     ], { lock: 12, banner: 'SHIFT CHANGE', sub: 'The night crew clocks in' });
     L.encounter(120, [{ type: 'grabber', dx: 14 }, { type: 'thug', dx: -12, delay: 1 }]);
 
@@ -223,7 +223,7 @@ export default {
     // second locked fight, under the crane
     L.encounter(150, [
       { type: 'axeman', dx: 13 }, { type: 'gunner', x: 146, y: T2 + 0.05, delay: 1 },
-      { type: 'grabber', dx: -13, wave: 2 }, { type: 'thug', dx: 13, delay: 0.6, wave: 2 }, { type: 'gunner', dx: 13, elite: true, delay: 1.6, wave: 2 },
+      { type: 'grabber', dx: -13, wave: 2 }, { type: 'thug', dx: 13, delay: 0.6, wave: 2 }, { type: 'gunner', dx: 13, elite: true, delay: 1.6, wave: 2 }, { type: 'axeman', dx: -13, delay: 2.8, wave: 2 },
     ], { lock: 12.5, banner: 'UNDER THE CRANE', sub: 'Watch the catwalk above you' });
     L.drum(172.2); L.crate(191.5); L.drum(193);
     L.encounter(178, [

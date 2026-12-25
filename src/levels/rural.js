@@ -237,7 +237,7 @@ export default {
     L.encounter(181, [
       { type: 'thug', dx: 14 }, { type: 'knifer', dx: -14, delay: 0.8 },
       { type: 'biker', dx: 24, facing: -1, wave: 2 }, { type: 'gunner', dx: 14, elite: true, delay: 1, wave: 2 },
-      { type: 'biker', dx: -24, facing: 1, wave: 3 }, { type: 'grabber', dx: 14, delay: 0.8, wave: 3 }, { type: 'bomber', dx: -14, delay: 1.6, wave: 3 },
+      { type: 'biker', dx: -24, facing: 1, wave: 3 }, { type: 'grabber', dx: 14, delay: 0.8, wave: 3 }, { type: 'bomber', dx: -14, delay: 1.6, wave: 3 }, { type: 'axeman', dx: 14, delay: 2.6, wave: 3 },
     ], { lock: 13, banner: 'IRON CIRCLE', sub: 'Listen for the engines' });
 
     // ---------------------------------------------------------- 5. the motel (200–260)

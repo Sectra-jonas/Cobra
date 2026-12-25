@@ -501,6 +501,7 @@ export default {
     ], { lock: 12, banner: 'MARKET CLOSED', sub: 'They come from both ends of the street' });
 
     // ---------------------------------------------------------- block E: construction site
+      { type: 'thug', dx: 14, delay: 3.2, wave: 2 },
     building(L, 236, 24, 28.8, { style: 'panel', seed: 16, z: -9, walkable: false });
     simpleProp(L, 'makeChainLinkFence', 224, 0, -2.5, { width: 12, height: 3.2 });
     simpleProp(L, 'makeChainLinkFence', 236, 0, -2.5, { width: 12, height: 3.2 });
