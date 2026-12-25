@@ -784,11 +784,10 @@ export class Game {
     const seen = Math.abs(x - this.camRig.focus.x) < this.camRig.visibleHalfWidth() + 0.7;
     if (s.type === 'biker' && !s.emerge) {
       const side = s.facing ? -s.facing : Math.sign(x - this.player.body.x) || 1;
-      x = this.camRig.focus.x + side * this.bikeStart();
-      const gy = this.world.groundAt(x, 1);
-      if (!isFinite(gy) || gy > 0.6) return null;
-      y = gy + 0.05;
-      opts.facing = -side;
+      const at = this.bikeSpot(side);
+      if (!at) return null;
+      x = at.x; y = at.y;
+      opts.facing = at.facing;
     } else if (!s.emerge && seen) {
       if (y > 1.2) opts.emerge = true;
       else {
@@ -800,9 +799,18 @@ export class Game {
     return this.spawnEnemy(s.type, x, y, opts);
   }
 
-  // How far from the middle of the frame a bike starts: well outside it, and further where the
-  // view is narrow, so that its headlight at the edge always gives about a second of warning.
-  bikeStart() { return Math.max(22, this.camRig.visibleHalfWidth() + 9); }
+  // Where a bike starts: well outside the frame, and further where the view is narrow, so that its
+  // headlight at the edge always gives about a second of warning. It comes from the other side (or
+  // from closer by) if crates would stop it before anybody has seen it. { x, y, facing } or null.
+  bikeSpot(side) {
+    const W = this.world, half = this.camRig.visibleHalfWidth(), f = this.camRig.focus.x, far = Math.max(22, half + 9);
+    for (const [s, d] of [[side, far], [-side, far], [side, half + 9], [-side, half + 9]]) {
+      const x = f + s * d, a = Math.min(x - 1, f + s * (half - 3)), b = Math.max(x + 1, f + s * (half - 3)), y = W.groundAt(x, 1);
+      if (!isFinite(y) || y > 0.6 || W.solids.some((q) => q.x0 < b && q.x1 > a && q.y0 < 1.5 && q.y1 > y + 0.1)) continue;
+      return { x, y: y + 0.05, facing: -s };
+    }
+    return null;
+  }
 
   // Moves a body a little sideways unless something solid is there. A body pushed even slightly
   // into a crate would be thrown out on its far side by the collision code, into the next crate.
@@ -870,9 +878,8 @@ export class Game {
     if (x < this.world.minX + 1 || x > this.world.maxX - 1) return null;
     if (type === 'biker') {
       // from further out: its headlight announces it at the edge of the frame first
-      x = cam.focus.x + side * this.bikeStart();
-      if (Math.abs(this.world.groundAt(x, 0.4)) > 0.3 || this.enemies.some((e) => e.alive && e.bike)) return null;
-      return this.spawnEnemy('biker', x, 0.02, { facing: -side });
+      const at = this.enemies.some((e) => e.alive && e.bike) ? null : this.bikeSpot(side);
+      return at && this.spawnEnemy('biker', at.x, at.y, { facing: at.facing });
     }
     // collect tiers at x
     const tiers = [];
