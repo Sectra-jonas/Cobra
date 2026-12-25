@@ -653,12 +653,14 @@ export class HUD {
 
   /**
    * One line of news. A tip (`tip`: true) may name controls in brackets, 'HOLD [SPACE]', which
-   * are drawn as keycaps; it gets time to be read, and the latest status line waits for it.
+   * are drawn as keycaps; it gets time to be read, and the latest status line waits for it. One
+   * that it cuts short comes back afterwards.
    */
   toast(text, time = 2, tip = false) {
     if (!tip && this.tipHold > 0) { this.queued = [text, time]; return; }
-    this.tipHold = tip ? Math.min(2.4, time) : 0;
     const box = this.n.toast;
+    if (tip && this.toastT > 0.6 && !box.classList.contains('tip')) this.queued = [box.textContent, Math.max(1.2, this.toastT)];
+    this.tipHold = tip ? Math.min(2.4, time) : 0;
     if (tip) { box.innerHTML = this.caps(text); text = text.replace(/[[\]]/g, ''); } else box.textContent = text;
     box.classList.toggle('tip', tip);
     box.classList.add('on');

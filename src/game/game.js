@@ -303,8 +303,9 @@ export class Game {
 
   /**
    * First-time prompts, one idea each. `at`: earliest moment in seconds; `when`: the situation it
-   * is about, so a prompt turns up when it is useful. `text` is read when shown, because the names
-   * depend on the device in use at that moment; the HUD draws what is in brackets as a keycap.
+   * is about, so a prompt turns up when it is useful; `now`: a warning, which does not wait for a
+   * status line to finish. `text` is read when shown, because the names depend on the device in use
+   * at that moment; the HUD draws what is in brackets as a keycap.
    */
   makeTips(index) {
     this.tipGap = 0;
@@ -337,11 +338,11 @@ export class Game {
       { at: 8, when: () => this.enemies.some((e) => e.armor > 0 && Math.abs(e.body.x - P.body.x) < 9), text: () => 'SCALE PLATING — GRENADES CRACK IT FASTEST' },
       rage,
     ];
-    // the long jump goes with the first pool and again with the last
+    // the long jump goes with the first pool and again with the last, a good second before the rim
     return [
-      { at: 3, when: () => P.body.x > 47 && P.body.x < 60, text: () => `MOLTEN METAL AHEAD — HOLD ${K('jump')} FOR A LONG JUMP`, dur: 3.6 },
-      { at: 3, when: () => P.body.x > 112 && P.body.x < 130, text: () => `${press()} ${K('dodge')} IN MID-AIR TO DASH FORWARD`, dur: 3.4 },
-      { at: 3, when: () => P.body.x > 170 && P.body.x < 187, text: () => `MORE MOLTEN METAL — RUN UP AND HOLD ${K('jump')}`, dur: 3.4 },
+      { at: 3, now: true, when: () => P.body.x > 44 && P.body.x < 60, text: () => `MOLTEN METAL AHEAD — HOLD ${K('jump')} FOR A LONG JUMP`, dur: 3.6 },
+      { at: 3, now: true, when: () => P.body.x > 112 && P.body.x < 130, text: () => `${press()} ${K('dodge')} IN MID-AIR TO DASH FORWARD`, dur: 3.4 },
+      { at: 3, now: true, when: () => P.body.x > 170 && P.body.x < 187, text: () => `MORE MOLTEN METAL — RUN UP AND HOLD ${K('jump')}`, dur: 3.4 },
       rage,
     ];
   }
@@ -938,8 +939,9 @@ export class Game {
       this.tipT = (this.tipT || 0) + dt;
       // situational ones wait for their moment without holding up the rest
       this.tipGap = (this.tipGap || 0) - dt;
-      if (this.tipGap <= 0 && !this.lock && P.control && P.alive && !(this.hud.toastT > 0)) {
-        const i = this.tips.findIndex((t) => this.tipT > t.at && (!t.when || t.when()));
+      if (this.tipGap <= 0 && !this.lock && P.control && P.alive) {
+        const busy = this.hud.toastT > 0;
+        const i = this.tips.findIndex((t) => (t.now || !busy) && this.tipT > t.at && (!t.when || t.when()));
         if (i >= 0) { const [t] = this.tips.splice(i, 1); this.hud.toast(t.text(), t.dur || 3.2, true); this.tipGap = (t.dur || 3.2) + 1; }
       }
     }
