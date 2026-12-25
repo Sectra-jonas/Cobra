@@ -55,6 +55,7 @@ export class Ingrid {
     this.body.x = spot.x;
     this.body.y = spot.y;
     this.body.vx = this.body.vy = 0;
+    this.toss = null;
     this.alive = true;
     this.appearances++;
     this.rig.setOpacity(1);
@@ -79,10 +80,24 @@ export class Ingrid {
   release() {
     if (this.state !== 'carried') return;
     this.state = 'waiting';
-    this.carrier = null;
+    this.carrier = this.toss = null;
     this.body.vy = 3;
     this.body.onGround = false;
     this.game.hud.toast('INGRID IS FREE — get to her!');
+  }
+
+  // Let go over molten metal or a gap she jumps clear, to the nearest firm ground.
+  jumpClear() {
+    const W = this.game.world, b = this.body, from = Math.max(b.y, 0) + 0.6;
+    for (let d = 0.4; d < 24; d += 0.4) {
+      for (const x of [b.x - d, b.x + d]) {
+        const y = W.groundAt(x, from);
+        if (y < -0.5 || !isFinite(y) || W.hazardAt(x, y - 1, 1.8, 2) || !W.fits(x, y + 0.02, b.w, b.h)) continue;
+        this.toss = { x0: b.x, y0: b.y, x, y, t: 0, T: Math.min(1, 0.4 + d * 0.06) };
+        this.facing = Math.sign(x - b.x);
+        return;
+      }
+    }
   }
 
   lose() {
@@ -146,6 +161,19 @@ export class Ingrid {
         return;
       case 'waiting': {
         this.rig.root.visible = true;
+        const s = this.toss;
+        if (s) {
+          s.t = Math.min(s.T, s.t + dt);
+          const u = s.t / s.T;
+          b.x = s.x0 + (s.x - s.x0) * u;
+          b.y = s.y0 + (s.y - s.y0) * u + 6 * u * (1 - u);
+          b.vx = b.vy = 0;
+          Poses.jump(p, 5 - 10 * u);
+          if (u === 1) this.toss = null;
+          break;
+        }
+        const floor = g.world.groundAt(b.x, b.y + 0.05);
+        if (!isFinite(floor) || g.world.hazardAt(b.x, floor + 0.05, 0.8, 0.5)) { this.jumpClear(); if (this.toss) break; }
         // a fight that closes the street does not drag her into it: she waits outside
         const W = g.world, x0 = W.minX, x1 = W.maxX;
         W.minX = -60; W.maxX = g.def.length + 60;
