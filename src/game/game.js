@@ -1222,7 +1222,10 @@ export class Game {
   togglePause() {
     if (this.state === 'play') {
       this.state = 'paused';
-      if (this.player.cock >= 0) this.player.cancelAction(); // pausing lets go of every button: not a throw
+      const P = this.player; // pausing lets go of every button: nothing pressed or held before it comes out after it
+      if (P.cock >= 0) P.cancelAction();
+      P.fireBuffer = P.grenadeBuffer = 0;
+      P.grenadeHeld = false;
       this.hud.dim(true);
       sound.setMuffle(0.85);
       sound.sfx('pause');
