@@ -87,9 +87,10 @@ function mist(scene, U, cards) {
       float t = uTime * vMove.x * 0.02;
       float n = texture2D(uNoise, p + vec2(t, 0.0)).r * 0.6 + texture2D(uNoise, p * 2.3 + vec2(-t * 1.7, t * 0.6)).g * 0.4;
       float body = smoothstep(0.30, 0.74, n);
-      // hugs the ground, fades out upward along a ragged line, never shows its lower edge
+      // hugs the ground, fades out upward along a ragged line, never shows its lower edge nor the
+      // line where it stands on the street
       float v = vP.z, top = 1.0 - smoothstep(0.15, 1.0, v + (0.5 - n) * 0.55);
-      float a = vCol.a * top * smoothstep(0.0, 0.10, v) * (0.35 + 0.85 * body);
+      float a = vCol.a * top * smoothstep(0.0, 0.10, v) * smoothstep(0.0, 0.55, vP.y) * (0.35 + 0.85 * body);
       vec3 f = lightField(vP.xy);
       a *= 1.0 + min(0.9, dot(f, vec3(0.4))) * vMove.z;
       gl_FragColor = vec4(vCol.rgb * uFieldAmb + f * 0.55 * vMove.z, min(a, 0.85));
