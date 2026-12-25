@@ -1230,8 +1230,9 @@ export class Player {
     const box = this.meleeBox(d);
     const y = a.type === 'kick' ? b.y + 1.25 : b.y + 1.55;
     if (a.type === 'kick') g.particles.slash?.(b.x + dir * 0.7, b.y + 1.2, 0.3, dir, { angle: 0.15, size: 1.9, color: [0.8, 0.95, 1.2] });
-    // nearest first, so a crowd shares the blow sensibly
-    let hits = 0;
+    // nearest first, so a crowd shares the blow sensibly; a fuel drum is only struck when it is
+    // the drum he means, not because it stands beside the man he hits
+    let hits = 0, man = false;
     const seen = this.seen || (this.seen = []);
     seen.length = 0;
     for (const t of this.foes) {
@@ -1239,10 +1240,12 @@ export class Player {
       const tb = t.bounds();
       if (tb.x1 < box.x0 || tb.x0 > box.x1 || tb.y1 < box.y0 || tb.y0 > box.y1) continue;
       seen.push(t);
+      if (!t.isProp) man = true;
     }
     seen.sort((p, q) => Math.abs((p.bounds().x0 + p.bounds().x1) / 2 - b.x) - Math.abs((q.bounds().x0 + q.bounds().x1) / 2 - b.x));
     for (const t of seen) {
       if (hits >= d.max) break;
+      if (man && t.kind === 'drum') continue;
       this.strike(t, a.dmg, { dir, y, move: a.type === 'strike' ? 'elbow' : a.type, push: d.push, launch: d.launch, stun: d.stun });
       hits++;
     }
