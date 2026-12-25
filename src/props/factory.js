@@ -593,7 +593,9 @@ export function makeFurnace({ width = 10, height = 12, ladder = true } = {}) {
     emitters: [
       { type: 'embers', pos: V(0, sill + 0.6, zf + 0.4), rate: 30 },
       { type: 'sparks', pos: V(0, sill, zf + 0.5), rate: 12 },
-      { type: 'smoke', pos: V(0, 4.2, zf + 1.2), rate: 6 },
+      // two thin wisps off the front edge of the hood: a thick plume there is cut in half by its slope
+      { type: 'smoke', pos: V(-1.5, hy - 1.0, zf + 1.65), rate: 0.7 },
+      { type: 'smoke', pos: V(1.6, hy - 1.0, zf + 1.65), rate: 0.7 },
       { type: 'smoke', pos: V(-1.15, H, scz + 0.2), rate: 3 },
       { type: 'smoke', pos: V(1.15, H, scz + 0.2), rate: 3 },
     ],
