@@ -773,6 +773,13 @@ export class HUD {
     if (c.pips !== left) { c.pips = left; [...n.pips.children].forEach((p, i) => p.classList.toggle('gone', i >= left)); }
   }
 
+  /** A pointer's height, moved out of the way of the line of text while one is up. */
+  clearOfLine(x, y) {
+    const b = this.toastT > 0 ? this.line : null;
+    if (!b || x < b.l || x > b.r || y <= b.t || y >= b.b) return y;
+    return Math.round(y - b.t < b.b - y ? b.t : b.b);
+  }
+
   // Off-screen pointer toward a world target (already projected to screen space), pinned inside
   // the free part of the screen with a chevron aimed at the target. Two pointers: 'h-arrow'
   // (Ingrid/exit) and 'h-barrow' (missing burger).
@@ -788,9 +795,11 @@ export class HUD {
     let x = Math.round(Math.min(w - e.r, Math.max(e.l, sx)));
     let y = Math.round(Math.min(h - e.b, Math.max(top, sy)));
     const other = id === 'h-barrow' && this.arrowKinds['h-arrow'] && this.arrowPos['h-arrow'];
+    y = this.clearOfLine(x, y);
     if (other && Math.abs(other.x - x) < 46 && Math.abs(other.y - y) < 46) { // both the same way: under it, over it or beside it
-      if (other.y + 50 <= h - e.b) y = other.y + 50;
-      else if (other.y - 50 >= top) y = other.y - 50;
+      const under = other.y + 50, over = other.y - 50;
+      if (under <= h - e.b && this.clearOfLine(x, under) === under) y = under;
+      else if (over >= top && this.clearOfLine(x, over) === over) y = over;
       else x = other.x + (other.x > w / 2 ? -50 : 50);
     }
     const r = Math.round(Math.atan2(sy - y, sx - x) * 50) / 50;
