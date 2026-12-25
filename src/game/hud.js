@@ -27,6 +27,10 @@ const CSS = `
 #hud * { box-sizing: border-box; }
 /* one soft gradient behind the top strip keeps it legible over neon and daylight alike */
 #hud::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--in-top) + ${u(140)}); background: linear-gradient(180deg, rgba(3,5,12,.82), rgba(3,5,12,.6) 40%, rgba(3,5,12,.22) 75%, transparent); transition: opacity .4s; }
+/* under a bright sky it would swallow the light: there it is thinner, and the small print gets dark edges instead */
+#hud.day::before { height: calc(var(--in-top) + ${u(104)}); background: linear-gradient(180deg, rgba(3,5,12,.55), rgba(3,5,12,.34) 50%, rgba(3,5,12,.1) 80%, transparent); }
+#hud.day :is(.h-hp, .h-hi, .h-rage, .h-chip, .h-minilives) { text-shadow: 0 1px 2px #000, 0 0 5px rgba(3,5,12,.9); }
+#hud.day .h-hi, #hud.day .h-ragebox:not(.ready, .on) .h-rage { color: #e3eaf8; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- vitals */
@@ -383,6 +387,9 @@ export class HUD {
 
   /** While a scene plays inside the level only banners show. */
   cine(on) { if (this.scene !== on) { this.scene = on; this.el.classList.toggle('cine', on); } }
+
+  /** For levels in daylight, see #hud.day. */
+  day(on) { this.el.classList.toggle('day', on); }
 
   /** Clears the picture for the pause menu; messages carry on where they were. */
   dim(on) { this.el.classList.toggle('paused', on); }

@@ -106,6 +106,7 @@ function startPlay() {
   progress.reach(game.levelIndex);
   game.state = 'play';
   hud.show(true);
+  hud.day(!!game.def.sky?.sunAmt);
   hud.banner(game.def.name, game.def.subtitle || '', 3.2);
   const id = game.loadId;
   if (game.def.location) setTimeout(() => { if (game.loadId === id && mode === 'game') hud.location(game.def.location, game.def.locationSub || ''); }, 1800);
