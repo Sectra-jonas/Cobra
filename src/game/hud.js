@@ -626,7 +626,9 @@ export class HUD {
   // clauses past that.
   fit(title, sub) {
     const l = layout, port = l.kind === 'port', phone = port || l.kind === 'land';
-    const room = (l.w - l.left - l.right) * (phone ? 0.96 : 0.57);
+    const line = (l.w - l.left - l.right) * (phone ? 0.96 : 0.57);
+    // the title has the style word (and the pause button) beside it, except where it stands below them
+    const room = phone || document.documentElement.classList.contains('ui-tight') ? line : Math.min(line, l.w - 2 * (l.right + (l.touch ? 64 : 0) + 250 * l.u));
     const base = port ? Math.max(30, 50 * l.u) : phone ? Math.max(30, 46 * l.u) : Math.max(26, 76 * l.u);
     let need = textWidth(title, base, 700, 0.03);
     if (phone && need > room * 1.25 && / — /.test(title)) { title = title.split(' — ').pop(); need = textWidth(title, base, 700, 0.03); }
@@ -635,7 +637,7 @@ export class HUD {
     this.n.bt.style.fontSize = size < base ? `${size.toFixed(1)}px` : '';
     const ss = port ? Math.max(14, 18 * l.u) : phone ? Math.max(13, 17 * l.u) : Math.max(13, 24 * l.u);
     const lines = port ? 1.8 : phone ? 1 : 1;
-    const wide = (t) => textWidth(t, ss, 400, port ? 0.07 : phone ? 0.08 : 0.12) > room * lines;
+    const wide = (t) => textWidth(t, ss, 400, port ? 0.07 : phone ? 0.08 : 0.12) > line * lines;
     while (sub && wide(sub)) {
       const cut = Math.max(sub.lastIndexOf(' · '), sub.lastIndexOf(' — '), sub.lastIndexOf(' – '));
       if (cut < 8) break;
