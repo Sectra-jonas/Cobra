@@ -115,6 +115,7 @@ export class Player {
     this.move = null;           // roll, slide or air dash in progress
     this.coyote = 0;
     this.jumpBuffer = this.fireBuffer = this.dodgeBuffer = this.downBuffer = this.grenadeBuffer = 0;
+    this.grenadeHeld = false;   // THROW was pressed and is still down, but no throw has come of it yet
     this.jumpCut = true;
     this.airDashes = 1;
     this.dodgeCool = 0; this.dodgeLen = 1;
@@ -135,7 +136,7 @@ export class Player {
     this.cock = -1;             // s the grenade button has been held, -1 when it is not
     this.throwAim.t = -9;       // the clock below starts again
     this.lift = 0;              // visual offset easing out a ledge snap
-    this.guard = 0;
+    this.guard = this.brace = 0;
     this.deadT = 0;
     this.hurtT = 0;
     this.time = 0;
@@ -190,7 +191,8 @@ export class Player {
       this.owned.add('pill');
       return;
     }
-    this.weapon = w;
+    // the better weapon stays in his hand; a lesser one only makes it as good as new
+    if (WEAPONS[w].tier > WEAPONS[this.weapon].tier) this.weapon = w;
     this.weaponTime = 1;
     this.owned.add(w);
     sound.sfx('gunCock', { volume: 0.8 });
@@ -369,9 +371,16 @@ export class Player {
       if (input.pressed('jump')) this.jumpBuffer = JUMP_BUFFER;
       if (input.pressed('dodge')) this.dodgeBuffer = DODGE_BUFFER;
       if (input.pressed('down')) this.downBuffer = DOWN_BUFFER;
-      if (input.pressed('fire')) this.fireBuffer = FIRE_BUFFER;
-      if (input.pressed('grenade')) this.grenadeBuffer = FIRE_BUFFER;
+      // pressed in a dodge, they come out when it ends; a throw also waits for a blow or a hit to pass
+      const m = this.move, a = this.action, rest = m ? m.def.dur - m.t : 0;
+      if (input.pressed('fire')) this.fireBuffer = Math.max(FIRE_BUFFER, rest + 0.1);
+      if (input.pressed('grenade')) {
+        this.grenadeBuffer = Math.max(FIRE_BUFFER, rest + 0.1, this.hurtT + 0.1, a && a.melee ? a.dur - a.t + 0.1 : 0);
+        this.grenadeHeld = true;
+      }
     } else this.jumpBuffer = this.dodgeBuffer = this.downBuffer = this.fireBuffer = this.grenadeBuffer = 0;
+
+    if (!ctl || !input.down('grenade')) this.grenadeHeld = false;
 
     this.updateAim(dt, ctl);
     const n = Math.max(1, Math.ceil(dt / STEP - 0.05));
@@ -1008,12 +1017,16 @@ export class Player {
     if (this.weaponTime <= 0) this.loseWeapon();
   }
 
-  // ---- grenades: a tap lobs the usual arc, holding the button previews and steers it
+  // ---- grenades: a tap lobs the usual arc, holding the button previews and steers it. A button
+  // still held after a dodge, a blow or a hit starts (or resumes) the throw then.
   updateGrenade(dt) {
     if (this.cock < 0) {
-      if (this.grenadeBuffer <= 0 || this.action || this.move) return;
+      const a = this.action;
+      if ((this.grenadeBuffer <= 0 && !this.grenadeHeld) || this.move || this.hurtT > 0) return;
+      if (a && !(a.melee && a.hitDone && a.t >= a.dur * a.def.cancel)) return;
       this.grenadeBuffer = 0;
-      if (this.grenades <= 0) { sound.sfx('emptyClick'); return; }
+      if (this.grenades <= 0) { this.grenadeHeld = false; sound.sfx('emptyClick'); return; }
+      this.action = null;
       this.cock = 0;
     }
     if (this.move || this.hurtT > 0) { this.cancelAction(); return; }
@@ -1218,8 +1231,9 @@ export class Player {
     const box = this.meleeBox(d);
     const y = a.type === 'kick' ? b.y + 1.25 : b.y + 1.55;
     if (a.type === 'kick') g.particles.slash?.(b.x + dir * 0.7, b.y + 1.2, 0.3, dir, { angle: 0.15, size: 1.9, color: [0.8, 0.95, 1.2] });
-    // nearest first, so a crowd shares the blow sensibly
-    let hits = 0;
+    // nearest first, so a crowd shares the blow sensibly; a fuel drum is only struck when it is
+    // the drum he means, not because it stands beside the man he hits
+    let hits = 0, man = false;
     const seen = this.seen || (this.seen = []);
     seen.length = 0;
     for (const t of this.foes) {
@@ -1227,10 +1241,12 @@ export class Player {
       const tb = t.bounds();
       if (tb.x1 < box.x0 || tb.x0 > box.x1 || tb.y1 < box.y0 || tb.y0 > box.y1) continue;
       seen.push(t);
+      if (!t.isProp) man = true;
     }
     seen.sort((p, q) => Math.abs((p.bounds().x0 + p.bounds().x1) / 2 - b.x) - Math.abs((q.bounds().x0 + q.bounds().x1) / 2 - b.x));
     for (const t of seen) {
       if (hits >= d.max) break;
+      if (man && t.kind === 'drum') continue;
       this.strike(t, a.dmg, { dir, y, move: a.type === 'strike' ? 'elbow' : a.type, push: d.push, launch: d.launch, stun: d.stun });
       hits++;
     }
@@ -1534,15 +1550,18 @@ export class Player {
     this.updateLaser();
   }
 
-  // Bare-handed with somebody close: hands come up, knees soften.
+  // Standing in a fight: feet apart and weight forward; bare-handed the hands come up as well.
   stance(p, dt) {
     const near = !this.ranged && (this.meleeTarget(5) || this.meleeTarget(5, -this.facing));
+    const set = near || (this.ranged && (this.weapon === 'smg' || this.target || this.aimHold > 0 || this.aimsManually()));
+    this.brace = lerp(this.brace, set ? 1 : 0, damp(set ? 12 : 3, dt));
+    if (this.brace > 0.01) Poses.braced(p, this.facing, this.brace);
     const g = this.guard = lerp(this.guard, near ? 1 : 0, damp(near ? 9 : 3, dt));
     if (g < 0.01) return;
     const f = this.facing, br = Math.sin(this.time * 5) * 0.03;
     const N = f > 0 ? 'R' : 'L', F = f > 0 ? 'L' : 'R', s = N === 'L' ? 1 : -1;
     const to = (k, x) => { p[k] = lerp(p[k], x, g); };
-    to('spineX', 0.1); to('chestX', 0.08 + br); to('neckX', -0.08);
+    to('chestX', 0.08 + br); to('neckX', -0.08);
     to('sh' + N + 'X', -0.62 + br); to('sh' + N + 'Z', s * 0.12); to('el' + N + 'X', -1.85);
     to('sh' + F + 'X', -0.95 - br); to('sh' + F + 'Z', -s * 0.1); to('el' + F + 'X', -1.6);
     if (g > 0.5) p.gripL = p.gripR = 1;

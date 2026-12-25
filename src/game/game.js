@@ -33,6 +33,7 @@ export const DIFFICULTY = {
   cobra: { id: 'cobra', name: 'COBRA', damage: 1.5, enemyHp: 1.2, enemySpeed: 1.1, enemyCooldown: 0.75, playerDamage: 0.9, spawn: 1.3 },
 };
 
+const LIFE_FIRST = 20000, LIFE_STEP = 60000; // points: about one life a section, so that losing one counts
 const WAVE_REST = 1.2; // s between the last man but one going down and the next wave
 
 function makeEnvMap(renderer, colors) {
@@ -109,16 +110,25 @@ export class Game {
   // After a lost WebGL context three.js uploads geometry and textures again by itself; only what
   // was rendered on the GPU (the environment map) must be remade. True = play can go on.
   async restoreGpu() {
-    if (this.state === 'play') this.togglePause(); // a gamepad can resume behind the message
-    if (!this.scene || this.loading || this.state !== 'paused') return false;
-    const loadId = this.loadId;
-    this.loading = true; // nothing is drawn until the textures are back
+    this.restoring = true; // a level that is ready meanwhile starts paused (main.js)
+    // a gamepad can resume behind the message
+    const pause = () => { if (this.state === 'play' && input.mode === 'game') this.togglePause(); };
+    let loadId = 0;
     try {
+      pause();
+      while (this.loading) await new Promise((r) => setTimeout(r, 100)); // the level on its way comes first
+      if (!this.scene) return false;
+      pause();
+      loadId = this.loadId;
+      this.loading = true; // nothing is drawn until the textures are back
       this.envRT = makeEnvMap(this.renderer.gl, this.def.env || {}); // the old one went with the context
       this.scene.environment = this.envRT.texture;
       const { extra, rigs } = this.pooled; // people, cars and pickups still to come went with it as well
       await this.warmGpu(extra.filter((o) => !o.parent), rigs);
-    } finally { if (loadId === this.loadId) this.loading = false; } // or a level load has taken over
+    } finally {
+      if (loadId === this.loadId) this.loading = false; // or a level load has taken over
+      this.restoring = false;
+    }
     return true;
   }
 
@@ -127,7 +137,7 @@ export class Game {
     this.difficulty = DIFFICULTY[this.difficultyName];
     this.score = 0;
     this.lives = 3;
-    this.nextLife = 10000;
+    this.nextLife = LIFE_FIRST;
     this.levelIndex = 0;
     this.totalKills = 0;
   }
@@ -342,12 +352,13 @@ export class Game {
     const P = this.player, near = (d) => this.enemies.some((e) => e.alive && Math.abs(e.body.x - P.body.x) < d);
     const sign = (heavy) => this.tells.signs.some((m) => m.visible && m.material.uniforms.uHeavy.value === heavy);
     const rage = { at: 8, when: () => P.rage >= 1, text: () => `COLD BLOOD IS READY — ${press()} ${K('rage')} TO SLOW THE WORLD`, dur: 3.6 };
-    const above = () => { const b = this.missingBurger(); return b && Math.abs(b.x - P.body.x) < 6 && b.y > P.body.y + 2; };
+    const above = () => { const b = this.missingBurger(); return b && Math.abs(b.x - P.body.x) < 8 && b.y > P.body.y + 2; };
     if (index === 0) return [
       { at: 0.6, text: () => `${K('move') === '[STICK]' ? 'DRAG THE ' : ''}${K('move')} TO RUN`, dur: 2.4 },
       { at: 3, when: () => near(12), text: () => `TAP ${K('fire')} TO STRIKE — KEEP TAPPING FOR A COMBO` },
       { at: 3, when: above, text: () => 'BURGERS HIDE WEAPONS — LOOK UP, ONE IS CLOSE BY' },
       { at: 4, when: () => sign(1), text: () => `RED FANGS MEAN GET CLEAR — ${press()} ${K('dodge')} TO ROLL`, dur: 3.6 },
+      { at: 5, text: () => `THE WAY OUT TAKES FOUR BURGERS, INGRID AND ${this.def.quota} OF THE GANG`, dur: 4 },
       { at: 5, when: () => P.body.onGround && this.world.ladderAt(P.body.x, P.body.y + 0.1, 1.2)?.y1 > P.body.y + 1, text: () => `HOLD ${K('up')} TO CLIMB THE LADDER` },
       { at: 7, text: () => `HOLD ${K('jump')} TO ${thumbs() ? 'GO' : 'JUMP'} HIGHER` },
       { at: 10, when: () => sign(0), text: () => 'PALE RINGS MEAN HIT FIRST — A BLOW STOPS THE ATTACK' },
@@ -357,12 +368,12 @@ export class Game {
       { at: 18, when: () => this.missingBurger(), text: () => 'THE BURGER MARKER LEADS TO YOUR NEXT WEAPON', dur: 3.4 },
       { at: 20, when: () => P.grenades > 0 && near(12), text: () => (thumbs() ? `TAP ${K('grenade')} FOR A GRENADE` : `PRESS ${K('grenade')} TO THROW A GRENADE`) },
       { at: 24, when: () => P.body.onGround && P.body.y > 2.5, text: () => `${K('down')} + ${K('jump')} TO DROP DOWN A FLOOR` },
-      { at: 28, text: () => `THE WAY OUT TAKES FOUR BURGERS, INGRID AND ${this.def.quota} OF THE GANG`, dur: 4 },
       { at: 32, when: () => near(14) && this.destructibles.list.some((d) => d.kind === 'drum' && d.alive && Math.abs(d.x - P.body.x) < 12), text: () => 'RED DRUMS BLOW UP — SET ONE OFF WHEN THEY STAND CLOSE', dur: 3.4 },
       { at: 36, when: () => near(12) && Math.abs(P.body.vx) > 4, text: () => `${K('down') === '[↓]' ? 'PRESS' : 'PULL'} ${K('down')} AT A RUN TO SLIDE INTO THEIR LEGS`, dur: 3.4 },
     ];
     if (index === 1) return [
-      { at: 4, text: () => 'MIX YOUR MOVES — VARIETY RAISES YOUR STYLE RANK', dur: 3.4 },
+      { at: 0.5, now: true, when: () => this.enemies.some((e) => e.alive && e.bike && (P.body.x - e.body.x) * e.facing > 8), text: () => `ENGINES — HOLD ${K('jump')} TO LET THE BIKE PASS UNDER YOU`, dur: 3.2 },
+      { at: 12, text: () => 'MIX YOUR MOVES — VARIETY RAISES YOUR STYLE RANK', dur: 3.4 },
       { at: 8, when: () => this.enemies.some((e) => e.armor > 0 && Math.abs(e.body.x - P.body.x) < 9), text: () => 'SCALE PLATING — GRENADES CRACK IT FASTEST' },
       rage,
     ];
@@ -426,7 +437,6 @@ export class Game {
       if (this.wet) this.wet.update(0, scene, cam);
       R.render(scene, cam, 0);
     };
-    const fade = R.fade;
     try {
       const compiled = Promise.all([compile(), R.composer.compile?.()]);
       const textures = texturesIn(scene, gl);
@@ -440,12 +450,14 @@ export class Game {
       for (const r of rigs) r?.setOpacity(0.5);
       await compile();
       if (!wanted()) return;
-      R.fade = 1;
-      draw(); // ANGLE finishes some D3D shader work on a program's first draw, not at link
-      for (const r of rigs) r?.setOpacity(1);
-      draw();
+      const fade = R.fade; // read here: the screen may have been faded in while this waited
+      try {
+        R.fade = 1;
+        draw(); // ANGLE finishes some D3D shader work on a program's first draw, not at link
+        for (const r of rigs) r?.setOpacity(1);
+        draw();
+      } finally { R.fade = fade; }
     } finally {
-      R.fade = fade;
       for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
       scene.remove(tmp);
       tmp.clear(); // a pooled rig that still had a parent would be left out next time
@@ -595,7 +607,7 @@ export class Game {
     }
     while (this.score >= this.nextLife) {
       this.lives++;
-      this.nextLife += 20000;
+      this.nextLife += LIFE_STEP;
       sound.sfx('extraLife');
       this.hud.toast('EXTRA LIFE!');
     }
@@ -628,8 +640,9 @@ export class Game {
   }
 
   onBurger(w) {
+    const found = !this.burgers.has(w);
     this.burgers.add(w);
-    if (this.burgers.size === 4) { sound.sfx('objective'); this.hud.toast('ALL FOUR BURGERS FOUND'); }
+    if (found && this.burgers.size === 4) { sound.sfx('objective'); this.hud.toast('ALL FOUR BURGERS FOUND'); }
     this.checkObjectives();
   }
 
@@ -774,11 +787,10 @@ export class Game {
     const seen = Math.abs(x - this.camRig.focus.x) < this.camRig.visibleHalfWidth() + 0.7;
     if (s.type === 'biker' && !s.emerge) {
       const side = s.facing ? -s.facing : Math.sign(x - this.player.body.x) || 1;
-      x = this.camRig.focus.x + side * (this.camRig.visibleHalfWidth() + 9);
-      const gy = this.world.groundAt(x, 1);
-      if (!isFinite(gy) || gy > 0.6) return null;
-      y = gy + 0.05;
-      opts.facing = -side;
+      const at = this.bikeSpot(side);
+      if (!at) return null;
+      x = at.x; y = at.y;
+      opts.facing = at.facing;
     } else if (!s.emerge && seen) {
       if (y > 1.2) opts.emerge = true;
       else {
@@ -788,6 +800,19 @@ export class Game {
       }
     } else if (!s.emerge) opts.entering = true;
     return this.spawnEnemy(s.type, x, y, opts);
+  }
+
+  // Where a bike starts: well outside the frame, and further where the view is narrow, so that its
+  // headlight at the edge always gives about a second of warning. It comes from the other side (or
+  // from closer by) if crates would stop it before anybody has seen it. { x, y, facing } or null.
+  bikeSpot(side) {
+    const W = this.world, half = this.camRig.visibleHalfWidth(), f = this.camRig.focus.x, far = Math.max(22, half + 9);
+    for (const [s, d] of [[side, far], [-side, far], [side, half + 9], [-side, half + 9]]) {
+      const x = f + s * d, a = Math.min(x - 1, f + s * (half - 3)), b = Math.max(x + 1, f + s * (half - 3)), y = W.groundAt(x, 1);
+      if (!isFinite(y) || y > 0.6 || W.solids.some((q) => q.x0 < b && q.x1 > a && q.y0 < 1.5 && q.y1 > y + 0.1)) continue;
+      return { x, y: y + 0.05, facing: -s };
+    }
+    return null;
   }
 
   // Moves a body a little sideways unless something solid is there. A body pushed even slightly
@@ -856,9 +881,8 @@ export class Game {
     if (x < this.world.minX + 1 || x > this.world.maxX - 1) return null;
     if (type === 'biker') {
       // from further out: its headlight announces it at the edge of the frame first
-      x += side * 8;
-      if (Math.abs(this.world.groundAt(x, 0.4)) > 0.3 || this.enemies.some((e) => e.alive && e.bike)) return null;
-      return this.spawnEnemy('biker', x, 0.02, { facing: -side });
+      const at = this.enemies.some((e) => e.alive && e.bike) ? null : this.bikeSpot(side);
+      return at && this.spawnEnemy('biker', at.x, at.y, { facing: at.facing });
     }
     // collect tiers at x
     const tiers = [];
@@ -1034,7 +1058,7 @@ export class Game {
 
     // exit
     if (!def.boss && this.state === 'play' && this.canLeave && P.body.x >= this.builder.exitX && P.alive) this.completeLevel();
-    if (this.state === 'play' && P.body.x >= this.builder.exitX - 2 && !(def.boss ? this.exitOpen : this.canLeave) && !this.exitNagT) {
+    if (this.state === 'play' && P.body.x >= this.builder.exitX - 2 && !this.bossStarted && !this.canLeave && !this.exitNagT) {
       this.exitNagT = 4;
       const need = [];
       if (this.burgers.size < 4) need.push(`${4 - this.burgers.size} BURGER${4 - this.burgers.size > 1 ? 'S' : ''}`);
@@ -1044,8 +1068,8 @@ export class Game {
     }
     if (this.exitNagT) { this.exitNagT -= dt; if (this.exitNagT <= 0) this.exitNagT = 0; }
 
-    // boss arena
-    if (def.boss && this.boss && this.exitOpen && !this.bossStarted && P.body.x > def.arena.x0 + 4 && P.alive) this.startBoss();
+    // boss arena: he does not go in without Ingrid, she could not follow once it is closed
+    if (def.boss && this.boss && this.canLeave && !this.bossStarted && P.body.x > def.arena.x0 + 4 && P.alive) this.startBoss();
     if (this.bossActive && this.boss) this.hud.boss(this.boss.name, this.boss.hp / this.boss.maxHp);
     if (this.state === 'finale') this.updateFinale(dt);
     if (this.state === 'outro') this.updateOutro(dt);
@@ -1066,7 +1090,7 @@ export class Game {
 
     // camera
     const cb = P.body;
-    this.camRig.update(rawDt * (this.slowT > 0 ? 0.6 : 1), { x: cb.x, y: cb.y, facing: P.facing, vx: cb.vx, onGround: cb.onGround, climbing: cb.climbing });
+    this.camRig.update(rawDt * (this.slowT > 0 ? 0.6 : 1), { x: cb.x, y: cb.y, facing: P.facing, vx: cb.vx, vy: cb.vy, onGround: cb.onGround, climbing: cb.climbing });
     sound.setListenerX(this.camRig.focus.x);
     this.updateAtmosphere(dt);
     this.particles.update(dt);

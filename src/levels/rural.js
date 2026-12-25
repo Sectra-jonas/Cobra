@@ -9,12 +9,12 @@ const T1 = 3.2;
 const CARS = -1.25; // parked vehicles stand behind the lane, see city.js
 
 // Rolling hills as a camera-facing strip with a noisy ridge line.
-function hills(L, { z, height, base = 0, color, seed, x0 = -120, x1 = 1100, rough = 1 }) { // reaches past the frame when the camera turns after the car
+function hills(L, { z, height, base = 0, color, seed, x0 = -120, x1 = 1100, rough = 1 }) { // reaches past the frame, also when the camera turns after the car
   const n = Math.round((x1 - x0) / 2.45);
   const pts = [];
   for (let i = 0; i <= n; i++) {
     const x = x0 + (x1 - x0) * i / n;
-    const h = base + height * (0.45 + 0.55 * TX.fbm((x - x0) / 90 * rough, seed * 0.37, 64, 5, seed));
+    const h = base + height * (0.45 + 0.55 * TX.fbm((x + 120) / 90 * rough, seed * 0.37, 64, 5, seed));
     pts.push([x, h]);
   }
   const pos = [], idx = [];
@@ -136,8 +136,8 @@ export default {
     L.solid(-60, 360, -6, 0);
 
     // ---------------------------------------------------------- distant landscape
-    hills(L, { z: -380, height: 70, base: 10, color: '#8a7aa8', seed: 3, rough: 0.6 });
-    hills(L, { z: -210, height: 30, base: 4, color: '#9a8a70', seed: 7, rough: 0.9 });
+    hills(L, { z: -380, height: 70, base: 10, color: '#8a7aa8', seed: 3, rough: 0.6, x0: -420 });
+    hills(L, { z: -210, height: 30, base: 4, color: '#9a8a70', seed: 7, rough: 0.9, x0: -420 });
     hills(L, { z: -110, height: 14, base: 1, color: '#8a8a48', seed: 11, rough: 1.4 });
     hills(L, { z: -55, height: 6, base: 0, color: '#7a7a3a', seed: 13, rough: 2.2 });
     // tree lines and poplars on the middle distance

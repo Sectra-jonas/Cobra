@@ -111,7 +111,7 @@ function startPlay() {
   if (game.def.location) setTimeout(() => { if (game.loadId === id && mode === 'game') hud.location(game.def.location, game.def.locationSub || ''); }, 1800);
   sound.playMusic(game.def.music || 'city');
   sound.setAmbience(game.def.ambience || null);
-  if (document.hidden) pauseGame(); // switched away while it loaded
+  if (document.hidden || game.restoring) pauseGame(); // switched away, or lost the picture, while it loaded
 }
 
 async function loadAndPlay(index) {

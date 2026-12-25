@@ -63,7 +63,8 @@ vibration, screen shake, reduced flashing, damage numbers and an FPS readout.
 
 - Cobra starts unarmed and **headbutts**. Weapons hide inside **beef burgers**: knife,
   .45 pistol, laser-sighted SMG and the **invincibility pill**.
-- Every weapon wears out. The **Quackometer** (a rubber duck) shows how long it lasts.
+- Every weapon wears out. The **Quackometer** (a rubber duck) shows how long it lasts. A burger
+  with a lesser weapon than the one in hand makes that one as good as new.
 - Carrying a tougher weapon brings more of the gang onto the street.
 - To clear a section: find **all four burgers**, rescue **Ingrid** (touch her and she
   follows), and take down the **gang quota**.
@@ -73,7 +74,7 @@ vibration, screen shake, reduced flashing, damage numbers and an FPS readout.
   little health left, or on the hardest difficulty, it kills.
 - Enemies from the original: bouncers in shades, knife throwers, gunmen, **bazooka women**,
   **pram-pushing ladies** (jump the pram!), axe men, bikers, bombers and kidnappers.
-- 3 lives, bonus lives at 10,000 and every 20,000 points.
+- 3 lives, a bonus life at 20,000 points and another every 60,000 after that.
 - Three playfields: **the City** (night), **the Rural area** (day) and **the Factory**,
   where you confront **the Night Slasher**.
 

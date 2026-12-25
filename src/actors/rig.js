@@ -1120,6 +1120,7 @@ export function legIK(o, side, z, y, pitch, x = 0) {
   o['th' + side + 'Z'] = Math.asin(clamp(x / Math.max(d, 1e-3), -1, 1)) * (side === 'L' ? 1 : -1);
   return o;
 }
+const LEG_KEYS = ['thLX', 'knLX', 'ftLX', 'thLZ', 'thRX', 'knRX', 'ftRX', 'thRZ'], LEG_WAS = {};
 // ground height for the ankle in leg units given the pose's pelvis drop
 export const groundY = (o) => -2 - (o.hipsY || 0) / LEG;
 
@@ -1186,6 +1187,19 @@ export const Poses = {
     o.shLX = 0.04 + br * 0.01; o.shLZ = 0.13; o.elLX = -0.22; o.hdLZ = -0.05; o.hdLX = 0.05;
     o.shRX = 0.06 + br * 0.01; o.shRZ = -0.13; o.elRX = -0.26; o.hdRX = 0.05;
     if (armed) { o.shRX = -0.12; o.shRZ = -0.1; o.elRX = -0.72; o.hdRX = -0.28; o.gripR = 1; }
+    return o;
+  },
+  // On top of idle: feet apart, knees soft, weight forward (facing f = 1 / -1), by weight w.
+  braced(o, f, w = 1) {
+    const N = f > 0 ? 'R' : 'L', F = f > 0 ? 'L' : 'R', was = LEG_WAS;
+    for (const k of LEG_KEYS) was[k] = o[k];
+    o.hipsY = lerp(o.hipsY, -0.055, w);
+    o.hipsZ = lerp(o.hipsZ, 0, w); o.hipsPX = lerp(o.hipsPX, 0, w);
+    o.spineX = lerp(o.spineX, 0.16, w); o.chestX = lerp(o.chestX, 0.04, w); o.neckX = lerp(o.neckX, -0.1, w);
+    const y = groundY(o);
+    legIK(o, F, 0.56, y, 0, 0.05);
+    legIK(o, N, -0.5, y + 0.05, 0.25, 0.08);
+    for (const k of LEG_KEYS) o[k] = lerp(was[k], o[k], w);
     return o;
   },
   run(o, phase, amp = 1) {

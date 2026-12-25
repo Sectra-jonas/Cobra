@@ -918,14 +918,15 @@ function hotSteelMat(level = 0) {
 /**
  * Molten-metal trough/pit: concrete casing with steel edge angles, hazard-striped front rim,
  * glowing refractory lining and an animated crust surface (shader). Rim walls are platforms.
- * Size: width x depth (default 6 x 3 m), rim height 0.9 m, metal surface at 0.62 m.
+ * Size: width x depth (default 6 x 3 m), rim height 0.9 m, filled to just under the front rim:
+ * the low camera would not see the metal any deeper down.
  * @param {{width?:number,depth?:number}} opts
  * userData.hazard = { x0, x1, y } - instant death when inside x0..x1 with feet below y.
  * userData.colliders: solid end walls (left/right rims). lights: orange glow along the pool.
  * emitters: embers/smoke over the surface. update(dt,t) animates the surface.
  */
 export function makeMoltenPool({ width = 6, depth = 3 } = {}) {
-  const W = width, d = depth, rh = 0.9, t = 0.4, sy = 0.62;
+  const W = width, d = depth, rh = 0.9, t = 0.4, sy = 0.62, top = 0.88;
   const g = new THREE.Group();
   g.name = 'moltenPool';
   const b = new Batch();
@@ -955,10 +956,10 @@ export function makeMoltenPool({ width = 6, depth = 3 } = {}) {
   soot.position.set(0, rh - 0.4, d / 2 + 0.003);
   g.add(soot);
   // the metal
-  const surf = new THREE.Mesh(B(W - 2 * t, 0.04, d - 2 * t, 0, sy - 0.02, 0), moltenMat(0, 1.8));
+  const surf = new THREE.Mesh(B(W - 2 * t, 0.04, d - 2 * t, 0, top - 0.02, 0), moltenMat(0, 1.8));
   surf.name = 'surface';
   g.add(surf);
-  const haze = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.1, 2.6), glowCard('#ff4a10', 0.1));
+  const haze = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.1, 2.6), glowCard('#ff4a10', 0.065));
   haze.position.set(0, sy + 0.8, 0);
   g.add(haze);
   b.build(g);
@@ -968,8 +969,8 @@ export function makeMoltenPool({ width = 6, depth = 3 } = {}) {
   const base = lights.map((l) => l.intensity);
   const emitters = [];
   for (let i = 0; i < n; i++) {
-    emitters.push({ type: 'embers', pos: V(-W / 2 + (W * (i + 0.5)) / n, sy + 0.1, 0), rate: 10 });
-    emitters.push({ type: 'smoke', pos: V(-W / 2 + (W * (i + 0.5)) / n, sy + 0.3, -0.3), rate: 2 });
+    emitters.push({ type: 'embers', pos: V(-W / 2 + (W * (i + 0.5)) / n, top + 0.05, 0), rate: 10 });
+    emitters.push({ type: 'smoke', pos: V(-W / 2 + (W * (i + 0.5)) / n, top + 0.2, -0.3), rate: 2 });
   }
   g.userData = {
     hazard: { x0: -W / 2 + t, x1: W / 2 - t, y: sy + 0.1 },
@@ -2026,11 +2027,12 @@ function shaftGeo(x0, x1, yTop, yBot, zTop, run, slant) {
  * with cold daylight and casting additive blue light shafts down toward the floor, a roller
  * shutter door, conduit/pipes, sodium wall lamps, signage ("DANGER MOLTEN METAL", "HARD HATS
  * REQUIRED", safety days board, "MILL No. 4" stencil). Front face at z=0 (depth 0.45 behind).
- * @param {{width?:number,height?:number,seed?:number,shafts?:boolean,noLampAt?:number}} opts  (no colliders;
- *   noLampAt: local x of something standing against the wall there, which gets no lamp behind it)
+ * @param {{width?:number,height?:number,seed?:number,shafts?:boolean,noLampAt?:number,variant?:number}} opts
+ *   (no colliders; noLampAt: local x of something standing against the wall there, which gets no lamp
+ *   behind it; variant 0..2: which bay has the door and which signs hang, for a long row of panels)
  * userData.lights: cold window lights + sodium lamps.
  */
-export function makeFactoryWall({ width = 24, height = 14, seed = 4, shafts = true, noLampAt = Infinity } = {}) {
+export function makeFactoryWall({ width = 24, height = 14, seed = 4, shafts = true, noLampAt = Infinity, variant = 0 } = {}) {
   const W = width, H = height;
   const g = new THREE.Group();
   g.name = 'factoryWall';
@@ -2074,8 +2076,8 @@ export function makeFactoryWall({ width = 24, height = 14, seed = 4, shafts = tr
     b.add(hazard2(), stripeUV(B(0.47, 1.2, 0.42, x, 0.6, 0.05), 0.4));
   }
   for (const yy of [by + 0.1, wy0 - 0.25, wy1 + 0.3, H - 0.3]) b.add(iron, B(W, 0.2, 0.08, 0, yy, -0.07), 1);
-  // roller shutter door in the second bay (or first)
-  const dbay = bays > 1 ? 1 : 0, dcx = -W / 2 + bw * (dbay + 0.5), dw = Math.min(4, bw - 1.2), dh = by - 0.2;
+  // roller shutter door
+  const dbay = bays > 2 ? [1, 2, 0][variant % 3] : bays > 1 ? 1 : 0, dcx = -W / 2 + bw * (dbay + 0.5), dw = Math.min(4, bw - 1.2), dh = by - 0.2;
   const shutter = B(dw, dh, 0.05, dcx, dh / 2, 0.02);
   b.add(mat('corrugated'), worldUV(shutter, 1.2, null, true));
   b.add(st, B(dw + 0.5, 0.5, 0.5, dcx, dh + 0.2, 0.1), 1);
@@ -2108,10 +2110,10 @@ export function makeFactoryWall({ width = 24, height = 14, seed = 4, shafts = tr
     g.add(s);
     return s;
   };
-  const b0 = winX[0];
-  addSign('danger', 1.4, b0 - bw * 0.25, 2.3, 0.01);
-  addSign('hardhat', 1.2, dcx + dw / 2 + 0.95, 2.2, 0.01);
-  if (bays > 2) addSign('board', 2.2, winX[2] - bw * 0.15, 2.0, 0.01);
+  const free = winX.filter((x, i) => i !== dbay), b0 = free[0] ?? winX[0];
+  addSign('danger', 1.4, b0 - bw * 0.2, 2.3, 0.01);
+  addSign('hardhat', 0.7, dcx + dw / 2 + 1.6, 2.2, 0.01); // beyond the column beside the door
+  if (bays > 2 && variant % 3 === 0) addSign('board', 2.2, free[1] - bw * 0.15, 2.0, 0.01);
   const millW = Math.min(9, W * 0.4, (H - wy1 - 0.9) * 4);
   if (millW > 2) addSign('mill', millW, winX[Math.floor(bays / 2)] + (bays % 2 ? 0 : -bw / 2), (wy1 + H) / 2 + 0.05, -0.095, { weathered: 0, transparent: true });
   const fb = new THREE.Mesh(B(0.3, 0.4, 0.12, b0 + bw * 0.35, 1.5, 0.06), solid('#a01810', 0.4, 0.3));

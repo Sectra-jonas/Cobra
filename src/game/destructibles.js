@@ -10,7 +10,7 @@ import { sound } from '../core/sound.js';
 const BLAST = 3.3;         // drum blast radius, metres
 const DRUM_DMG = 135;      // to enemies at the centre
 const DRUM_SELF = 30;      // to Cobra at the centre
-const FUSE = 0.55;
+const FUSE = 0.55, FUSE_NEAR = 0.95; // s; lit by a blow or a body it burns longer, so whoever stands there can get clear
 
 const LANE_Z = -0.62;
 
@@ -131,8 +131,8 @@ class Prop {
       this.hp -= dmg;
       g.particles.sparks(info.x ?? this.x, info.y ?? this.y + 0.5, 0, 6, -(info.dir || 1) * 0.4);
       sound.sfx('metalHit', { x: this.x, volume: 0.45, pitch: 0.8 });
-      if (this.fuse >= 0) this.fuse = Math.min(this.fuse, 0.06);
-      else if (this.hp <= 0) this.light(FUSE);
+      const shot = info.kind === 'bullet' || info.kind === 'knife';
+      if (this.fuse >= 0) { if (shot) this.fuse = Math.min(this.fuse, 0.06); } else if (this.hp <= 0) this.light(shot ? FUSE : FUSE_NEAR);
       return;
     }
     this.hp -= dmg;

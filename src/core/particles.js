@@ -484,7 +484,7 @@ const FX = {
   flame: preset({ sprite: S.flame, size: [0.85, 1.1], size1: 0.75, life: 0.05, c0: [8, 5, 2.2, 1], c1: [4, 1.2, 0.2, 0.5], rot: [-0.06, 0.06], sy: 0.72 }),
   gunSmoke: preset({ sprite: S.smoke, size: 0.22, size1: [0.8, 1.2], life: [0.5, 0.9], c0: [0.6, 0.58, 0.56, 0.32], c1: [0.4, 0.4, 0.42, 0], add: 0, lit: 0.8, e1: 0.8, drag: 2.4, spin: [-1.2, 1.2] }),
   // blood: graphic ink rather than gore
-  splat: preset({ sprite: S.splat, size: [0.75, 1.0], size1: [1.25, 1.6], life: [0.24, 0.34], c0: [0.42, 0.006, 0.012, 1], c1: [0.15, 0.0, 0.004, 0.95], add: 0, lit: 0.35, e0: 0.01, e1: 1.1 }),
+  splat: preset({ sprite: S.splat, size: [0.5, 0.65], size1: [0.8, 1.05], life: [0.24, 0.34], c0: [0.22, 0.004, 0.008, 0.85], c1: [0.1, 0.0, 0.003, 0.6], add: 0, lit: 0.35, e0: 0.01, e1: 1.1 }),
   drop: preset({ sprite: S.drop, size: [0.06, 0.13], size1: 0.04, life: [0.35, 0.8], c0: [0.42, 0.006, 0.012, 1], c1: [0.2, 0, 0.005, 0.4], add: 0, lit: 0.35, grav: 17, drag: 0.7, stretch: 1.6, bounce: 0 }),
   bloodMist: preset({ sprite: S.smoke, size: 0.25, size1: 0.8, life: 0.32, c0: [0.35, 0.012, 0.02, 0.4], c1: [0.2, 0, 0, 0], add: 0, lit: 0.4, e1: 0.8, drag: 3 }),
   // ground

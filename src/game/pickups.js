@@ -182,7 +182,7 @@ export class Pickup {
       P.giveWeapon(this.weapon);
       g.addScore(500, this.x, this.y + 1.5);
       g.onBurger(this.weapon);
-      g.hud.banner(`BURGER: ${LABEL[this.weapon]}`, this.weapon === 'pill' ? 'Ten seconds of invincibility – run them down!' : 'Watch the Quackometer — weapons wear out', 2);
+      g.hud.banner(`BURGER: ${LABEL[this.weapon]}`, this.weapon === 'pill' ? 'Ten seconds of invincibility – run them down!' : P.weapon !== this.weapon ? `The ${LABEL[P.weapon]} stays — good as new` : 'Watch the Quackometer — weapons wear out', 2);
     } else if (this.kind === 'grenades') {
       sound.sfx('reload');
       P.grenades = Math.min(9, P.grenades + 2);

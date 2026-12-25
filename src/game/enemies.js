@@ -997,8 +997,8 @@ export class Enemy {
     const ev = this.move(dt);
     const ahead = (P.x - b.x) * dir;
     const half = g.camRig.visibleHalfWidth(), edge = g.camRig.focus.x - dir * half, out = (edge - b.x) * dir;
-    if (out > 0 && out < 16 && ahead > 0) {
-      const k = 1 - out / 16;
+    if (out > 0 && out < 18 && ahead > 0) {
+      const k = 1 - out / 18;
       g.tells.sign(edge + dir * 0.8, b.y + 1.5, k, true);
       if (Math.random() < 0.6) g.particles.glow(edge + dir * 0.3, b.y + 1, 0.4, [5, 4.4, 3], 1 + k * 2, 0.06);
       if (!this.warned) { this.warned = true; sound.sfx('tellRed', { x: edge, volume: 0.6 }); }
@@ -1012,7 +1012,7 @@ export class Enemy {
       }
     }
     if (Math.random() < 0.3) g.particles.smoke(b.x - dir * 1.1, b.y + 0.4, 0, { vy: 0.3, size: 0.2, size1: 1, life: 0.9, color: [0.5, 0.5, 0.52, 0.25] });
-    if (ahead < -(half + 12) || Math.abs(b.x - P.x) > 48) {
+    if (ahead < -Math.max(22, half + 12) || Math.abs(b.x - P.x) > 48) {
       if (--this.passes > 0 && ahead < 0) { this.facing = -dir; this.struck = this.warned = false; sound.sfx('motorcycle', { x: b.x }); } else { this.leave(); return; }
     }
     this.bike.position.set(b.x, b.y, 0);
