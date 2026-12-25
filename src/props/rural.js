@@ -2609,11 +2609,17 @@ export function makeMotel(opts = {}) {
     ctx.fillStyle = '#f0e6cc'; ctx.font = `bold 40px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('OFFICE', w / 2, h / 2 + 2);
   }, (ctx, w, h) => { ctx.fillStyle = '#f0e6cc'; ctx.font = `bold 40px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('OFFICE', w / 2, h / 2 + 2); }, 0.8);
   b.add(offM, B(1.2, 0.3, 0.04, -W / 2 + 2.05, 2.62, zf + 0.04));
-  // posts (ground → deck, deck → overhang)
-  const postZ = zf + walk - 0.15;
+  // posts (ground → deck, deck → overhang). The fighting line runs along the edge of the deck: the
+  // lower ones stand back from it, under a beam each, so that nobody fights behind a row of posts.
+  const postZ = zf + walk - 0.15, lowZ = zf + 0.05;
+  const lowPost = (x) => {
+    b.add(postM, cylY(0.07, f1, x, f1 / 2, lowZ, 10));
+    b.add(postM, beamBetween(V(x, 2.2, lowZ), V(x, f1 - 0.05, zf + walk * 0.62), 0.07, 0.07, 0));
+    b.add(postM, B(0.1, 0.12, walk - 0.1, x, f1 - 0.04, zf + walk / 2));
+  };
   for (let i = 0; i <= n; i++) {
     const x = -W / 2 + i * bw + (i === 0 ? 0.15 : i === n ? -0.15 : 0);
-    b.add(postM, cylY(0.07, f1, x, f1 / 2, postZ, 10));
+    lowPost(x);
     b.add(postM, cylY(0.06, 5.75 - deckTop, x, (deckTop + 5.75) / 2, postZ, 10));
   }
   // railing: top rail, bottom rail, pickets
@@ -2649,7 +2655,7 @@ export function makeMotel(opts = {}) {
     b.add(postM, cylY(0.025, 0.95, sx1, 0.47, z, 6));
     b.add(postM, cylY(0.025, 1.0, lx1 + 1.6, deckTop - 1.6 * (rise / run) + 0.48, z, 6));
   }
-  b.add(postM, cylY(0.07, f1, lx1 - 0.1, f1 / 2, zf + walk - 0.15, 10));
+  lowPost(lx1 - 0.1);
   // walkway clutter: ice machine, soda machine, housekeeping cart, potted plants
   const iceM = panelMat('motelIce', 256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#b9bec2'; ctx.fillRect(0, 0, w, h);
@@ -2819,7 +2825,7 @@ export function makeDiner(opts = {}) {
     ctx.fillStyle = '#a5161b'; ctx.font = `bold 46px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('H A Y D E N   D I N E R', w / 2, h / 2 + 2);
   });
-  b.add(frieze, place(new THREE.PlaneGeometry(L * 0.6, 0.24), 0, winY1 + 0.385, zf + 0.012));
+  b.add(frieze, place(new THREE.PlaneGeometry(L * 0.5, 0.24), -L * 0.18, winY1 + 0.385, zf + 0.012)); // clear of the entrance and the neon
   // window band with lit interior
   const interior = panelMat('dinerInterior', 1024, 160, (ctx, w, h) => {
     ctx.fillStyle = '#c9b48c'; ctx.fillRect(0, 0, w, h);
@@ -2833,10 +2839,11 @@ export function makeDiner(opts = {}) {
     const gr = ctx.createLinearGradient(0, 0, 0, h);
     gr.addColorStop(0, '#d8c8a0'); gr.addColorStop(0.5, '#7a6a50'); gr.addColorStop(1, '#2a2218');
     ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
-  }, 1.2);
-  b.add(interior, B(L - 0.3, winY1 - winY0, 0.02, 0, (winY0 + winY1) / 2, zf - 0.25));
-  b.add(M.glass(), B(L - 0.2, winY1 - winY0, 0.012, 0, (winY0 + winY1) / 2, zf - 0.02));
-  for (let x = -L / 2 + 0.1; x <= L / 2; x += 1.0) b.add(steel, B(0.05, winY1 - winY0, 0.05, x, (winY0 + winY1) / 2, zf));
+  }, 0.85);
+  // the body behind is one solid box: the picture of the lit inside lies on it, with no pane over it
+  // (glass here is dark and opaque)
+  b.add(interior, B(L - 0.2, winY1 - winY0, 0.02, 0, (winY0 + winY1) / 2, zf + 0.005));
+  for (let x = -L / 2 + 0.1; x <= L / 2; x += 1.0) b.add(steel, B(0.05, winY1 - winY0, 0.05, x, (winY0 + winY1) / 2, zf + 0.03));
   // barrel roof
   const roof = new THREE.CylinderGeometry(1, 1, L + 0.3, 32, 1, false, 0, PI).rotateZ(PI / 2).scale(1, crown - eaveY, D / 2 + 0.15);
   b.add(solid('#b9bcbc', 0.4, 0.7), place(roof, 0, eaveY, 0));
@@ -2845,8 +2852,9 @@ export function makeDiner(opts = {}) {
   const vx = L * 0.18;
   b.add(steel, B(1.9, eaveY - 0.12, 1.0, vx, (eaveY - 0.12) / 2 + 0.06, zf + 0.5));
   b.add(red, B(2.0, 0.14, 1.1, vx, eaveY - 0.05, zf + 0.55));
-  b.add(interior, B(1.2, 2.0, 0.02, vx, 1.25, zf + 1.0));
-  b.add(M.glass(), B(1.2, 2.0, 0.012, vx, 1.25, zf + 1.015));
+  const door = B(1.2, 2.0, 0.02, vx, 1.25, zf + 1.0), duv = door.attributes.uv;
+  for (let i = 0; i < duv.count; i++) duv.setX(i, 0.4 + duv.getX(i) * 0.1); // a slice of the same picture, undistorted
+  b.add(interior, door);
   b.add(steel, B(0.04, 2.0, 0.03, vx, 1.25, zf + 1.03));
   for (let i = 0; i < 2; i++) b.add(conc, B(2.0, 0.17, 0.4, vx, 0.085 + i * 0.17, zf + 1.6 - i * 0.35), 1);
   // rooftop neon
@@ -2862,13 +2870,13 @@ export function makeDiner(opts = {}) {
   nb.add(dn);
   const openN = neonMat('OPEN 24 HRS', { color: '#38e8ff', border: false }).clone();
   const on = new THREE.Mesh(new THREE.PlaneGeometry(0.42 * openN.userData.aspect, 0.42), openN);
-  on.position.set(L * 0.36, winY1 + 0.48, zf + 0.06);
+  on.position.set(L * 0.37, winY1 + 0.34, zf + 0.24); // in front of the eave
   g.add(on);
   blob(g, L + 1.5, D + 2, 0, 0.3, 0.5);
   tuftsAlong(g, 16, seed + 1, -L / 2 - 0.5, L / 2 + 0.5, zf + 0.4, 0.3);
   const lights = [
-    { pos: V(-L / 4, 1.9, zf + 0.8), color: '#ffd9a0', intensity: 10, distance: 7 },
-    { pos: V(L / 4, 1.9, zf + 0.8), color: '#ffd9a0', intensity: 10, distance: 7 },
+    { pos: V(-L / 4, 1.9, zf + 1.6), color: '#ffd9a0', intensity: 5, distance: 7 },
+    { pos: V(L / 4, 1.9, zf + 1.6), color: '#ffd9a0', intensity: 5, distance: 7 },
     { pos: V(-L * 0.18, crown + 0.9, 0.9), color: '#ff2a3a', intensity: 14, distance: 9 },
   ];
   g.userData.lights = lights;
