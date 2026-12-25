@@ -384,15 +384,37 @@ export class Player {
     if (this.scriptPos) { b.x = this.scriptPos.x; b.y = this.scriptPos.y; this.rig.root.position.copy(this.scriptPos); }
     this.move = this.action = null;
     this.rig.aimAngle = 0;
-    this.rig.update(dt, this.scriptPose, this.scriptRate || 10, this.scriptYaw ?? null);
+    let pose = this.scriptPose;
+    if (this.settling && !b.onGround) { // control ended in mid-air: he drops first
+      pose = this.over;
+      for (const k in pose) pose[k] = 0;
+      Poses.jump(pose, b.vy);
+    }
+    this.rig.update(dt, pose, this.scriptRate || 10, this.scriptYaw ?? null);
     this.rig.blob.position.y = 0.015;
     this.rig.root.visible = this.scriptVisible !== false;
     if (!this.scriptLaser) this.beam.visible = false;
     this.dots.visible = this.marker.visible = false;
     this.rig.show('grenade', false);
     this.rageT = this.focusT = 0;
+    if (this.rageShown) this.game.renderer.rageLook = this.rageShown = Math.max(0, this.rageShown - dt * 2.5);
     this.worldNow = 1;
     this.cameraHint(false);
+  }
+
+  /**
+   * For the endings, every frame before they set scriptPos: whatever he was doing when control was
+   * taken, he comes down to the ground below him. Only the height changes, the script owns x.
+   */
+  settle(dt) {
+    const b = this.body, W = this.game.world, x = b.x;
+    b.climbing = this.crouching = false;
+    b.vx = 0;
+    if (W.fits(b.x, b.y, b.w, STAND)) b.h = STAND;
+    const air = !b.onGround, ev = moveBody(W, b, dt);
+    b.x = x;
+    if (ev.landed && air) this.landed(ev.fallSpeed);
+    this.settling = true;
   }
 
   updateRage(dt, ctl) {

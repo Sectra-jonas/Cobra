@@ -1170,6 +1170,7 @@ export class Game {
     this.finaleT = 0;
     this.bossActive = false;
     this.bossDone = true;
+    this.renderer.fade = 0; // in case it caught Cobra on his way to a respawn
     this.hud.boss(null);
     this.player.control = false;
     this.player.body.vx = 0;
@@ -1243,6 +1244,7 @@ export class Game {
     const cx = (P.body.x + b.x) / 2;
     this.camRig.override = { pos: new THREE.Vector3(cx - 3, 3.2, 15), look: new THREE.Vector3(b.x, Math.max(2, b.y + 1), 0), fov: 32, blendTime: 1.2 };
     // Cobretti watches; Ingrid runs to him
+    P.settle(dt);
     const pp = P.tmp;
     for (const k2 in pp) pp[k2] = 0;
     Poses.idle(pp, t, 0);
@@ -1324,6 +1326,7 @@ export class Game {
     P.scriptPose = pp;
     P.scriptYaw = null;
     const b = P.body;
+    P.settle(dt);
     if (!this.outroIn) {
       const dx = tx - b.x;
       if (Math.abs(dx) > 0.15 && t < 6) {
