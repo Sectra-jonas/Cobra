@@ -110,8 +110,7 @@ export class Game {
     if (!this.scene || this.loading || this.state !== 'paused') return false;
     this.loading = true; // nothing is drawn until the textures are back
     try {
-      this.envRT?.dispose();
-      this.envRT = makeEnvMap(this.renderer.gl, this.def.env || {});
+      this.envRT = makeEnvMap(this.renderer.gl, this.def.env || {}); // the old one went with the context
       this.scene.environment = this.envRT.texture;
       await this.warmGpu([], []);
     } finally { this.loading = false; }
