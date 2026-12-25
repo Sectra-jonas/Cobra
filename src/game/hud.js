@@ -326,6 +326,7 @@ export class HUD {
     this.hold = 0;                   // while > 0 the line on screen is being read and others wait
     this.queue = [];                 // those others: [text, time]
     this.noteT = 0;
+    this.tipText = null;
     this.rageMax = 1;
     this.arrowKinds = {};
     this.arrowPos = {};
@@ -360,7 +361,10 @@ export class HUD {
     this.pop = 0;
 
     layout.onChange((l) => this.resize(l));
-    input.onDevice?.(() => this.keys());
+    input.onDevice?.(() => {
+      this.keys();
+      if (this.toastT > 0 && this.tipText) n.toast.innerHTML = this.caps(this.tipText()); // the keys of the one just picked up
+    });
     this.keys();
   }
 
@@ -655,9 +659,10 @@ export class HUD {
   }
 
   /**
-   * One line of news. A tip (`tip`: true) may name controls in brackets, 'HOLD [SPACE]', which
-   * are drawn as keycaps. Every line gets time to be read, a tip more of it, and what arrives
-   * meanwhile waits its turn. A line that a tip cuts short comes back afterwards.
+   * One line of news. A tip (`tip`: true, or the function that words it) may name controls in
+   * brackets, 'HOLD [SPACE]', which are drawn as keycaps. Every line gets time to be read, a tip
+   * more of it, and what arrives meanwhile waits its turn. A line that a tip cuts short comes back
+   * afterwards.
    */
   toast(text, time = 2, tip = false) {
     const box = this.n.toast;
@@ -667,8 +672,9 @@ export class HUD {
     }
     if (tip && this.toastT > 0.6 && !box.classList.contains('tip')) this.queue.unshift([box.textContent, Math.max(1.2, this.toastT)]);
     this.hold = Math.min(tip ? 2.4 : 1, time);
+    this.tipText = typeof tip === 'function' ? tip : null;
     if (tip) { box.innerHTML = this.caps(text); text = text.replace(/[[\]]/g, ''); } else box.textContent = text;
-    box.classList.toggle('tip', tip);
+    box.classList.toggle('tip', !!tip);
     box.classList.add('on');
     this.toastT = time;
     this.n.note.classList.remove('on');
