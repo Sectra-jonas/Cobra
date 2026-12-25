@@ -135,6 +135,12 @@ export class Boss {
     this.stepN = 0;
   }
 
+  /** In the picture, by at least `margin` from its sides. */
+  seen(margin = 0) {
+    const cam = this.game.camRig;
+    return Math.abs(this.body.x - cam.focus.x) < cam.visibleHalfWidth() - margin;
+  }
+
   /** The window after a big attack: he hangs there and takes extra damage. */
   open(time) {
     this.setState('open');
@@ -153,8 +159,7 @@ export class Boss {
 
   // ------------------------------------------------------------------ AI
   pick(adx, dy) {
-    const far = Math.abs(dy) > 2.2, cam = this.game.camRig;
-    const seen = Math.abs(this.body.x - cam.focus.x) < cam.visibleHalfWidth() - 0.5; // no knives from outside the picture
+    const far = Math.abs(dy) > 2.2, seen = this.seen(0.5); // no knives from outside the picture
     const opts = [];
     if (far) opts.push(['leap', 3], ['throw', seen ? 2 : 0]);
     else {
@@ -300,6 +305,7 @@ export class Boss {
           for (const l of this.lanes) g.tells.line(b.x + this.facing * 0.5, b.y + l.y, this.facing > 0 ? l.a : Math.PI - l.a, 13, t / w, false);
           g.tells.sign(b.x, head, t / w, false);
         } else if (!this.fired) {
+          if (!this.seen()) { this.recover(0.3); break; } // Cobra has run on: no use throwing from here
           this.fired = true;
           this.lanes.forEach((l, i) => g.after(i * 0.09, () => {
             if (!this.alive || this.state !== 'throw') return;
