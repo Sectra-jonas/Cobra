@@ -220,6 +220,7 @@ async function start() {
   setBoot(0.1);
   const [list, platform, touchModule] = await Promise.all([q.get('level') === 'test' ? [testLevel] : loadLevels(), optional('./core/platform.js'), optional('./core/touch.js')]);
   levels = list.length ? list : [testLevel];
+  if (touch) { touch.onLayout = (box) => layout.setThumbs(box); if (touch.box) layout.setThumbs(touch.box); }
   touch = touchModule?.touch || null;
   wirePlatform(platform);
   setBoot(0.35);

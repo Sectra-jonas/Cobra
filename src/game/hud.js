@@ -203,7 +203,7 @@ const CSS = `
 [data-layout=port] .h-word b { font-size: ${type(20, 15)}; } [data-layout=port] .h-word em { font-size: ${type(20, 14)}; }
 [data-layout=port] .h-style { margin-top: ${u(5)}; } [data-layout=port] .h-decay { margin-top: 2px; height: 3px; min-width: ${u(80)}; }
 [data-layout=port] .h-obj { left: var(--in-left); top: calc(var(--in-top) + 62px); transform: none; font-size: ${type(18, 13)}; gap: ${u(13)}; }
-[data-layout=port] .h-wpn { left: auto; right: var(--in-right); bottom: auto; top: calc(var(--in-top) + 58px); transform: none; }
+[data-layout=port] .h-wpn { left: auto; right: var(--in-right); bottom: auto; top: calc(var(--in-top) + 62px); transform: none; }
 [data-layout=port] .h-wpn .plate { height: 32px; padding: 0 10px 0 8px; gap: ${u(8)}; }
 [data-layout=port] .h-wico { width: ${u(24)}; height: ${u(24)}; }
 [data-layout=port] .h-wbody { min-width: 0; } [data-layout=port] .h-rail { width: ${u(56)}; height: 6px; }
@@ -350,7 +350,6 @@ export class HUD {
     this.pop = 0;
 
     layout.onChange((l) => this.resize(l));
-    settings.on('touchScale', () => this.resize(layout));
     input.onDevice?.(() => this.keys());
     this.keys();
   }
@@ -362,10 +361,15 @@ export class HUD {
   resize(l) {
     // where off-screen pointers may sit: clear of the strip on top and of the thumbs below
     const port = l.kind === 'port', phone = port || l.kind === 'land';
-    const t = l.top + (port ? 96 : phone ? 60 : 92 * l.u) + 34;
-    const thumbs = Math.max(port ? l.h * 0.38 : 0, 240 * settings.get('touchScale')) + 32 + l.bottom;
+    const t = l.top + (port ? 96 : phone ? 60 : 122 * l.u) + 34;
     const m = 42 * Math.max(1, l.u);
-    this.edge = { l: l.left + m, r: l.right + m, t, b: l.touch ? Math.min(thumbs, l.h - t - 8) : 110 * l.u };
+    const e = this.edge = { l: l.left + m, r: l.right + m, t, b: 110 * l.u };
+    if (l.touch) {
+      const box = l.thumbs;
+      e.b = Math.min(Math.max(port ? l.h * 0.38 + 32 : 0, (box ? box.h : 240 + l.bottom) + 28), l.h - t - 8);
+      // a phone on its side has no height left above the buttons: stay beside them
+      if (box && l.kind === 'land') { const side = box.swap ? 'l' : 'r'; e[side] = Math.max(m, box.w + 28); }
+    }
     if (this.said) this.fit(...this.said);
   }
 
@@ -707,10 +711,14 @@ export class HUD {
       a.firstChild.innerHTML = ICONS[kind] || ICONS.heart;
     }
     const e = this.edge, pos = (this.arrowPos[id] ||= { x: 0, y: 0, r: 0 });
-    const x = Math.round(Math.min(w - e.r, Math.max(e.l, sx)));
+    let x = Math.round(Math.min(w - e.r, Math.max(e.l, sx)));
     let y = Math.round(Math.min(h - e.b, Math.max(e.t, sy)));
     const other = id === 'h-barrow' && this.arrowKinds['h-arrow'] && this.arrowPos['h-arrow'];
-    if (other && Math.abs(other.x - x) < 46 && Math.abs(other.y - y) < 46) y = other.y + (other.y + 50 > h - e.b ? -50 : 50);
+    if (other && Math.abs(other.x - x) < 46 && Math.abs(other.y - y) < 46) { // both the same way: under it, over it or beside it
+      if (other.y + 50 <= h - e.b) y = other.y + 50;
+      else if (other.y - 50 >= e.t) y = other.y - 50;
+      else x = other.x + (other.x > w / 2 ? -50 : 50);
+    }
     const r = Math.round(Math.atan2(sy - y, sx - x) * 50) / 50;
     if (pos.x !== x || pos.y !== y) { pos.x = x; pos.y = y; a.style.transform = `translate(${x}px, ${y}px)`; }
     if (pos.r !== r) { pos.r = r; a.lastChild.style.transform = `rotate(${r}rad) translateX(calc(var(--s) * 27))`; }

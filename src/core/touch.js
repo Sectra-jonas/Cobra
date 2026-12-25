@@ -139,6 +139,8 @@ class TouchControls {
     this.safe = { t: 0, r: 0, b: 0, l: 0 };
     this.w = this.h = 0;
     this.drawn = false;
+    this.box = null;           // see layout()
+    this.onLayout = null;      // called with it whenever it changes
     this.draw = this.draw.bind(this);
   }
 
@@ -252,6 +254,10 @@ class TouchControls {
     this.zone = { x0: swap ? w - far : 0, x1: swap ? w : far, y0: portrait ? h * 0.5 : safe.t + 64 };
     this.root.style.setProperty('--to', settings.get('touchOpacity'));
     this.restStick(false);
+    // the corner the buttons take, measured from the edges of the screen; `w` is the reach of
+    // the topmost one, which is what anything beside the cluster has to clear
+    this.box = { w: (BUTTONS.rage.r - BUTTONS.rage.x) * s + edge + (swap ? safe.l : safe.r), h: CLUSTER_H * s + lift + safe.b, swap };
+    this.onLayout?.(this.box);
   }
 
   place(el, x, y, d) {
@@ -616,6 +622,7 @@ export function buildTouch(ui) {
     window.removeEventListener('pointerdown', first);
     mark();
     touch.build(ui);
+    touch.layout(); // built at boot on a hybrid: the rest of the screen has to make room now
   };
   window.addEventListener('pointerdown', first);
   return touch;
