@@ -25,6 +25,8 @@ const worth = (r, n) => (r.max ? `${n}/${r.max}` : r.plain ? pad6(n) : `+${n}`);
 const btn = (act, label, { cls = '', v = '', icon = '' } = {}) => `<button type="button" class="nav btn ${cls}" data-act="${act}"${v !== '' ? ` data-v="${esc(v)}"` : ''}>${label}${icon ? ICONS[icon] : ''}</button>`;
 const item = (act, label, small = '', cls = '', role = 'menuitem') => `<button type="button" role="${role}" class="nav it ${cls}" data-act="${act}">${label}${small ? `<small>${esc(small)}</small>` : ''}</button>`;
 const TAB_PADS = [4, 5]; // shoulder buttons flip through tabs
+// the big cards lie side by side, upright phones stack them
+const CARD_HINTS = () => [[layout.kind === 'port' ? 'move' : 'change', 'SELECT'], ['confirm', 'CONFIRM'], ['back', 'BACK']];
 
 export class Menus {
   /** opts: { renderer, platform, levels } (platform: core/platform.js when it is there) */
@@ -121,7 +123,7 @@ export class Menus {
    * Shows a screen. opts: dim (darken the scene behind), focus (selector of the first selection),
    * back (function, or none if there is no way back), scroll (up/down scroll the text),
    * lock (seconds the screen ignores input, so the press that opened it cannot act on it),
-   * hints ([[action glyph, text], ...] for the footer).
+   * hints ([[action glyph, text], ...] for the footer, or a function that returns them).
    */
   open(mode, html, opts = {}) {
     this.mode = mode;
@@ -146,9 +148,10 @@ export class Menus {
   paintHints() {
     const box = this.el.querySelector('.hint');
     if (!box || !this.screen) return;
-    const kb = input.device === 'keyboard', list = this.screen.hints || [['move', 'SELECT'], ['confirm', 'CONFIRM'], ...(this.screen.back ? [['back', 'BACK']] : [])];
+    const kb = input.device === 'keyboard', { hints, back } = this.screen;
+    const list = (typeof hints === 'function' ? hints() : hints) || [['move', 'SELECT'], ['confirm', 'CONFIRM'], ...(back ? [['back', 'BACK']] : [])];
     const glyph = (a) => (a === 'move' ? (kb ? '↑ ↓' : 'STICK') : a === 'change' ? (kb ? '← →' : 'STICK ← →') : input.glyph(a));
-    box.innerHTML = input.device === 'touch' ? '' : list.map(([a, t]) => `<kbd class="${kb ? '' : 'pad'}">${glyph(a)}</kbd> ${t}`).join('');
+    box.innerHTML = input.device === 'touch' ? '' : list.map(([a, t]) => (a ? `<kbd class="${kb ? '' : 'pad'}">${glyph(a)}</kbd> ${t}` : `<span>${t}</span>`)).join('');
     if (this.mode === 'controls' && !this.controlsPage.tab) this.redraw();
   }
 
@@ -194,7 +197,7 @@ export class Menus {
       <span class="heads" aria-hidden="true">${[0, 1, 2].map((j) => `<span class="${j <= i ? 'on' : ''}">${ICONS.skull}</span>`).join('')}</span>
       <b>${d.name}</b><p>${d.text}</p>${d.id === this.difficulty ? `<span class="cur">${progress.played ? 'LAST PLAYED' : 'RECOMMENDED'}</span>` : ''}</span></button>`).join('');
     this.open('newgame', this.sheet('NEW GAME', `<div class="picks">${cards}</div>`, { sub: 'CHOOSE A DIFFICULTY' }),
-      { focus: `[data-v=${this.difficulty}]`, back: () => this.mainMenu() });
+      { focus: `[data-v=${this.difficulty}]`, back: () => this.mainMenu(), hints: CARD_HINTS });
   }
 
   levelSelect() {
@@ -208,7 +211,7 @@ export class Menus {
     }).join('');
     const diff = DIFFICULTIES.find((d) => d.id === this.difficulty) || DIFFICULTIES[1];
     this.open('levels', this.sheet('LEVEL SELECT', `<div class="picks">${cards}</div>`, { sub: diff.name, cls: 'levels' }),
-      { focus: `[data-v="${Math.min(progress.reached, this.levels.length - 1)}"]`, back: () => this.mainMenu() });
+      { focus: `[data-v="${Math.min(progress.reached, this.levels.length - 1)}"]`, back: () => this.mainMenu(), hints: CARD_HINTS });
   }
 
   // ---------------------------------------------------------------- shared by title and pause
@@ -362,7 +365,8 @@ export class Menus {
     this.open('name', this.sheet('NEW HI-SCORE', `<div class="slots" role="img" aria-live="polite">${'<span></span>'.repeat(NAME_LENGTH)}</div>
       <div class="keys" role="group" aria-label="Letters">${cells}<button type="button" class="nav w2" data-act="key" data-v=" ">SPACE</button><button type="button" class="nav w2" data-act="erase" aria-label="Delete">${ICONS.erase}</button></div>`,
     { sub: `ENTER YOUR NAME · ${pad6(score)}`, cls: 'full', back: false, foot: btn('submit', 'DONE') }),
-    { focus: progress.name ? '[data-act=submit]' : '[data-v=A]', lock: 0.35, hints: [['move', 'SELECT'], ['confirm', input.device === 'keyboard' ? 'DONE' : 'PICK'], ['back', 'DELETE']] });
+    { focus: progress.name || input.device === 'keyboard' ? '[data-act=submit]' : '[data-v=A]', lock: this.cardLock,
+      hints: () => (input.device === 'keyboard' ? [['', 'TYPE YOUR NAME'], ['backspace', 'DELETE'], ['confirm', 'DONE']] : [['move', 'SELECT'], ['confirm', 'PICK'], ['back', 'DELETE']]) });
     this.paintName();
   }
 
