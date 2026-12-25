@@ -46,7 +46,8 @@ function makeEnvMap(renderer, colors) {
   const pm = new THREE.PMREMGenerator(renderer);
   const rt = pm.fromScene(s, 0.04);
   pm.dispose();
-  return rt.texture;
+  for (const m of s.children) { m.geometry.dispose(); m.material.dispose(); }
+  return rt; // dispose it with the level
 }
 
 // The shadow pass draws every caster with one shared depth material and only re-picks its
@@ -105,7 +106,9 @@ export class Game {
   // was rendered on the GPU (the environment map) must be remade. True = play can go on.
   async restoreGpu() {
     if (!this.scene || this.loading || this.state !== 'paused') return false;
-    this.scene.environment = makeEnvMap(this.renderer.gl, this.def.env || {});
+    this.envRT?.dispose();
+    this.envRT = makeEnvMap(this.renderer.gl, this.def.env || {});
+    this.scene.environment = this.envRT.texture;
     await this.warmGpu([], []);
     return true;
   }
@@ -221,7 +224,8 @@ export class Game {
     // atmosphere
     scene.fog = new THREE.FogExp2(def.fog.color, def.fog.density);
     scene.background = new THREE.Color(def.fog.color);
-    scene.environment = makeEnvMap(this.renderer.gl, def.env || {});
+    this.envRT = makeEnvMap(this.renderer.gl, def.env || {});
+    scene.environment = this.envRT.texture;
     scene.environmentIntensity = def.envIntensity ?? 0.6;
     this.sky = new Sky(scene, def.sky);
     const hemi = new THREE.HemisphereLight(def.hemi.sky, def.hemi.ground, def.hemi.intensity);
@@ -413,8 +417,13 @@ export class Game {
       if (o.isMesh || o.isPoints) {
         if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.();
       }
+      if (o.isInstancedMesh) o.dispose(); // its instance buffers
     });
+    // render targets are not reachable from the scene graph
     this.wet?.rt.dispose();
+    this.sun?.dispose(); // the shadow map
+    this.envRT?.dispose();
+    this.envRT = null;
     this.scene = null;
     this.skylineMeshes = [];
   }
