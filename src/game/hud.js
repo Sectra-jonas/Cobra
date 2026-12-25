@@ -93,7 +93,7 @@ const CSS = `
 
 /* ---- score and style */
 .h-score { right: var(--in-right); top: var(--in-top); text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
-.ui-touch .h-score { right: calc(var(--in-right) + 58px); }
+.ui-touch .h-score { right: calc(var(--in-right) + 64px); }
 .h-digits { font-size: ${type(50, 24)}; line-height: .82; font-weight: 600; letter-spacing: .03em; font-variant-numeric: tabular-nums; color: #f3f7ff; background: linear-gradient(180deg, #fff 0 38%, #a9bce6 52%, #f3f7ff 60%, #cdd9f5); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; will-change: transform; transform-origin: 100% 50%; }
 .h-hi { font-size: ${type(16)}; letter-spacing: .16em; color: #b9c3da; margin-top: .3em; text-shadow: 0 1px 3px #000; font-variant-numeric: tabular-nums; }
 .h-combo { font-size: ${type(28, 14)}; font-weight: 600; color: #ff8ac4; text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .2s; letter-spacing: .04em; }
@@ -130,7 +130,7 @@ const CSS = `
 /* ---- boss */
 .h-boss { left: 50%; top: var(--in-top); width: min(${u(580)}, calc(100vw - 2 * var(--in-left) - ${u(760)})); transform: translateX(-50%); display: none; }
 #hud.bossing .h-boss { display: block; }
-.h-boss .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: ${u(5)}; }
+.h-brow { display: flex; justify-content: space-between; align-items: center; margin-bottom: ${u(5)}; }
 .h-boss .name { font-size: ${type(25, 13)}; letter-spacing: .16em; font-weight: 600; color: #ffb3b3; text-shadow: 0 0 12px rgba(255,40,60,.8), 0 1px 3px #000; white-space: nowrap; }
 .h-pips { display: flex; gap: ${u(7)}; }
 .h-pips i { width: ${u(11)}; height: ${u(11)}; transform: rotate(45deg); background: #ff3b4a; box-shadow: 0 0 0 1px rgba(0,0,0,.7), 0 0 8px rgba(255,59,74,.8); }
@@ -187,7 +187,7 @@ const CSS = `
 [data-layout=land] .h-wbody { min-width: 0; row-gap: 5px; } [data-layout=land] .h-rail { width: ${u(70)}; height: 6px; }
 [data-layout=land] .h-duck span { width: 20px; height: 20px; margin: -13px 0 0 -11px; }
 [data-layout=land] .h-nade { padding-left: ${u(9)}; font-size: ${type(22, 15)}; } [data-layout=land] .h-nade .ico { width: ${u(20)}; height: ${u(20)}; }
-[data-layout=land] .h-boss { left: calc(var(--in-left) + ${u(236)}); right: calc(var(--in-right) + 58px + ${u(136)}); width: auto; max-width: 400px; margin-inline: auto; transform: none; } [data-layout=land] .h-boss .meter { height: ${u(11)}; }
+[data-layout=land] .h-boss { left: calc(var(--in-left) + ${u(260)}); right: calc(var(--in-right) + 64px + ${u(136)}); width: auto; max-width: 400px; margin-inline: auto; transform: none; } [data-layout=land] .h-boss .meter { height: ${u(11)}; }
 [data-layout=land] .h-boss .name { font-size: ${type(19, 13)}; letter-spacing: .1em; }
 [data-layout=land] .h-banner { top: 74px; } [data-layout=land] .h-banner .t { font-size: ${type(46, 30)}; } [data-layout=land] .h-banner .s { font-size: ${type(17, 13)}; letter-spacing: .08em; }
 [data-layout=land] .h-toast { bottom: calc(var(--in-bottom) + 48px); font-size: ${type(17, 13)}; max-width: min(320px, 38vw); }
@@ -219,7 +219,7 @@ const CSS = `
 /* tablets: the chip shrinks to fit between the thumbs; upright, the strip has room for icons only */
 [data-layout=tablet] .h-wpn .plate { gap: ${u(10)}; padding: 0 ${u(16)} 0 ${u(12)}; } [data-layout=tablet] .h-rail { width: ${u(96)}; } [data-layout=tablet] .h-wbody { min-width: 0; }
 .ui-tight .h-boss { top: calc(var(--in-top) + ${u(122)}); width: 70vw; }
-.ui-tight .h-banner { top: calc(var(--in-top) + ${u(176)}); }
+.ui-tight .h-banner { top: calc(var(--in-top) + ${u(188)}); }
 .ui-tight .h-toast { bottom: auto; top: calc(var(--in-top) + ${u(310)}); }
 .ui-tight .h-ing .txt, .ui-tight .h-kbar { display: none; }
 @media (max-width: 640px) { [data-layout=land] .h-wpn:not(.fists) .h-wname, [data-layout=land] .fists .h-wbody { display: none; } [data-layout=land] .h-obj { gap: 8px; } }
@@ -289,7 +289,7 @@ export class HUD {
         <div class="h-chip h-kills" id="h-chipk">${ico('skull')}<div class="meter h-kbar"><i id="h-kbar"></i></div><b id="h-kills">0/0</b><span class="h-tick">${ICONS.check}</span></div>
       </div>
       <div class="h-note" id="h-note"><span></span></div>
-      <div class="grp h-boss" id="h-boss"><div class="row"><span class="name" id="h-bossname">THE NIGHT SLASHER</span><span class="h-pips" id="h-pips"></span></div>
+      <div class="grp h-boss" id="h-boss"><div class="h-brow"><span class="name" id="h-bossname">THE NIGHT SLASHER</span><span class="h-pips" id="h-pips"></span></div>
         <div class="meter"><i class="trail" id="h-bosstrail"></i><i class="fill" id="h-bossfill"></i><span id="h-bossmarks"></span></div></div>
       <div class="grp h-score" id="h-scorebox"><div class="h-digits" id="h-score">000000</div><div class="h-hi" id="h-hi">HI 050000</div>
         <div class="h-style" id="h-style"><div class="h-word" id="h-word"><b id="h-stylename">COILED</b><em id="h-stylemult">×2</em></div><div class="meter h-decay"><i id="h-decay"></i></div></div>
