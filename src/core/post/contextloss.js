@@ -10,7 +10,14 @@ const CSS = 'position:fixed;inset:0;z-index:200;display:grid;place-items:center;
  */
 export function guardContext(canvas, hooks) {
   let box = null, had = null; // had: the menu item or button selected before
-  const close = () => { box?.remove(); box = null; canvas.focus?.(); if (had?.isConnected) had.focus(); };
+  const close = () => {
+    const at = document.activeElement, taken = at && at !== document.body && !box?.contains(at); // a menu that opened meanwhile has its own
+    box?.remove();
+    box = null;
+    if (taken) return;
+    canvas.focus?.();
+    if (had?.isConnected) had.focus();
+  };
   const show = () => {
     if (box) return;
     had = document.activeElement;
