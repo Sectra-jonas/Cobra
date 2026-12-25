@@ -313,7 +313,7 @@ export class Director {
     this.logoHolder.traverse((o) => o.layers.set(2));
     this.curtain.layers.set(2);
     g.camRig.cam.layers.enable(2);
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.006, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.2, 0.15), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.beam.visible = false;
     this.beam.frustumCulled = false;
@@ -812,7 +812,7 @@ export class Director {
     if (!on || !smg || !smg.userData.laser) { this.beam.visible = false; return; }
     P.rig.root.updateMatrixWorld(true);
     const from = smg.userData.laser.getWorldPosition(new THREE.Vector3());
-    const to = camPos.clone().add(new THREE.Vector3(0, -0.05, -0.4));
+    const to = camPos.clone().add(new THREE.Vector3(-0.25, -0.3, 0.3)); // past the lens: its end must never be in the picture
     const d = to.clone().sub(from);
     this.beam.position.copy(from);
     this.beam.scale.set(1, 1, d.length());
