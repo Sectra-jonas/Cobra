@@ -118,7 +118,7 @@ export default {
     }
     // back wall
     for (let x = -12; x < 260; x += 24) {
-      if (L.has('makeFactoryWall')) L.place('makeFactoryWall', x + 12, 0, -3.4, { opts: { width: 24, height: 16, seed: Math.floor(x) + 50 } });
+      if (L.has('makeFactoryWall')) L.place('makeFactoryWall', x + 12, 0, -3.4, { opts: { width: 24, height: 16, seed: Math.floor(x) + 50, noLampAt: 106 - (x + 12) } }); // no lamp inside the furnace's mouth
       else L.block(x, x + 24, 0, 16, -4, -3.4, 'corrugated');
     }
     // roof & trusses
@@ -158,8 +158,9 @@ export default {
     // ---------------------------------------------------------- 2. conveyor line (40–90)
     L.checkpoint(42);
     if (L.has('makeConveyor')) {
-      L.place('makeConveyor', 48, 0, 0, { opts: { length: 12, height: 1.1, speed: 1.4, cargo: 4 } });
-      L.place('makeConveyor', 72, 0, 0, { opts: { length: 12, height: 1.1, speed: -1.6, cargo: 3 } });
+      // behind the lane: on it, the belt and its red-hot load would cut everybody on the floor in half
+      L.place('makeConveyor', 48, 0, -0.95, { opts: { length: 12, height: 1.1, speed: 1.4, cargo: 4 } });
+      L.place('makeConveyor', 72, 0, -0.95, { opts: { length: 12, height: 1.1, speed: -1.6, cargo: 3 } });
     } else { L.block(42, 54, 0.9, 1.1, -0.6, 0.6, 'rubber', { ledge: true }); L.block(66, 78, 0.9, 1.1, -0.6, 0.6, 'rubber', { ledge: true }); }
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 60.2, 0, 0, { opts: { width: 4.6, depth: 3 } });
     else L.world.addHazard(58, 62.4, -1, 0.6, 'molten');
@@ -182,12 +183,12 @@ export default {
     else L.block(101, 111, 0, 12, -5, -0.6, 'brickDark');
     // deck height of the furnace's charging deck is ~6.4 (tier) — burger up there
     L.burger(101.6, T2, 'smg');
+    // a step between the tank and that deck: on a narrow screen one leap would be into the unseen
+    catwalk(L, 96.8, 100.7, T2);
     catwalk(L, 113, 120, T1);
     ladder(L, 113.4, 0, T1);
     if (L.has('makeIngots')) { L.place('makeIngots', 117, 0, 0, { opts: { hot: false, layers: 3, seed: 4 } }); L.place('makeIngots', 119.5, 0, -2.4, { colliders: false, opts: { hot: true, layers: 4, seed: 6 } }); }
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 127, 0, 0, { opts: { width: 6, depth: 3 } });
-    // a step between the tank and that deck: on a narrow screen one leap would be into the unseen
-    catwalk(L, 96.8, 100.7, T2);
     else L.world.addHazard(124, 130, -1, 0.6, 'molten');
     catwalk(L, 122, 133, T1);
     ladder(L, 133.6, 0, T1, -0.4, 133);
