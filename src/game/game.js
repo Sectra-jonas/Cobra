@@ -389,6 +389,7 @@ export class Game {
       R.fade = fade;
       for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
       scene.remove(tmp);
+      tmp.clear(); // a pooled rig that still had a parent would be left out next time
     }
     this.warmMs = Math.round(performance.now() - t0);
   }
