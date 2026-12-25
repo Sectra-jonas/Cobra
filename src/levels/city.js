@@ -187,7 +187,7 @@ function neonSign(L, text, x, y, z, color, h = 1.2, vertical = false, flicker = 
 export default {
   id: 'city',
   name: 'LEVEL 1 — THE CITY',
-  subtitle: 'NIGHT · RAIN · THE NIGHT SLASHER\'S GANG OWNS THE STREETS',
+  subtitle: 'FIND FOUR BURGERS AND INGRID · TAKE DOWN 25 OF THE GANG',
   location: 'LOS ANGELES · 11:47 PM',
   locationSub: 'NIGHT SLASHER VICTIMS: 16',
   hudName: 'L1 · THE CITY',
@@ -386,7 +386,7 @@ export default {
       car.userData.setLights?.(true);
       game.startCar = car;
     }
-    L.burger(10.0 - 1.6, T1, 'knife');
+    L.burger(20, T1, 'knife'); // on the awning, a plain dark wall behind it: the first one has to be seen
     L.checkpoint(4);
     L.door(10.4); L.door(32.5);
     L.encounter(18, [{ type: 'thug', dx: 16 }, { type: 'thug', x: 32.5, emerge: true, delay: 1.2 }]);

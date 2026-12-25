@@ -352,12 +352,13 @@ export class Game {
     const P = this.player, near = (d) => this.enemies.some((e) => e.alive && Math.abs(e.body.x - P.body.x) < d);
     const sign = (heavy) => this.tells.signs.some((m) => m.visible && m.material.uniforms.uHeavy.value === heavy);
     const rage = { at: 8, when: () => P.rage >= 1, text: () => `COLD BLOOD IS READY — ${press()} ${K('rage')} TO SLOW THE WORLD`, dur: 3.6 };
-    const above = () => { const b = this.missingBurger(); return b && Math.abs(b.x - P.body.x) < 6 && b.y > P.body.y + 2; };
+    const above = () => { const b = this.missingBurger(); return b && Math.abs(b.x - P.body.x) < 8 && b.y > P.body.y + 2; };
     if (index === 0) return [
       { at: 0.6, text: () => `${K('move') === '[STICK]' ? 'DRAG THE ' : ''}${K('move')} TO RUN`, dur: 2.4 },
       { at: 3, when: () => near(12), text: () => `TAP ${K('fire')} TO STRIKE — KEEP TAPPING FOR A COMBO` },
       { at: 3, when: above, text: () => 'BURGERS HIDE WEAPONS — LOOK UP, ONE IS CLOSE BY' },
       { at: 4, when: () => sign(1), text: () => `RED FANGS MEAN GET CLEAR — ${press()} ${K('dodge')} TO ROLL`, dur: 3.6 },
+      { at: 5, text: () => `THE WAY OUT TAKES FOUR BURGERS, INGRID AND ${this.def.quota} OF THE GANG`, dur: 4 },
       { at: 5, when: () => P.body.onGround && this.world.ladderAt(P.body.x, P.body.y + 0.1, 1.2)?.y1 > P.body.y + 1, text: () => `HOLD ${K('up')} TO CLIMB THE LADDER` },
       { at: 7, text: () => `HOLD ${K('jump')} TO ${thumbs() ? 'GO' : 'JUMP'} HIGHER` },
       { at: 10, when: () => sign(0), text: () => 'PALE RINGS MEAN HIT FIRST — A BLOW STOPS THE ATTACK' },
@@ -367,7 +368,6 @@ export class Game {
       { at: 18, when: () => this.missingBurger(), text: () => 'THE BURGER MARKER LEADS TO YOUR NEXT WEAPON', dur: 3.4 },
       { at: 20, when: () => P.grenades > 0 && near(12), text: () => (thumbs() ? `TAP ${K('grenade')} FOR A GRENADE` : `PRESS ${K('grenade')} TO THROW A GRENADE`) },
       { at: 24, when: () => P.body.onGround && P.body.y > 2.5, text: () => `${K('down')} + ${K('jump')} TO DROP DOWN A FLOOR` },
-      { at: 28, text: () => `THE WAY OUT TAKES FOUR BURGERS, INGRID AND ${this.def.quota} OF THE GANG`, dur: 4 },
       { at: 32, when: () => near(14) && this.destructibles.list.some((d) => d.kind === 'drum' && d.alive && Math.abs(d.x - P.body.x) < 12), text: () => 'RED DRUMS BLOW UP — SET ONE OFF WHEN THEY STAND CLOSE', dur: 3.4 },
       { at: 36, when: () => near(12) && Math.abs(P.body.vx) > 4, text: () => `${K('down') === '[↓]' ? 'PRESS' : 'PULL'} ${K('down')} AT A RUN TO SLIDE INTO THEIR LEGS`, dur: 3.4 },
     ];
