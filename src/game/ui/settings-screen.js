@@ -25,7 +25,7 @@ const groups = (ctx) => [
     { key: 'quality', label: 'QUALITY', text: 'Resolution changes now. Lights, shadows and effects change when the next level loads.', options: [['auto', 'AUTO'], ['low', 'LOW'], ['medium', 'MED'], ['high', 'HIGH'], ['ultra', 'ULTRA']] },
     ctx.canFullscreen && { id: 'fullscreen', label: 'FULL SCREEN', text: 'Fills the whole display.', get: ctx.isFullscreen, set: ctx.setFullscreen },
     ctx.homeScreen && { note: 'Full screen on an iPhone: open the Share menu, choose Add to Home Screen and start the game from there.' },
-    { id: 'c64', label: 'C64 MODE', text: '320 x 200 pixels in 16 colours, as in 1986. F2 switches it any time.', get: ctx.isC64, set: ctx.setC64 },
+    { id: 'c64', label: 'C64 MODE', text: () => `320 x 200 pixels in 16 colours, as in 1986.${input.device === 'touch' ? '' : ' F2 switches it any time.'}`, get: ctx.isC64, set: ctx.setC64 },
     { key: 'fps', label: 'FRAME RATE', text: 'Shows frames per second in a corner.' },
   ]],
   ['audio', 'AUDIO', [

@@ -1,6 +1,7 @@
 // The controls screen: one page per device, opened on the device in use and switching by itself
 // when the player picks up another one.
 import { input } from '../../core/input.js';
+import { settings } from '../../core/settings.js';
 
 const k = (s, cls = '') => `<kbd class="${cls}">${s}</kbd>`;
 const keys = (...a) => a.map((s) => k(s)).join('');
@@ -18,7 +19,7 @@ const pad = () => {
 // rows: [keys, action, how]
 const HOW = {
   jump: 'Hold it to jump higher.',
-  dodge: 'Rolls through blows and bullets. At the last moment, time slows.',
+  dodge: 'Rolls through blows and bullets, dashes in mid-air. At the last moment, time slows.',
   rage: 'When the blue gauge is full.',
   grenade: 'Hold it to aim, let go to throw.',
   slide: 'While running. Takes their legs away.',
@@ -58,20 +59,23 @@ const PAGES = {
       [p('st'), 'PAUSE', ''],
     ];
   },
-  touch: () => [
-    [touch('LEFT THUMB'), 'RUN', 'The stick appears where your thumb lands.'],
-    [touch('JUMP'), 'JUMP', HOW.jump],
-    [touch('FIRE'), 'STRIKE / SHOOT', 'Up close, keep tapping: headbutt, elbow, kick.'],
-    [touch('DRAG FIRE'), 'AIM', 'Slide the thumb off FIRE toward the target.'],
-    [touch('DODGE'), 'DODGE', HOW.dodge],
-    [touch('COLD'), 'COLD BLOOD', 'When its ring is full.'],
-    [touch('STICK ↓'), 'SLIDE', HOW.slide],
-    [touch('JUMP') + touch('FIRE'), 'DIVE KICK', HOW.dive],
-    [touch('THROW'), 'GRENADE', HOW.grenade],
-    [touch('STICK ↑ ↓'), 'CLIMB', HOW.climb],
-    [touch('STICK ↓') + touch('JUMP'), 'DROP', HOW.drop],
-    [touch('II'), 'PAUSE', 'Top right corner.'],
-  ],
+  touch: () => {
+    const cross = settings.get('touchMove') === 'dpad', dir = (...a) => (cross ? a.map(touch).join('') : touch(`STICK ${a.join(' ')}`));
+    return [
+      [cross ? dir('←', '→') : touch('STICK'), 'RUN', cross ? 'The pad stays where it is.' : 'It appears where your thumb lands.'],
+      [touch('JUMP'), 'JUMP', HOW.jump],
+      [touch('FIRE'), 'STRIKE / SHOOT', 'Up close, keep tapping: headbutt, elbow, kick.'],
+      [touch('DRAG FIRE'), 'AIM', 'Slide the thumb off FIRE toward the target.'],
+      [touch('DODGE'), 'DODGE', HOW.dodge],
+      [touch('COLD'), 'COLD BLOOD', 'When its ring is full.'],
+      [dir('↓'), 'SLIDE', HOW.slide],
+      [touch('JUMP') + touch('FIRE'), 'DIVE KICK', HOW.dive],
+      [touch('THROW'), 'GRENADE', HOW.grenade],
+      [dir('↑', '↓'), 'CLIMB', HOW.climb],
+      [dir('↓') + touch('JUMP'), 'DROP', HOW.drop],
+      [touch('II'), 'PAUSE', 'Top right corner.'],
+    ];
+  },
 };
 const NAMES = [['keyboard', 'KEYBOARD + MOUSE'], ['gamepad', 'GAMEPAD'], ['touch', 'TOUCH']];
 
