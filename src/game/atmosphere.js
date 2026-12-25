@@ -328,7 +328,7 @@ const SHAPES = {
       () => { for (let i = 0; i < 24; i++) { const x = 16 + R() * 224, h = 78 + R() * 34, b = (R() - 0.3) * 30; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, 260); c.quadraticCurveTo(x, 220, x + b, 256 - h); c.stroke(); for (let k = 0; k < 6; k++) { leaf(x + b - 1, 256 - h + k * 6, 11, -0.9); leaf(x + b + 1, 256 - h + k * 6, 11, -2.2); } } },
     ];
   },
-  factory(c, R) {
+  factory(c) {
     const chain = (x, y0, y1, r) => { c.lineWidth = r * 0.55; for (let y = y0, k = 0; y < y1; y += r * 1.55, k++) { c.beginPath(); c.ellipse(x, y, k % 2 ? r * 0.28 : r * 0.72, r, 0, 0, TAU); c.stroke(); } };
     return [
       () => { chain(58, -6, 96, 10); chain(140, -6, 60, 10); chain(206, -6, 112, 8); },
@@ -338,7 +338,7 @@ const SHAPES = {
       () => { c.fillRect(-4, 158, 264, 10); c.fillRect(-4, 198, 264, 7); for (const x of [30, 128, 226]) c.fillRect(x - 5, 158, 10, 100); c.fillRect(-4, 240, 264, 20); },
       () => { c.fillRect(-4, 196, 264, 34); for (const x of [58, 202]) c.fillRect(x - 9, 186, 18, 54); c.lineWidth = 8; c.beginPath(); c.arc(130, 160, 24, 0, TAU); c.stroke(); c.fillRect(126, 160, 8, 40); for (let k = 0; k < 3; k++) { c.save(); c.translate(130, 160); c.rotate(k * 1.047); c.fillRect(-24, -3, 48, 6); c.restore(); } },
       () => { for (const [x, h] of [[70, 100], [150, 84], [212, 108]]) { c.fillRect(x - 32, 256 - h, 62, h + 4); c.fillRect(x - 35, 256 - h, 68, 7); c.fillRect(x - 35, 256 - h * 0.55, 68, 6); } },
-      () => { c.lineWidth = 12; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(128, 236 - i * 13, 74 - i * 5, 15, 0, 0, TAU); c.stroke(); } c.beginPath(); c.moveTo(190, 200); c.quadraticCurveTo(230, 150, 262, 168); c.stroke(); void R; },
+      () => { c.lineWidth = 12; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(128, 236 - i * 13, 74 - i * 5, 15, 0, 0, TAU); c.stroke(); } c.beginPath(); c.moveTo(190, 200); c.quadraticCurveTo(230, 150, 262, 168); c.stroke(); },
     ];
   },
 };
@@ -497,7 +497,8 @@ export function buildAtmosphere(game, def, tier) {
   game.particles.wet = !!def.rain;
   game.particles.wallAt = wallLookup(game);
 
-  let show = 0, top = 1;
+  let show = 0, top = 1, focusY = 0, camX = 0;
+  const high = (o) => { const b = o.body || o, y = b.y - focusY; return y > 2.6 && y < 8.5 && Math.abs(b.x - camX) < 14; };
   return {
     parts,
     update(dt, cam) {
@@ -510,10 +511,10 @@ export function buildAtmosphere(game, def, tier) {
         // dying lamps take their cone with them
         const a = coneMesh.geometry.attributes.aCol;
         let dirty = false;
-        lamps.forEach((l, i) => {
-          const k = l.src.on ? Math.min(1, l.src.intensity / l.base) : 0;
+        for (let i = 0; i < lamps.length; i++) {
+          const l = lamps[i], k = l.src.on ? Math.min(1, l.src.intensity / l.base) : 0;
           if (Math.abs(k - l.level) > 0.02) { l.level = k; a.setW(i, k); dirty = true; }
-        });
+        }
         if (dirty) a.needsUpdate = true;
       }
       if (!front) return;
@@ -523,7 +524,9 @@ export function buildAtmosphere(game, def, tier) {
       show = THREE.MathUtils.clamp(show + (play ? dt * 1.6 : -dt * 6), 0, 1);
       front.visible = show > 0.01;
       if (!front.visible) return;
-      const P = game.player.body, focusY = game.camRig.focus.y, half = THREE.MathUtils.degToRad(cam.fov / 2);
+      focusY = game.camRig.focus.y;
+      camX = cam.position.x;
+      const P = game.player.body, half = THREE.MathUtils.degToRad(cam.fov / 2);
       const pitch = Math.asin(cam.getWorldDirection(_v).y);
       U.uEdge.value.set(Math.tan(pitch - half), Math.tan(pitch + half), focusY);
       _v.set(P.x, P.y + 1, 0).project(cam);
@@ -531,7 +534,6 @@ export function buildAtmosphere(game, def, tier) {
       U.uHero.value.set(_v.x, _v.y, cam.aspect, show * THREE.MathUtils.clamp(1.9 - focusY, 0, 1));
       // somebody up on a high deck: clear the top of the frame
       let busy = P.y - focusY > 2.2;
-      const high = (o) => { const b = o.body || o; return b.y - focusY > 2.6 && b.y - focusY < 8.5 && Math.abs(b.x - cam.position.x) < 14; };
       for (const e of game.enemies) if (e.alive && high(e)) busy = true;
       for (const p of game.pickups) if (!p.taken && high(p)) busy = true;
       if (game.boss?.alive && high(game.boss)) busy = true;
