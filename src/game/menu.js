@@ -56,12 +56,38 @@ export class Menus {
     // A finger may still be down when a screen opens (the tap that skipped the intro): its click then
     // lands on whatever appeared under it. Only a press that began on this screen counts.
     window.addEventListener('pointerdown', () => { this.pressedOn = this.screen; }, true);
+    const press = (t) => {
+      if (this.busy) return;
+      if (t) this.act(t.dataset.act, t.dataset.v, t); else if (this.screen?.tally) this.skipTally();
+    };
     el.addEventListener('click', (e) => {
       if (e.detail && this.pressedOn !== this.screen) return; // detail 0: keyboard, pad or a screen reader
       const t = e.target.closest('[data-act]');
-      if (t && !this.busy) this.act(t.dataset.act, t.dataset.v, t);
-      else if (!t && this.screen?.tally) this.skipTally();
+      if (e.detail && this.tapped === (t || el)) { this.tapped = null; return; }
+      press(t);
     });
+    // Browsers make no click for a finger while another one is down: a thumb still resting where the
+    // stick was, or two thumbs overlapping on the letters. Those taps are read here.
+    const fingers = new Map(); // pointerId -> { t: item under it, screen, x, y, shared: not alone on the glass }
+    window.addEventListener('pointerdown', (e) => {
+      this.tapped = null;
+      if (e.pointerType === 'mouse') return;
+      if (e.isPrimary) fingers.clear();
+      const p = { t: e.target.closest?.('[data-act]') || null, screen: this.screen, x: e.clientX, y: e.clientY, shared: fingers.size > 0 };
+      for (const q of fingers.values()) q.shared = true;
+      fingers.set(e.pointerId, p);
+    }, true);
+    window.addEventListener('pointercancel', (e) => fingers.delete(e.pointerId), true);
+    window.addEventListener('pointerup', (e) => {
+      const p = fingers.get(e.pointerId);
+      fingers.delete(e.pointerId);
+      if (!p?.shared || !this.mode || p.screen !== this.screen || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 24) return;
+      const at = document.elementFromPoint(e.clientX, e.clientY), t = at?.closest('[data-act]') || null;
+      if (!at || !el.contains(at) || t !== p.t) return;
+      this.tapped = t || el; // should a click follow after all, it is spent
+      if (t?.matches('.nav') && !this.busy) focusItem(t, false);
+      press(t);
+    }, true);
     el.addEventListener('pointerdown', (e) => { if (this.mode === 'settings') this.settings.drag(e); });
     // hovering selects, but only when the mouse really moves (not when a screen opens under it)
     el.addEventListener('pointermove', (e) => {
