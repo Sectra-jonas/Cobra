@@ -1420,6 +1420,11 @@ export class Player {
     r.show('knife', this.weapon === 'knife' && !nade && !(a && a.type === 'throw' && a.released));
     r.show('grenade', !!(nade && !(a && a.released)));
 
+    // on every frame, not just while he stands, so that a run or a jump can end in the stance
+    const near = !dead && !this.ranged && !!(this.meleeTarget(5) || this.meleeTarget(5, -f));
+    const set = near || (this.ranged && (this.weapon === 'smg' || this.target || this.aimHold > 0 || this.aimsManually()));
+    this.brace = lerp(this.brace, set ? 1 : 0, damp(set ? 12 : 3, dt));
+
     // ---- whole-body moves
     if (dead) {
       Poses.dead(p, Math.min(1, this.deadT * 2.2), -1);
@@ -1451,14 +1456,18 @@ export class Player {
       Poses.jump(p, b.vy);
       rate = 12;
     } else if (this.landT > 0) {
-      Moves.land(p, 1 - this.landT / this.landLen, f);
+      const k = 1 - this.landT / this.landLen;
+      Moves.land(p, k, f);
+      Poses.braced(p, f, this.brace * smoothstep(k, 0.3, 1));
       rate = 34;
     } else if (this.crouching) {
       Poses.crouch(p, this.time);
       if (v > 0.4) { p.thLX -= 0.25 * Math.sin(this.runPhase); p.thRX += 0.25 * Math.sin(this.runPhase); }
       rate = 20;
     } else if (this.skidT > 0 && this.skidDir === f) {
-      Moves.skid(p, 1 - this.skidT / 0.24, f);
+      const k = 1 - this.skidT / 0.24;
+      Moves.skid(p, k, f);
+      Poses.braced(p, f, this.brace * smoothstep(k, 0.45, 1)); // comes to rest in the stance, not with his feet together
       rate = 30;
     } else if (v > 0.35) {
       this.poseGait(p, v);
@@ -1466,7 +1475,7 @@ export class Player {
       rate = 20;
     } else {
       Poses.idle(p, this.time, armed ? 1 : 0);
-      this.stance(p, dt);
+      this.stance(p, dt, near);
     }
 
     // ---- upper body on top of it
@@ -1551,10 +1560,7 @@ export class Player {
   }
 
   // Standing in a fight: feet apart and weight forward; bare-handed the hands come up as well.
-  stance(p, dt) {
-    const near = !this.ranged && (this.meleeTarget(5) || this.meleeTarget(5, -this.facing));
-    const set = near || (this.ranged && (this.weapon === 'smg' || this.target || this.aimHold > 0 || this.aimsManually()));
-    this.brace = lerp(this.brace, set ? 1 : 0, damp(set ? 12 : 3, dt));
+  stance(p, dt, near) {
     if (this.brace > 0.01) Poses.braced(p, this.facing, this.brace);
     const g = this.guard = lerp(this.guard, near ? 1 : 0, damp(near ? 9 : 3, dt));
     if (g < 0.01) return;
