@@ -23,6 +23,7 @@ const KEYMAP = {
   skip: ['Enter', 'Escape', 'Space'],
 };
 const ACTIONS = Object.keys(KEYMAP);
+const FIRE_KEYS = KEYMAP.fire.filter((k) => !k.startsWith('Mouse'));
 
 // standard-mapping button indices per action
 const PADMAP = {
@@ -45,7 +46,7 @@ function deadzone(x, y, dz = 0.18, max = 0.95) {
   return [x * k, y * k];
 }
 
-const MOUSE_AIM_TIME = 3; // seconds the mouse keeps the aim after it last moved
+const MOUSE_AIM_TIME = 3; // seconds a mouse that has not clicked keeps the aim after it last moved
 const SKIP_GUARD = 0.8;   // seconds a cutscene ignores taps, so the tap that started it does not skip it
 
 // Thresholds [engage, release] for turning an analog stick into the digital directions. The gap
@@ -70,7 +71,7 @@ class Input {
     this.moveY = 0;                   // -1..1, y down
     this.pad = null;
     this.padAim = { x: 0, y: 0 };
-    this.mouse = { x: 0, y: 0, t: -1e9 };
+    this.mouse = { x: 0, y: 0, t: -1e9, armed: false }; // armed: he fights with it, so the aim stays on the cursor
     this.stickDirs = { left: false, right: false, up: false, down: false };
     this.mode = 'menu';               // 'game' | 'menu' | 'cine': see setMode
     this.modeT = performance.now() / 1000;
@@ -89,6 +90,7 @@ class Input {
       if (!e.repeat) this.anyKeyPressed = true;
       this.keys.add(e.code);
       if (!e.repeat) this.latched.add(e.code);
+      if (FIRE_KEYS.includes(e.code)) this.mouse.armed = false; // back to fighting on the keys alone
       this.setDevice('keyboard');
       for (const l of this.listeners) l(e);
     });
@@ -105,6 +107,7 @@ class Input {
       e.preventDefault();
       this.keys.add('Mouse' + e.button);
       this.latched.add('Mouse' + e.button);
+      this.mouse.armed = true;
       this.setDevice('keyboard');
     });
     // releases are read from the live button mask: while one button is held, others going up
@@ -164,6 +167,7 @@ class Input {
   setDevice(d) {
     if (this.device === d) return;
     this.device = d;
+    if (d !== 'keyboard') this.mouse.armed = false;
     document.body.dataset.device = d;
     for (const fn of this.deviceSubs) fn(d);
   }
@@ -256,7 +260,7 @@ class Input {
     if (this.touchAim) return { x: this.touchAim.x, y: this.touchAim.y, source: 'touch' };
     const m = Math.hypot(this.padAim.x, this.padAim.y);
     if (m > 0.35) return { x: this.padAim.x / m, y: this.padAim.y / m, source: 'stick' };
-    const live = this.keys.has('Mouse0') || performance.now() / 1000 - this.mouse.t < MOUSE_AIM_TIME;
+    const live = this.mouse.armed || this.keys.has('Mouse0') || performance.now() / 1000 - this.mouse.t < MOUSE_AIM_TIME;
     if (this.device !== 'keyboard' || !live) return null;
     const dx = this.mouse.x - sx, dy = sy - this.mouse.y, d = Math.hypot(dx, dy);
     return d > 24 ? { x: dx / d, y: dy / d, source: 'mouse' } : null;

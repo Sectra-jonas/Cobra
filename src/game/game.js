@@ -32,6 +32,8 @@ export const DIFFICULTY = {
   cobra: { id: 'cobra', name: 'COBRA', damage: 1.5, enemyHp: 1.2, enemySpeed: 1.1, enemyCooldown: 0.75, playerDamage: 0.9, spawn: 1.3 },
 };
 
+const WAVE_REST = 1.2; // s between the last man but one going down and the next wave
+
 function makeEnvMap(renderer, colors) {
   const s = new THREE.Scene();
   s.background = new THREE.Color(colors.bg || '#05060a');
@@ -425,7 +427,9 @@ export class Game {
     for (const p of this.prams) if (p.alive) out.push(p);
     for (const p of this.destructibles.list) if (p.alive) out.push(p);
     if (this.boss && this.boss.alive) out.push(this.boss);
-    if (this.ingrid && (this.ingrid.state === 'following' || this.ingrid.state === 'waiting')) out.push(this.ingrid);
+    // Ingrid can be hit while she waits in view, never while she follows on Cobra's heels
+    const ing = this.ingrid;
+    if (ing && ing.state === 'waiting' && Math.abs(ing.body.x - this.camRig.focus.x) < this.camRig.visibleHalfWidth()) out.push(ing);
     return out;
   }
 
@@ -647,7 +651,10 @@ export class Game {
   updateWaves() {
     for (const enc of this.builder.encounters) {
       if (!enc.done || !enc.spawned || enc.wave >= enc.lastWave || this.time < enc.waveEnd || !this.player.alive) continue;
-      if (enc.spawned.reduce((n, e) => n + (e.alive ? 1 : 0), 0) <= 1) this.nextWave(enc);
+      // a breath between waves, once all but one are down
+      if (enc.spawned.reduce((n, e) => n + (e.alive ? 1 : 0), 0) > 1) enc.restAt = 0;
+      else if (!enc.restAt) enc.restAt = this.time + WAVE_REST;
+      else if (this.time >= enc.restAt) { enc.restAt = 0; this.nextWave(enc); }
     }
   }
 
@@ -867,6 +874,8 @@ export class Game {
         this.lock = { enc, x0: enc.x - enc.lock, x1: enc.x + enc.lock, enemies: enc.spawned };
         this.camRig.setBounds(this.lock.x0 - 2, this.lock.x1 + 2);
         this.world.minX = this.lock.x0; this.world.maxX = this.lock.x1;
+        // whoever is still outside walks in; the new borders must not snatch him to the edge
+        for (const e of this.enemies) if (e.alive && !e.bike && (e.body.x < this.lock.x0 + 0.6 || e.body.x > this.lock.x1 - 0.6)) e.entering = true;
       }
       if (enc.onStart) enc.onStart(this);
     }
@@ -1110,6 +1119,7 @@ export class Game {
   togglePause() {
     if (this.state === 'play') {
       this.state = 'paused';
+      if (this.player.cock >= 0) this.player.cancelAction(); // pausing lets go of every button: not a throw
       this.hud.$?.('h-banner')?.classList.remove('on');
       sound.setMuffle(0.85);
       sound.sfx('pause');
@@ -1170,6 +1180,7 @@ export class Game {
     this.finaleT = 0;
     this.bossActive = false;
     this.bossDone = true;
+    this.renderer.fade = 0; // in case it caught Cobra on his way to a respawn
     this.hud.boss(null);
     this.player.control = false;
     this.player.body.vx = 0;
@@ -1243,6 +1254,7 @@ export class Game {
     const cx = (P.body.x + b.x) / 2;
     this.camRig.override = { pos: new THREE.Vector3(cx - 3, 3.2, 15), look: new THREE.Vector3(b.x, Math.max(2, b.y + 1), 0), fov: 32, blendTime: 1.2 };
     // Cobretti watches; Ingrid runs to him
+    P.settle(dt);
     const pp = P.tmp;
     for (const k2 in pp) pp[k2] = 0;
     Poses.idle(pp, t, 0);
@@ -1324,6 +1336,7 @@ export class Game {
     P.scriptPose = pp;
     P.scriptYaw = null;
     const b = P.body;
+    P.settle(dt);
     if (!this.outroIn) {
       const dx = tx - b.x;
       if (Math.abs(dx) > 0.15 && t < 6) {

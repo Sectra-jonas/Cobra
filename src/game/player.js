@@ -24,6 +24,7 @@ const JUMP_V = 16.1, JUMP_CUT = 0.55;      // peak ~3.5 m: clears a 3.2 m tier f
 const HANG_V = 2.6, HANG_G = 0.5, FALL_G = 1.35, MAX_FALL = 27;
 const COYOTE = 0.11, JUMP_BUFFER = 0.13, FIRE_BUFFER = 0.22, DODGE_BUFFER = 0.16, DOWN_BUFFER = 0.12;
 const HARD_LANDING = 23;                   // m/s: a fall of about two tiers
+const BURN = 45;                           // damage of a fall into molten metal, where it is not deadly
 const STAND = 1.8, DUCK = 1.15;
 
 const DODGE = {
@@ -44,7 +45,7 @@ const MELEE = {
 const CHAIN = ['headbutt', 'elbow', 'kick'];
 const CHAIN_WINDOW = 0.4;                  // s after a blow in which the next one follows on
 
-const FINISH = { dur: 0.72, hit: 0.5, reach: 1.5 };
+const FINISH = { dur: 0.72, hit: 0.5, reach: 2.3, heal: 6 }; // reach: a little more than the elbow knocks him back
 const RAGE_TIME = 5, RAGE_WORLD = 0.42, RAGE_SELF = 0.94, RAGE_DMG = 1.5;
 const THROW_V = 14.5, FUSE = 1.3, DOTS = 24;
 
@@ -72,6 +73,7 @@ export class Player {
     this.over = emptyPose();   // upper-body layer
     this.gait = emptyPose();   // walk half of the walk/run blend
     this.aim = { x: 1, y: 0 }; // unit vector of the line of fire (y up)
+    this.throwAim = { x: 1, y: 0, t: -9 }; // last direction a throw was pointed in by hand
     this.chest = new THREE.Vector3(0, 1.4, 0); // shoulder pivot relative to the feet
     this.muzzleWP = new THREE.Vector3();
     this.foes = [];
@@ -131,6 +133,7 @@ export class Player {
     this.manual = null;
     this.target = null;
     this.cock = -1;             // s the grenade button has been held, -1 when it is not
+    this.throwAim.t = -9;       // the clock below starts again
     this.lift = 0;              // visual offset easing out a ledge snap
     this.guard = 0;
     this.deadT = 0;
@@ -144,6 +147,7 @@ export class Player {
     this.body.h = STAND;
     if (this.beam) this.beam.visible = this.dots.visible = this.marker.visible = false;
     if (this.rig) this.rig.aimAngle = 0;
+    this.safeX = this.safeY = undefined; // last firm ground away from any metal
     if (full) { this.grenades = 3; this.owned = new Set(); this.rage = 0; }
   }
 
@@ -261,7 +265,7 @@ export class Player {
     sound.sfx('playerHurt');
     sound.sfx('hit', { volume: 0.8 });
     if (this.hp <= 0) {
-      if (g.ingrid && g.ingrid.state === 'following') {
+      if (!info.hazard && g.ingrid && g.ingrid.state === 'following') { // she cannot catch him in a fall
         // Ingrid takes the fall: she's snatched away instead of Cobra losing a life
         this.hp = 55;
         g.ingrid.abduct('lethal');
@@ -372,7 +376,7 @@ export class Player {
     const n = Math.max(1, Math.ceil(dt / STEP - 0.05));
     for (let i = 0; i < n && this.state !== 'dead'; i++) this.step(dt / n, ctl);
     if (this.state !== 'dead' && ctl && !b.climbing) this.updateWeapons(dt);
-    else if (!ctl || b.climbing) this.cancelAction();
+    else if (!ctl || b.climbing) { this.cancelAction(); this.fireBuffer -= dt; this.grenadeBuffer -= dt; }
     this.animate(dt);
     this.cameraHint(ctl);
   }
@@ -384,15 +388,37 @@ export class Player {
     if (this.scriptPos) { b.x = this.scriptPos.x; b.y = this.scriptPos.y; this.rig.root.position.copy(this.scriptPos); }
     this.move = this.action = null;
     this.rig.aimAngle = 0;
-    this.rig.update(dt, this.scriptPose, this.scriptRate || 10, this.scriptYaw ?? null);
+    let pose = this.scriptPose;
+    if (this.settling && !b.onGround) { // control ended in mid-air: he drops first
+      pose = this.over;
+      for (const k in pose) pose[k] = 0;
+      Poses.jump(pose, b.vy);
+    }
+    this.rig.update(dt, pose, this.scriptRate || 10, this.scriptYaw ?? null);
     this.rig.blob.position.y = 0.015;
     this.rig.root.visible = this.scriptVisible !== false;
     if (!this.scriptLaser) this.beam.visible = false;
     this.dots.visible = this.marker.visible = false;
     this.rig.show('grenade', false);
     this.rageT = this.focusT = 0;
+    if (this.rageShown) this.game.renderer.rageLook = this.rageShown = Math.max(0, this.rageShown - dt * 2.5);
     this.worldNow = 1;
     this.cameraHint(false);
+  }
+
+  /**
+   * For the endings, every frame before they set scriptPos: whatever he was doing when control was
+   * taken, he comes down to the ground below him. Only the height changes, the script owns x.
+   */
+  settle(dt) {
+    const b = this.body, W = this.game.world, x = b.x;
+    b.climbing = this.crouching = false;
+    b.vx = 0;
+    if (W.fits(b.x, b.y, b.w, STAND)) b.h = STAND;
+    const air = !b.onGround, ev = moveBody(W, b, dt);
+    b.x = x;
+    if (ev.landed && air) this.landed(ev.fallSpeed);
+    this.settling = true;
   }
 
   updateRage(dt, ctl) {
@@ -443,7 +469,7 @@ export class Player {
     for (const t of this.foes) {
       if (t.isProp || !t.body || !t.alive || Math.abs(t.body.x - b.x) > half) continue;
       const dy = t.body.y - b.y;
-      if (dy > 1.6 && dy < 7) h.up = Math.max(h.up, dy);
+      if (dy > 1.6 && dy < 8) h.up = Math.max(h.up, dy);
       else if (dy < -1.6 && dy > -7) h.down = Math.max(h.down, -dy);
     }
   }
@@ -468,9 +494,10 @@ export class Player {
     const wantDown = ctl && input.down('down'), wantUp = ctl && input.down('up');
 
     if (b.climbing) { this.climb(dt, ctl, mx, wantUp, wantDown); return; }
+    const tilting = this.cock > 0.16 && !this.manual; // up and down steer a grenade: they do nothing else meanwhile
 
     // ---- ladders: hold up near one (on foot or in the air), or press down on top of one
-    if (ctl && !this.move && !this.finishing && this.hurtT <= 0) {
+    if (ctl && !this.move && !this.finishing && this.hurtT <= 0 && !tilting) {
       const L = wantUp && this.regrab <= 0 ? W.ladderAt(b.x, b.y + 0.1, b.onGround ? 0.6 : 0.5) : null;
       if (L && b.y < L.y1 - 0.15 && b.vy < 10) { this.startClimb(L); return; }
       if (this.downBuffer > 0 && b.onGround && Math.abs(b.vx) < RUN * 0.8) {
@@ -485,16 +512,17 @@ export class Player {
       else if (wantDown && Math.abs(b.vx) > 4.4) this.startDodge('slide', Math.sign(b.vx));
       else this.startDodge('roll', ax || this.facing);
     }
-    if (this.downBuffer > 0 && b.onGround && !this.move && !this.action && Math.abs(b.vx) > 5.4 && this.dodgeCool <= 0) this.startDodge('slide', Math.sign(b.vx));
+    if (this.downBuffer > 0 && b.onGround && !this.move && !this.action && !tilting && Math.abs(b.vx) > 5.4 && this.dodgeCool <= 0) this.startDodge('slide', Math.sign(b.vx));
 
     // ---- crouch / drop-through
     const roof = b.h < STAND - 0.01 && !W.fits(b.x, b.y, b.w, STAND); // no headroom to stand up in
-    this.crouching = !this.move && b.onGround && (wantDown || roof);
+    this.crouching = !this.move && b.onGround && ((wantDown && !tilting) || roof);
     let jump = this.jumpBuffer > 0;
     // "up" jumps too, joystick-style, but only on keys: on a stick it means the ladder, or aiming up
-    if (ctl && input.device === 'keyboard' && input.pressed('up') && !this.nearLadder && !this.upSpent) { this.jumpBuffer = JUMP_BUFFER; jump = true; this.upSpent = true; }
+    if (ctl && input.device === 'keyboard' && input.pressed('up') && !this.nearLadder && !this.upSpent && !tilting) { this.jumpBuffer = JUMP_BUFFER; jump = true; this.upSpent = true; }
     if (!input.pressed('up')) this.upSpent = false;
-    if (jump && wantDown && b.onGround && (!this.move || this.move.type === 'slide') && dropThrough(b)) {
+    const over = jump && wantDown && !!W.hazardAt(b.x, W.groundAt(b.x, b.y - 0.1) + 0.05, 1.6, 0.5); // he will not let himself drop into metal
+    if (jump && wantDown && !over && b.onGround && (!this.move || this.move.type === 'slide') && dropThrough(b)) {
       this.move = null; // pressing down at a run had started a slide
       this.crouching = false;
       this.jumpBuffer = this.coyote = 0;
@@ -537,6 +565,8 @@ export class Player {
 
     // hazards (molten metal, pits)
     const hz = W.hazardAt(b.x, b.y, b.w, b.h);
+    if (hz && this.burned()) return;
+    if (b.onGround && b.h === STAND && !hz && !W.hazardAt(b.x, b.y - 0.5, 2.6, 1)) { this.safeX = b.x; this.safeY = b.y; }
     if (hz || b.y < -12) { this.invuln = this.pill = 0; this.hit(999, { dir: -this.facing, hazard: true }); return; }
 
     // ---- footsteps
@@ -552,6 +582,27 @@ export class Player {
         this.footstep(w);
       }
     }
+  }
+
+  // Molten metal. A healthy Cobra is burned badly and thrown back to the last firm ground he stood
+  // on; true if so. On the hardest setting, or without the health to pay for it, it kills.
+  burned() {
+    const g = this.game, b = this.body, pill = this.pill, dmg = pill > 0 ? 0 : BURN;
+    if (g.difficulty.id === 'cobra' || this.safeX === undefined || this.hp <= dmg * g.difficulty.damage) return false;
+    g.particles.embers(b.x, b.y + 0.3, 0.2, 16, 0.5);
+    g.particles.glow(b.x, b.y + 0.5, 0.3, [5, 1.8, 0.3], 2.6, 0.3);
+    g.particles.smoke(b.x, b.y + 0.6, 0.2, { size: 0.5, size1: 2.2, life: 1.4 });
+    sound.sfx('steamHiss', { x: b.x });
+    this.invuln = this.pill = 0;
+    this.hit(dmg, { dir: Math.sign(this.safeX - b.x) || -this.facing, hazard: true });
+    this.pill = pill;
+    this.spawnAt(this.safeX, this.safeY + 0.05);
+    b.vy = 5;
+    this.jumpCut = true;
+    this.invuln = 1.6;
+    g.particles.embers(b.x, b.y + 0.6, 0.2, 8, 0.3);
+    if (g.ingrid?.state === 'following') g.ingrid.regroup(b.x, this.safeY);
+    return true;
   }
 
   // Ground and air running, with an analog target speed.
@@ -880,12 +931,15 @@ export class Player {
     if (!this.ranged) {
       // holding the button keeps the chain going on the ground; in the air every kick is its own press
       const air = !this.body.onGround && this.coyote <= 0;
+      if (air && this.stompT > 0) return; // still bouncing off the last one: the press waits its turn
       if (pressed || (!air && (held || (auto && this.meleeTarget(1.35))))) this.startMelee();
       return;
     }
     if (this.cooldown > 0) return;
     const fire = pressed || (held && this.sinceShot >= (W.auto ? W.cooldown : W.hold)) || (auto && this.sinceShot >= (W.hold || W.cooldown) && this.linedUp());
     if (!fire) return;
+    // a shot the game aims or fires by itself never hits Ingrid; one the player points himself can
+    this.spares = !(pressed || held) || (this.target && !this.manual) ? g.ingrid : null;
     // someone is right in his face: hit him with what is in the hand
     if (pressed && !this.move) {
       const t = this.meleeTarget(0.95);
@@ -924,7 +978,7 @@ export class Player {
     this.rig.items[this.weapon].userData.muzzle.getWorldPosition(m);
     const ang = Math.atan2(this.aim.y, this.aim.x) + (W.spread || 0) * (Math.random() * 2 - 1);
     const dx = Math.cos(ang), dy = Math.sin(ang);
-    g.projectiles.spawn({ kind: 'bullet', owner: 'player', x: m.x, y: m.y, z: m.z, vx: dx * W.speed, vy: dy * W.speed, dmg: W.dmg * this.dmgScale, fromX: b.x + this.chest.x, fromY: b.y + this.chest.y });
+    g.projectiles.spawn({ kind: 'bullet', owner: 'player', x: m.x, y: m.y, z: m.z, vx: dx * W.speed, vy: dy * W.speed, dmg: W.dmg * this.dmgScale, fromX: b.x + this.chest.x, fromY: b.y + this.chest.y, ignore: this.spares });
     g.projectiles.muzzle(m.x, m.y, m.z, dx, dy, big ? 1.05 : 0.72, b);
     if (big) g.particles.smoke(m.x + dx * 0.15, m.y + dy * 0.15, m.z, { vx: dx * 1.2, vy: 0.5 + dy, size: 0.14, size1: 0.8, life: 0.6, color: [0.6, 0.58, 0.56, 0.22] });
     g.particles.shell(m.x - dx * 0.25, m.y - dy * 0.25 + 0.04, m.z, this.facing);
@@ -941,7 +995,7 @@ export class Player {
     this.wear(W.drain);
     if (this.target?.alive) { this.aimAng = this.angleTo(this.target); this.setAimVector(); }
     const x0 = b.x + this.chest.x, y0 = b.y + this.chest.y + 0.1;
-    g.projectiles.spawn({ kind: 'knife', owner: 'player', x: x0 + this.aim.x * 0.6, y: y0 + this.aim.y * 0.6, vx: this.aim.x * W.speed, vy: this.aim.y * W.speed, dmg: W.dmg * this.dmgScale, radius: 0.12, fromX: x0, fromY: y0 });
+    g.projectiles.spawn({ kind: 'knife', owner: 'player', x: x0 + this.aim.x * 0.6, y: y0 + this.aim.y * 0.6, vx: this.aim.x * W.speed, vy: this.aim.y * W.speed, dmg: W.dmg * this.dmgScale, radius: 0.12, fromX: x0, fromY: y0, ignore: this.spares });
     input.rumble(0.1, 0.25, 40);
     if (this.weaponTime <= 0) this.loseWeapon();
   }
@@ -966,6 +1020,7 @@ export class Player {
     }
     this.cocked = false;
     if (holding) return;
+    if (!aimed && this.manual && Math.abs(this.manual.x) > 0.25) this.facing = Math.sign(this.manual.x);
     this.lob(aimed);
     this.cock = -1;
     this.dots.visible = this.marker.visible = false;
@@ -980,7 +1035,10 @@ export class Player {
     A.ox = f * 0.5; A.oy = 1.7;
     if (!aimed) { A.vx = f * 9 + b.vx * 0.5; A.vy = 7.5; return; }
     let ang;
-    if (this.manual) ang = Math.atan2(this.manual.y, this.manual.x * f);
+    const T = this.throwAim;
+    if (this.manual) { T.x = this.manual.x; T.y = this.manual.y; T.t = this.time; }
+    // a stick often springs back a moment before the trigger is let go
+    if (this.time - T.t < 0.15) ang = Math.atan2(T.y, T.x * f);
     else { // no aim device: up and down tilt the throw
       const y = clamp(-input.moveY, -1, 1);
       this.tilt = clamp((this.cock < 0.2 ? 0.62 : this.tilt ?? 0.62) + y * this.stepDt * 1.6, -0.6, 1.45);
@@ -1062,8 +1120,8 @@ export class Player {
     let best = null, bd = FINISH.reach;
     for (const t of this.foes) {
       if (!t.alive || !t.canFinish || t.isProp || !t.body) continue;
-      const d = Math.abs(t.body.x - b.x) + (Math.sign(t.body.x - b.x) === this.facing ? 0 : 0.4);
-      if (d < bd && Math.abs(t.body.y - b.y) < 0.9) { bd = d; best = t; }
+      const d = Math.abs(t.body.x - b.x) + (Math.sign(t.body.x - b.x) === this.facing ? 0 : 0.9);
+      if (d < bd && Math.abs(t.body.y - b.y) < 0.9 && !this.game.world.blocked(b.x, b.y + 0.6, t.body.x, t.body.y + 0.6)) { bd = d; best = t; }
     }
     return best;
   }
@@ -1259,11 +1317,14 @@ export class Player {
     const g = this.game, b = this.body;
     this.fireBuffer = 0;
     this.facing = Math.sign(t.body.x - b.x) || this.facing;
-    const dir = this.facing, x0 = t.body.x, tx = b.x + dir * 0.7;
+    const dir = this.facing, x0 = t.body.x, go = Math.max(0, Math.abs(x0 - b.x) - 0.9); // steps in to grab him
     this.landT = this.skidT = 0;
     const a = this.action = {
       type: 'finisher', t: 0, dur: FINISH.dur, lockFacing: true, dir, hitDone: false,
-      drive: (dt) => { b.vx = approach(b.vx, 0, 80 * dt); },
+      drive: (dt) => {
+        if (a.t < 0.15 && g.world.groundAt(b.x + dir * 0.45, b.y + 0.1) > b.y - 0.6 && !g.world.hazardAt(b.x + dir * 0.45, b.y - 0.3, 0.5, 0.5)) b.vx = dir * go / 0.15;
+        else b.vx = approach(b.vx, 0, 80 * dt);
+      },
       run: () => {
         const k = a.t / a.dur;
         this.contactGrace = 0.3;
@@ -1273,7 +1334,7 @@ export class Player {
           if (t.stateT > 0.2) t.stateT = 0.2; // he does not get to recover meanwhile
           t.facing = -dir;
           t.body.vx = 0;
-          t.body.x = lerp(x0, tx, smoothstep(k, 0, 0.2));
+          t.body.x = lerp(x0, b.x + dir * 0.7, smoothstep(k, 0, 0.24));
         }
         if (!a.hitDone && k >= FINISH.hit) {
           a.hitDone = true;
@@ -1282,7 +1343,7 @@ export class Player {
           t.hit(boss ? 120 : 999, { x: hx, y: hy, dir, kind: 'finisher', move: 'finisher', owner: 'player', push: 11, launch: 7.5, stun: 1.2 });
           this.dealt(t, 100, 'melee', false);
           this.addRage(0.2);
-          this.hp = Math.min(this.maxHp, this.hp + 12);
+          this.hp = Math.min(this.maxHp, this.hp + FINISH.heal);
           sound.sfx('finisher', { x: b.x });
           sound.sfx('headbutt', { x: b.x });
           g.slowMo(0.34, 0.28);
