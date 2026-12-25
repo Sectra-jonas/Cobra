@@ -24,6 +24,7 @@ const JUMP_V = 16.1, JUMP_CUT = 0.55;      // peak ~3.5 m: clears a 3.2 m tier f
 const HANG_V = 2.6, HANG_G = 0.5, FALL_G = 1.35, MAX_FALL = 27;
 const COYOTE = 0.11, JUMP_BUFFER = 0.13, FIRE_BUFFER = 0.22, DODGE_BUFFER = 0.16, DOWN_BUFFER = 0.12;
 const HARD_LANDING = 23;                   // m/s: a fall of about two tiers
+const BURN = 45;                           // damage of a fall into molten metal, where it is not deadly
 const STAND = 1.8, DUCK = 1.15;
 
 const DODGE = {
@@ -145,6 +146,7 @@ export class Player {
     this.body.h = STAND;
     if (this.beam) this.beam.visible = this.dots.visible = this.marker.visible = false;
     if (this.rig) this.rig.aimAngle = 0;
+    this.safeX = this.safeY = undefined; // last firm ground away from any metal
     if (full) { this.grenades = 3; this.owned = new Set(); this.rage = 0; }
   }
 
@@ -262,7 +264,7 @@ export class Player {
     sound.sfx('playerHurt');
     sound.sfx('hit', { volume: 0.8 });
     if (this.hp <= 0) {
-      if (g.ingrid && g.ingrid.state === 'following') {
+      if (!info.hazard && g.ingrid && g.ingrid.state === 'following') { // she cannot catch him in a fall
         // Ingrid takes the fall: she's snatched away instead of Cobra losing a life
         this.hp = 55;
         g.ingrid.abduct('lethal');
@@ -518,7 +520,8 @@ export class Player {
     // "up" jumps too, joystick-style, but only on keys: on a stick it means the ladder, or aiming up
     if (ctl && input.device === 'keyboard' && input.pressed('up') && !this.nearLadder && !this.upSpent && !tilting) { this.jumpBuffer = JUMP_BUFFER; jump = true; this.upSpent = true; }
     if (!input.pressed('up')) this.upSpent = false;
-    if (jump && wantDown && b.onGround && (!this.move || this.move.type === 'slide') && dropThrough(b)) {
+    const over = jump && wantDown && !!W.hazardAt(b.x, W.groundAt(b.x, b.y - 0.1) + 0.05, 1.6, 0.5); // he will not let himself drop into metal
+    if (jump && wantDown && !over && b.onGround && (!this.move || this.move.type === 'slide') && dropThrough(b)) {
       this.move = null; // pressing down at a run had started a slide
       this.crouching = false;
       this.jumpBuffer = this.coyote = 0;
@@ -561,6 +564,8 @@ export class Player {
 
     // hazards (molten metal, pits)
     const hz = W.hazardAt(b.x, b.y, b.w, b.h);
+    if (hz && this.burned()) return;
+    if (b.onGround && b.h === STAND && !hz && !W.hazardAt(b.x, b.y - 0.5, 2.6, 1)) { this.safeX = b.x; this.safeY = b.y; }
     if (hz || b.y < -12) { this.invuln = this.pill = 0; this.hit(999, { dir: -this.facing, hazard: true }); return; }
 
     // ---- footsteps
@@ -576,6 +581,27 @@ export class Player {
         this.footstep(w);
       }
     }
+  }
+
+  // Molten metal. A healthy Cobra is burned badly and thrown back to the last firm ground he stood
+  // on; true if so. On the hardest setting, or without the health to pay for it, it kills.
+  burned() {
+    const g = this.game, b = this.body, pill = this.pill, dmg = pill > 0 ? 0 : BURN;
+    if (g.difficulty.id === 'cobra' || this.safeX === undefined || this.hp <= dmg * g.difficulty.damage) return false;
+    g.particles.embers(b.x, b.y + 0.3, 0.2, 16, 0.5);
+    g.particles.glow(b.x, b.y + 0.5, 0.3, [5, 1.8, 0.3], 2.6, 0.3);
+    g.particles.smoke(b.x, b.y + 0.6, 0.2, { size: 0.5, size1: 2.2, life: 1.4 });
+    sound.sfx('steamHiss', { x: b.x });
+    this.invuln = this.pill = 0;
+    this.hit(dmg, { dir: Math.sign(this.safeX - b.x) || -this.facing, hazard: true });
+    this.pill = pill;
+    this.spawnAt(this.safeX, this.safeY + 0.05);
+    b.vy = 5;
+    this.jumpCut = true;
+    this.invuln = 1.6;
+    g.particles.embers(b.x, b.y + 0.6, 0.2, 8, 0.3);
+    if (g.ingrid?.state === 'following') g.ingrid.regroup(b.x, this.safeY);
+    return true;
   }
 
   // Ground and air running, with an analog target speed.

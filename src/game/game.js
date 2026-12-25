@@ -869,6 +869,8 @@ export class Game {
         this.lock = { enc, x0: enc.x - enc.lock, x1: enc.x + enc.lock, enemies: enc.spawned };
         this.camRig.setBounds(this.lock.x0 - 2, this.lock.x1 + 2);
         this.world.minX = this.lock.x0; this.world.maxX = this.lock.x1;
+        // whoever is still outside walks in; the new borders must not snatch him to the edge
+        for (const e of this.enemies) if (e.alive && !e.bike && (e.body.x < this.lock.x0 + 0.6 || e.body.x > this.lock.x1 - 0.6)) e.entering = true;
       }
       if (enc.onStart) enc.onStart(this);
     }

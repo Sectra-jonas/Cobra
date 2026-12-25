@@ -49,6 +49,7 @@ export class Ingrid {
 
   // Ingrid shows up at a spot ahead of Cobra, cowering and waiting for rescue.
   appear(spot) {
+    if (this.game.state !== 'play') return; // not into the scene at the end of a section
     this.state = 'waiting';
     this.rig.root.visible = true;
     this.body.x = spot.x;
@@ -145,7 +146,11 @@ export class Ingrid {
         return;
       case 'waiting': {
         this.rig.root.visible = true;
-        moveBody(g.world, b, dt);
+        // a fight that closes the street does not drag her into it: she waits outside
+        const W = g.world, x0 = W.minX, x1 = W.maxX;
+        W.minX = -60; W.maxX = g.def.length + 60;
+        moveBody(W, b, dt);
+        W.minX = x0; W.maxX = x1;
         b.vx *= 0.8;
         this.facing = P.body.x > b.x ? 1 : -1;
         const near = Math.abs(P.body.x - b.x) < 7 && Math.abs(P.body.y - b.y) < 3;
@@ -222,6 +227,12 @@ export class Ingrid {
     this.farT = 0;
     this.trail.length = 0;
     this.trail.push({ x: at, y, c: false, gr: true });
+  }
+
+  /** Cobra was thrown back to (x, y): she turns round for him instead of walking his path. */
+  regroup(x, y) {
+    this.trail.length = 0;
+    this.trail.push({ x, y, c: false, gr: true });
   }
 
   startFollowing() {
