@@ -687,6 +687,26 @@ export class Game {
     return this.spawnEnemy(s.type, x, y, opts);
   }
 
+  // Moves a body a little sideways unless something solid is there. A body pushed even slightly
+  // into a crate would be thrown out on its far side by the collision code, into the next crate.
+  nudge(b, dx) {
+    const x = b.x + dx, hw = b.w / 2;
+    for (const s of this.world.solids) if (s.x0 < x + hw && s.x1 > x - hw && s.y0 < b.y + b.h && s.y1 > b.y + 0.02) return;
+    b.x = x;
+  }
+
+  // Anyone who still ends up inside a solid (a hard launch into a stack) climbs out on top.
+  unwedge(e) {
+    const b = e.body;
+    for (const s of this.world.solids) {
+      if (b.x < s.x0 + 0.05 || b.x > s.x1 - 0.05 || b.y + 0.4 < s.y0 || b.y + 0.4 > s.y1) continue;
+      b.y = this.standOn(b.x, b.y);
+      b.vx = b.vy = 0;
+      e.hop = e.link = null;
+      return;
+    }
+  }
+
   // Somebody ended up where he can neither fight nor be fought: bring him back in from the edge.
   relocate(e) {
     if (e.carrying || e.bike) return;
@@ -796,13 +816,14 @@ export class Game {
     this.enemies = this.enemies.filter((e) => !e.removed);
     // keep the gang from stacking into one spot
     const live = this.enemies.filter((e) => e.alive && e.state === 'active' && !e.bike && !e.hop && !e.body.climbing);
+    for (const e of live) this.unwedge(e);
     for (let i = 0; i < live.length; i++) {
       for (let j = i + 1; j < live.length; j++) {
         const a = live[i].body, c = live[j].body;
         const dx = c.x - a.x;
         if (Math.abs(dx) < 0.62 && Math.abs(a.y - c.y) < 0.5) {
           const push = (0.62 - Math.abs(dx)) * 0.5 * Math.min(1, dt * 12) * (dx >= 0 ? 1 : -1);
-          a.x -= push; c.x += push;
+          this.nudge(a, -push); this.nudge(c, push);
         }
       }
     }
