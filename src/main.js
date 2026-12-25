@@ -219,8 +219,8 @@ async function start() {
   setBoot(0.1);
   const [list, platform, touchModule] = await Promise.all([q.get('level') === 'test' ? [testLevel] : loadLevels(), optional('./core/platform.js'), optional('./core/touch.js')]);
   levels = list.length ? list : [testLevel];
-  if (touch) { touch.onLayout = (box) => layout.setThumbs(box); if (touch.box) layout.setThumbs(touch.box); }
   touch = touchModule?.touch || null;
+  if (touch) { touch.onLayout = (box) => layout.setThumbs(box); if (touch.box) layout.setThumbs(touch.box); }
   wirePlatform(platform);
   setBoot(0.35);
   game = new Game(renderer, hud, levels);
@@ -278,10 +278,12 @@ window.addEventListener('pointerdown', () => beginIntro());
 
 // ------------------------------------------------------------------ loop
 
-// What the on-screen controls show: one object, refilled every frame.
+// What the on-screen controls show: one object, refilled every frame. The HUD steps aside with them.
 const ctx = { rage: 0, rageActive: false, grenades: 0, dodge: 1, weapon: 'headbutt', nearLadder: false, cinematic: false };
 function feedTouch() {
   const P = game.player;
+  ctx.cinematic = game.state !== 'play' || renderer.letterbox > 0.5; // a scene inside the level: clear the picture
+  if (game.state !== 'paused') hud.cine(ctx.cinematic);
   if (!touch || !P?.body) return;
   ctx.rage = P.rage || 0;
   ctx.rageActive = P.rageT > 0;
@@ -289,7 +291,6 @@ function feedTouch() {
   ctx.dodge = P.dodgeReady ?? 1;
   ctx.weapon = P.weapon;
   ctx.nearLadder = !!(P.body.climbing || game.world?.ladderAt?.(P.body.x, P.body.y + 0.1, 0.5));
-  ctx.cinematic = game.state !== 'play' || renderer.letterbox > 0.5; // a scene inside the level: clear the picture
   touch.setContext(ctx);
 }
 

@@ -826,7 +826,7 @@ export class Game {
     this.style.update(dt);
     this.squad.update(dt);
     this.ingrid.update(dt);
-    if (this.ingrid.state === 'hidden' && (P.body.x > this.ingridTrigger || this.weaponTier() >= 2 && P.body.x > this.ingridTrigger * 0.6) && this.builder.ingridSpots.length) {
+    if (this.state === 'play' && this.ingrid.state === 'hidden' && (P.body.x > this.ingridTrigger || this.weaponTier() >= 2 && P.body.x > this.ingridTrigger * 0.6) && this.builder.ingridSpots.length) {
       this.ingrid.appear(this.ingrid.nextSpot());
     }
     for (const e of this.enemies) e.update(dt);
@@ -1069,15 +1069,17 @@ export class Game {
     const fx = this.camRig.focus.x;
     let target = null, kind = null;
     const ing = this.ingrid;
-    if ((ing.state === 'waiting' || ing.state === 'carried') && Math.abs(ing.body.x - fx) > half - 1) { target = ing.body; kind = 'heart'; }
-    else if (this.exitOpen && Math.abs(this.builder.exitX - fx) > half - 1) { target = { x: this.builder.exitX, y: 1 }; kind = 'exit'; }
+    const free = this.state === 'play' && this.renderer.letterbox < 0.5; // no signposts in a scene
+    if (!free) target = null;
+    else if ((ing.state === 'waiting' || ing.state === 'carried') && Math.abs(ing.body.x - fx) > half - 1) { target = ing.body; kind = 'heart'; }
+    else if (this.exitOpen && !this.bossStarted && Math.abs(this.builder.exitX - fx) > half - 1) { target = { x: this.builder.exitX, y: 1 }; kind = 'exit'; }
     if (target) {
       const s = this.camRig.toScreen(new THREE.Vector3(target.x, target.y + 1.2, 0), w, h);
       this.hud.arrow(kind, s.x, s.y, w, h);
     } else this.hud.arrow(null);
     // second pointer: the nearest of the four burgers still missing, while it is out of frame
     // (two city burgers sit on rooftops, above the camera's view from the street)
-    const b = this.state === 'play' ? this.missingBurger() : null;
+    const b = free ? this.missingBurger() : null;
     const s = b && this.camRig.toScreen(new THREE.Vector3(b.x, b.y + 0.5, 0), w, h);
     if (s && (s.x < 20 || s.x > w - 20 || s.y < 20 || s.y > h - 20)) this.hud.arrow('burger', s.x, s.y, w, h, 'h-barrow');
     else this.hud.arrow(null, 0, 0, w, h, 'h-barrow');
@@ -1111,11 +1113,13 @@ export class Game {
     if (this.state === 'play') {
       this.state = 'paused';
       this.hud.$?.('h-banner')?.classList.remove('on');
+      this.hud.dim(true);
       sound.setMuffle(0.85);
       sound.sfx('pause');
       this.onPause && this.onPause(true);
     } else if (this.state === 'paused') {
       this.state = 'play';
+      this.hud.dim(false);
       sound.setMuffle(0);
       this.onPause && this.onPause(false);
     }
@@ -1171,6 +1175,8 @@ export class Game {
     this.bossActive = false;
     this.bossDone = true;
     this.hud.boss(null);
+    this.hud.cine(true);
+    input.setMode('cine');
     this.player.control = false;
     this.player.body.vx = 0;
     this.slowMo(1.6, 0.3);
@@ -1305,6 +1311,8 @@ export class Game {
     this.addScore(bonus);
     sound.playMusic('levelclear');
     this.hud.banner('SECTION COMPLETE', this.def.outroText || 'Ingrid is safe — for now', 3);
+    this.hud.cine(true);
+    input.setMode('cine');
     this.after(2.6, () => this.hud.show(false));
     for (const e of [...this.enemies]) if (e.alive) e.leave();
     this.tells.flush(99);

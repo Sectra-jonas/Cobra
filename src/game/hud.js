@@ -20,7 +20,10 @@ const CSS = `
 #hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--font-display); color: var(--hud-fg); z-index: 5; transition: opacity .5s; line-height: 1; }
 #hud.hidden { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
 #hud svg { display: block; width: 100%; height: 100%; }
-#hud .grp { position: absolute; will-change: transform; }
+/* a scene inside the level keeps only its titles; the pause menu gets a clear picture */
+#hud.cine :is(.grp, .h-arrow, .h-toast, .h-note, .h-loc, .h-fx), #hud.cine::before { opacity: 0; }
+#hud.paused { opacity: 0; transition: opacity .15s; }
+#hud .grp { position: absolute; will-change: transform; transition: opacity .4s; }
 #hud * { box-sizing: border-box; }
 /* one soft gradient behind the top strip keeps it legible over neon and daylight alike */
 #hud::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--in-top) + ${u(140)}); background: linear-gradient(180deg, rgba(3,5,12,.82), rgba(3,5,12,.6) 40%, rgba(3,5,12,.22) 75%, transparent); }
@@ -160,8 +163,9 @@ const CSS = `
 .pop.dmg.crit b { font-size: ${type(34, 19)}; color: #ffd21f; }
 
 /* ---- off-screen pointers */
-.h-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; will-change: transform; --c: #ff8ac4; --s: max(1px, var(--u)); }
+.h-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; will-change: transform; transition: opacity .2s; --c: #ff8ac4; --s: max(1px, var(--u)); }
 .h-arrow.on { display: block; }
+#hud:has(.h-banner.on) .h-arrow { opacity: 0; } /* a title has the picture to itself */
 .h-arrow b { position: absolute; left: calc(var(--s) * -18); top: calc(var(--s) * -18); width: calc(var(--s) * 36); height: calc(var(--s) * 36); box-sizing: border-box; display: grid; place-items: center; padding: 6px; color: var(--c); background: rgba(4,6,14,.82); border: 2px solid var(--c); border-radius: 50%; animation: h-pulse 1.1s ease-in-out infinite; }
 .h-arrow i { position: absolute; left: 0; top: 0; margin: calc(var(--s) * -8) 0 0 calc(var(--s) * -6); border: calc(var(--s) * 8) solid transparent; border-right: 0; border-left: calc(var(--s) * 12) solid var(--c); will-change: transform; }
 .h-arrow.exit { --c: #7dff8a; } .h-arrow.burger { --c: #ffb347; }
@@ -356,14 +360,29 @@ export class HUD {
 
   $(id) { return this.el.querySelector('#' + id); }
 
-  show(v) { this.el.classList.toggle('hidden', !v); }
+  show(v) {
+    this.el.classList.toggle('hidden', !v);
+    if (!v) return;
+    // a fresh start: nothing left over from the last scene or level
+    this.cine(false);
+    this.dim(false);
+    this.n.toast.classList.remove('on');
+    this.toastT = this.tipHold = 0;
+    this.queued = null;
+  }
+
+  /** While a scene plays inside the level only banners show. */
+  cine(on) { if (this.scene !== on) { this.scene = on; this.el.classList.toggle('cine', on); } }
+
+  /** Clears the picture for the pause menu; messages carry on where they were. */
+  dim(on) { this.el.classList.toggle('paused', on); }
 
   resize(l) {
     // where off-screen pointers may sit: clear of the strip on top and of the thumbs below
     const port = l.kind === 'port', phone = port || l.kind === 'land';
     const t = l.top + (port ? 96 : phone ? 60 : 122 * l.u) + 34;
     const m = 42 * Math.max(1, l.u);
-    const e = this.edge = { l: l.left + m, r: l.right + m, t, b: 110 * l.u };
+    const e = this.edge = { l: l.left + m, r: l.right + m, t, tb: port ? l.top + 172 : t, b: 110 * l.u }; // tb: under a boss's bar
     if (l.touch) {
       const box = l.thumbs;
       e.b = Math.min(Math.max(port ? l.h * 0.38 + 32 : 0, (box ? box.h : 240 + l.bottom) + 28), l.h - t - 8);
@@ -710,13 +729,13 @@ export class HUD {
       a.className = `h-arrow on ${kind}`;
       a.firstChild.innerHTML = ICONS[kind] || ICONS.heart;
     }
-    const e = this.edge, pos = (this.arrowPos[id] ||= { x: 0, y: 0, r: 0 });
+    const e = this.edge, top = this.c.boss ? e.tb : e.t, pos = (this.arrowPos[id] ||= { x: 0, y: 0, r: 0 });
     let x = Math.round(Math.min(w - e.r, Math.max(e.l, sx)));
-    let y = Math.round(Math.min(h - e.b, Math.max(e.t, sy)));
+    let y = Math.round(Math.min(h - e.b, Math.max(top, sy)));
     const other = id === 'h-barrow' && this.arrowKinds['h-arrow'] && this.arrowPos['h-arrow'];
     if (other && Math.abs(other.x - x) < 46 && Math.abs(other.y - y) < 46) { // both the same way: under it, over it or beside it
       if (other.y + 50 <= h - e.b) y = other.y + 50;
-      else if (other.y - 50 >= e.t) y = other.y - 50;
+      else if (other.y - 50 >= top) y = other.y - 50;
       else x = other.x + (other.x > w / 2 ? -50 : 50);
     }
     const r = Math.round(Math.atan2(sy - y, sx - x) * 50) / 50;
