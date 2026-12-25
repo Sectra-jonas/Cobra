@@ -96,7 +96,7 @@ export default {
     ],
     motes: { count: 170, color: '#ffe2a8', gain: 1.1, size: 0.05, rise: 0.05, sway: 0.6, flicker: 0.5, lit: 0 },
     shafts: { color: '#ffcf90', gain: 0.22, lean: -0.8, top: 11 },
-    front: 'rural', frontColor: '#1a130c',
+    front: 'rural', frontColor: '#1a130c', frontTop: false, // against a bright sky a blurred branch is a stain
   },
   rim: { color: '#ffdca6', strength: 0.8, dir: [-0.62, 0.5, -0.6] },
   envIntensity: 0.9,

@@ -16,6 +16,7 @@
 //     motes: { count, color, size, rise, sway, flicker, lit }
 //     shafts: { color, gain, lean, from, to },  searchlights: { ... },  traffic: { ... },
 //     front: 'city' | 'rural' | 'factory',      foreground silhouettes, tinted `frontColor`
+//     frontTop: false              without those that hang into the top of the picture
 //   }
 import * as THREE from 'three';
 import * as TX from '../core/textures.js';
@@ -392,12 +393,12 @@ function silhouettes(theme) {
   return t;
 }
 
-function foreground(scene, U, theme, color, x0, x1) {
+function foreground(scene, U, theme, color, x0, x1, hang) {
   const R = TX.rng(theme.length * 13), at = [], dim = [];
   // y: how far each one reaches past the edge of the frame it belongs to
   for (let x = x0 + R() * 6; x < x1; x += 7 + R() * 11) {
-    at.push(x, R() * 0.35, 11.5 + R() * 2.5, 2.8 + R() * 1.2);
-    dim.push(Math.floor(R() * 4), R() < 0.5 ? -1 : 1, 1);
+    const a = [x, R() * 0.35, 11.5 + R() * 2.5, 2.8 + R() * 1.2], d = [Math.floor(R() * 4), R() < 0.5 ? -1 : 1, 1];
+    if (hang) { at.push(...a); dim.push(...d); }
   }
   for (let x = x0 + R() * 6; x < x1; x += 5 + R() * 9) {
     at.push(x, R() * 0.4, 12.2 + R() * 2.4, 2.2 + R() * 0.8);
@@ -491,7 +492,7 @@ export function buildAtmosphere(game, def, tier) {
   if (A.motes) parts.push(motes(scene, U, A.motes, lamps, Math.round((A.motes.count ?? 120) * tier.particles)));
   if (A.shafts && tier.shafts) parts.push(shafts(scene, U, A.shafts, A.shafts.from ?? -10, A.shafts.to ?? len));
   if (A.searchlights || A.traffic) parts.push(distance(scene, U, A));
-  const front = A.front && tier.foreground ? foreground(scene, U, A.front, A.frontColor || '#05060a', -14, len + 14) : null;
+  const front = A.front && tier.foreground ? foreground(scene, U, A.front, A.frontColor || '#05060a', -14, len + 14, A.frontTop !== false) : null;
   if (front) parts.push(front);
 
   // where bullets leave holes: the front face of each solid prop, looked up once per solid here
