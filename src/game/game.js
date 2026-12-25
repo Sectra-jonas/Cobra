@@ -1034,7 +1034,7 @@ export class Game {
 
     // exit
     if (!def.boss && this.state === 'play' && this.canLeave && P.body.x >= this.builder.exitX && P.alive) this.completeLevel();
-    if (this.state === 'play' && P.body.x >= this.builder.exitX - 2 && !(def.boss ? this.exitOpen : this.canLeave) && !this.exitNagT) {
+    if (this.state === 'play' && P.body.x >= this.builder.exitX - 2 && !this.bossStarted && !this.canLeave && !this.exitNagT) {
       this.exitNagT = 4;
       const need = [];
       if (this.burgers.size < 4) need.push(`${4 - this.burgers.size} BURGER${4 - this.burgers.size > 1 ? 'S' : ''}`);
@@ -1044,8 +1044,8 @@ export class Game {
     }
     if (this.exitNagT) { this.exitNagT -= dt; if (this.exitNagT <= 0) this.exitNagT = 0; }
 
-    // boss arena
-    if (def.boss && this.boss && this.exitOpen && !this.bossStarted && P.body.x > def.arena.x0 + 4 && P.alive) this.startBoss();
+    // boss arena: he does not go in without Ingrid, she could not follow once it is closed
+    if (def.boss && this.boss && this.canLeave && !this.bossStarted && P.body.x > def.arena.x0 + 4 && P.alive) this.startBoss();
     if (this.bossActive && this.boss) this.hud.boss(this.boss.name, this.boss.hp / this.boss.maxHp);
     if (this.state === 'finale') this.updateFinale(dt);
     if (this.state === 'outro') this.updateOutro(dt);
