@@ -227,7 +227,6 @@ export class Game {
     this.lock = null;
     this.bossActive = false;
     this.bossStarted = false;
-    this.bossDone = false;
     this.boss = null;
     this.finaleHook = null;
     this.arenaBurgers = null;
@@ -640,6 +639,9 @@ export class Game {
     return this.burgers.size >= 4 && this.kills >= this.def.quota && this.ingrid.state === 'following';
   }
 
+  /** The way out is open and Ingrid is there to take it with him. */
+  get canLeave() { return this.exitOpen && this.ingrid.following; }
+
   checkObjectives() {
     if (!this.exitOpen && this.objectivesMet()) {
       this.exitOpen = true;
@@ -1031,11 +1033,8 @@ export class Game {
     }
 
     // exit
-    if (this.state === 'play' && this.exitOpen && P.body.x >= this.builder.exitX && P.alive) {
-      if (def.boss && !this.bossDone) { /* boss handled by level */ }
-      else this.completeLevel();
-    }
-    if (this.state === 'play' && P.body.x >= this.builder.exitX - 2 && !this.exitOpen && !this.exitNagT) {
+    if (!def.boss && this.state === 'play' && this.canLeave && P.body.x >= this.builder.exitX && P.alive) this.completeLevel();
+    if (this.state === 'play' && P.body.x >= this.builder.exitX - 2 && !(def.boss ? this.exitOpen : this.canLeave) && !this.exitNagT) {
       this.exitNagT = 4;
       const need = [];
       if (this.burgers.size < 4) need.push(`${4 - this.burgers.size} BURGER${4 - this.burgers.size > 1 ? 'S' : ''}`);
@@ -1261,7 +1260,6 @@ export class Game {
     this.state = 'finale';
     this.finaleT = 0;
     this.bossActive = false;
-    this.bossDone = true;
     this.renderer.fade = 0; // in case it caught Cobra on his way to a respawn
     this.hud.boss(null);
     this.hud.cine(true);
@@ -1287,6 +1285,7 @@ export class Game {
     const p = B.pose;
     for (const k in p) p[k] = 0;
     const hook = this.finaleHook;
+    const { lerp, smoothstep } = THREE.MathUtils;
     if (t < 1.4) {
       // staggers back toward the furnace while the hook comes down
       const dx = A.furnaceX - b.x, dir = Math.sign(dx) || 1;
@@ -1299,7 +1298,7 @@ export class Game {
       B.rig.update(dt, p, 8);
       B.rig.root.position.set(b.x, b.y, 0);
       // it comes down on the near side of the catwalks, not through them
-      if (hook) { hook.visible = true; hook.position.set(b.x, THREE.MathUtils.lerp(12, b.y + 1.6, Math.min(1, t / 1.4)), 1.3); }
+      if (hook) { hook.visible = true; hook.position.set(b.x, lerp(12, b.y + 1.6, Math.min(1, t / 1.4)), 1.3); }
       if (t > 0.2 && !this.fl1) { this.fl1 = true; sound.sfx('hookChain', { x: b.x }); }
     } else {
       if (!this.fl2) {
@@ -1312,7 +1311,6 @@ export class Game {
         this.hookX0 = b.x; this.hookY0 = b.y;
       }
       // hauled off his feet, carried up and along, held in front of the fire, then swung back into the mouth
-      const { lerp, smoothstep } = THREE.MathUtils;
       const k = Math.min(1, (t - 1.4) / 4.2), mouth = A.furnaceX + 2; // where the level puts the furnace
       const e = smoothstep(k, 0, 0.8);
       const hx = lerp(this.hookX0, mouth, e);
@@ -1403,8 +1401,9 @@ export class Game {
     P.control = false;
     this.saveHi();
     const bonus = 2000 + Math.max(0, Math.round(P.hp)) * 20;
-    this.outroStats = this.report(bonus);
-    this.addScore(bonus);
+    const stats = this.outroStats = this.report(bonus), lives = this.lives, before = this.addScore(bonus);
+    stats.bonus = this.score - before; // what it came to at his style rank
+    stats.extraLife = this.lives > lives;
     sound.playMusic('levelclear');
     this.hud.banner('SECTION COMPLETE', this.def.outroText || 'Ingrid is safe — for now', 3);
     this.hud.cine(true);

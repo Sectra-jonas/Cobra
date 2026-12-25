@@ -233,7 +233,7 @@ export class Menus {
 
   // ---------------------------------------------------------------- cards
   /**
-   * Level cleared. stats: { kills, time, bonus, grade?, breakdown? } where breakdown is a list of
+   * Level cleared. stats: { kills, time, bonus, extraLife?, grade?, breakdown? } where breakdown is a list of
    * { label, value, points, max? } lines, where points of max count toward the grade.
    * `better`: what progress.record() said improved.
    */
@@ -246,6 +246,7 @@ export class Menus {
       if (stats.time !== undefined) rows.push({ label: 'TIME', value: clock(stats.time) });
     }
     if (stats.bonus) rows.push({ label: 'ENERGY BONUS', points: stats.bonus });
+    if (stats.extraLife) rows.push({ label: 'EXTRA LIFE', value: '+1' });
     this.result('level', `${esc(splitName(def)[1])} CLEARED`, rows, {
       sub: next ? `NEXT: ${esc(splitName(next)[1])}` : '', grade: stats.grade, note: better.grade && !better.first ? 'NEW BEST GRADE' : better.score && !better.first ? 'NEW BEST SCORE' : '',
       foot: `${btn('replay', 'PLAY AGAIN', { cls: 'alt' })}${btn('go', 'CONTINUE', { icon: 'next' })}`,

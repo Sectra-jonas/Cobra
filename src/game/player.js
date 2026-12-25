@@ -167,6 +167,7 @@ export class Player {
     this.body.vx = this.body.vy = 0;
     this.body.onGround = false;
     this.lift = 0;
+    if (this.safeX === undefined) { this.safeX = x; this.safeY = y; } // until he has stood on better ground
     this.rig.root.position.set(x, y, 0);
   }
 
@@ -587,15 +588,21 @@ export class Player {
   // Molten metal. A healthy Cobra is burned badly and thrown back to the last firm ground he stood
   // on; true if so. On the hardest setting, or without the health to pay for it, it kills.
   burned() {
-    const g = this.game, b = this.body, pill = this.pill, dmg = pill > 0 ? 0 : BURN;
+    const g = this.game, b = this.body, dmg = this.pill > 0 ? 0 : BURN;
     if (g.difficulty.id === 'cobra' || this.safeX === undefined || this.hp <= dmg * g.difficulty.damage) return false;
     g.particles.embers(b.x, b.y + 0.3, 0.2, 16, 0.5);
     g.particles.glow(b.x, b.y + 0.5, 0.3, [5, 1.8, 0.3], 2.6, 0.3);
     g.particles.smoke(b.x, b.y + 0.6, 0.2, { size: 0.5, size1: 2.2, life: 1.4 });
     sound.sfx('steamHiss', { x: b.x });
-    this.invuln = this.pill = 0;
-    this.hit(dmg, { dir: Math.sign(this.safeX - b.x) || -this.facing, hazard: true });
-    this.pill = pill;
+    if (dmg) {
+      this.invuln = 0;
+      this.hit(dmg, { dir: Math.sign(this.safeX - b.x) || -this.facing, hazard: true });
+    } else { // invincible: thrown back, not hurt
+      this.cancelAction();
+      this.move = null;
+      this.hurtT = 0.3;
+      g.camRig.shake(0.3);
+    }
     this.spawnAt(this.safeX, this.safeY + 0.05);
     b.vy = 5;
     this.jumpCut = true;
@@ -892,6 +899,7 @@ export class Player {
   cancelAction() {
     this.action = null;
     this.cock = -1;
+    this.cocked = false;
     if (this.dots) this.dots.visible = this.marker.visible = false;
   }
 

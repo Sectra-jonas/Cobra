@@ -679,7 +679,8 @@ export class Enemy {
         }
         return dir;
       }
-      if (ing.grabbable() && Math.abs(ing.body.x - b.x) < 18) {
+      // while a fight is closed he leaves an Ingrid outside it alone: he would walk out and hold the gate shut
+      if (ing.grabbable() && Math.abs(ing.body.x - b.x) < 18 && ing.body.x > g.world.minX && ing.body.x < g.world.maxX) {
         const ix = ing.body.x - b.x, iy = ing.body.y - b.y;
         if (Math.abs(ix) < 0.8 && Math.abs(iy) < 1 && b.onGround && see) {
           ing.grab(this);
