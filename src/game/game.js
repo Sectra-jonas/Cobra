@@ -437,6 +437,11 @@ export class Game {
       if (this.wet) this.wet.update(0, scene, cam);
       R.render(scene, cam, 0);
     };
+    // after a lost context three.js never hears of the programs it waits for: stop waiting,
+    // restoreGpu() does all of this again
+    let stop;
+    const reset = new Promise((r) => { stop = r; });
+    gl.domElement.addEventListener('webglcontextrestored', stop);
     try {
       const compiled = Promise.all([compile(), R.composer.compile?.()]);
       const textures = texturesIn(scene, gl);
@@ -445,10 +450,10 @@ export class Game {
       evictTextures([...this.oldTextures].filter((t) => !textures.has(t)));
       this.oldTextures = [];
       await uploadTextures(gl, textures, wanted, (f) => this.onProgress?.(0.2 + f * 0.65));
-      await compiled;
+      await Promise.race([compiled, reset]);
       if (!wanted()) return;
       for (const r of rigs) r?.setOpacity(0.5);
-      await compile();
+      await Promise.race([compile(), reset]);
       if (!wanted()) return;
       const fade = R.fade; // read here: the screen may have been faded in while this waited
       try {
@@ -458,6 +463,7 @@ export class Game {
         draw();
       } finally { R.fade = fade; }
     } finally {
+      gl.domElement.removeEventListener('webglcontextrestored', stop);
       for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
       scene.remove(tmp);
       tmp.clear(); // a pooled rig that still had a parent would be left out next time
