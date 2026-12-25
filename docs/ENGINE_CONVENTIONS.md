@@ -97,6 +97,36 @@ the first time mid-game freezes it. Rules:
   the chaos bot and must report `programs a -> a` (no runtime compiles), no geometry/texture
   growth and `runtime character builds: 0`, plus frame-time percentiles and the worst frames.
 
+## Quality tiers and settings
+
+- `core/quality.js` holds the tiers. Read `renderer.quality.<field>` and never test for a device:
+  anything new that costs GPU time needs a field there and a sensible value for `low`.
+- `core/settings.js` is the only store for preferences: `settings.get(key)`, `.set`, `.on(key, fn)`.
+  Honour `flashes`, `shake`, `haptics` and `damageNumbers` in new effects.
+
+## Input and screens
+
+- Game code reads actions (`input.pressed('dodge')`), `input.moveX/moveY` and
+  `input.aimVector(sx, sy)`, never keys or buttons. Prompts name the control with
+  `input.glyph(action)`, read when shown, because the device can change at any time.
+- `input.setMode('game' | 'menu' | 'cine')` goes with every change of screen: it releases what is
+  held and decides whether the touch controls show.
+- Phone landscape: HUD in the top 64 px, thumbs own the lower corners. Portrait: thumbs own the
+  lower 38 %, and `camera.js` `framing()` puts the street above them. Check new HUD parts at
+  844x390, 390x844, 1180x820 and 1280x720.
+- Tappable things shown during play must be buttons or have the class `interactive`; the touch
+  layer takes every other tap.
+
+## Gameplay time
+
+- Everything except the player runs at `dt * player.worldScale` (Cold Blood, perfect dodges).
+- Delays in play use `game.after(seconds, fn)`, never `setTimeout`: it stops on pause, stretches
+  with slow motion and dies with the level.
+- Hits go through `target.hit(damage, { kind, move, dir, launch, push, stun })`. Every enemy attack
+  shows a sign first (`tells.js`) and needs a token from `squad.js`.
+- Nothing opaque may stand between the camera and the fighting line (z = 0) at body height: put
+  vehicles and signs at z <= -1.2.
+
 ## Post-processing (`src/core/post/`)
 
 `Renderer` owns the canvas, the quality tier and the effect triggers; `post/chain.js` runs the

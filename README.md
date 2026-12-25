@@ -18,7 +18,10 @@ python -m http.server 8123
 ```
 
 An internet connection is needed for Three.js (jsDelivr) and the fonts (Google Fonts).
-Use a desktop browser with WebGL2; headphones help.
+It plays in any current browser with WebGL2, on a computer, an iPad or a phone (iOS 16.4 or
+later); headphones help. To try it on a phone or tablet, start the server with
+`--bind 0.0.0.0` and open `http://<your computer's address>:8123/` on the same Wi-Fi. On a
+phone, "Add to Home Screen" gives the full screen without browser bars.
 
 Useful URL switches:
 
@@ -31,19 +34,30 @@ Useful URL switches:
 | `/?level=test` | Primitive test range |
 | `/?difficulty=cop\|zombie\|cobra` | Difficulty for direct starts |
 | `/?touch` | Force the on-screen touch controls |
+| `/?quality=low\|medium\|high\|ultra` | Override the graphics quality |
 
 ## Controls
 
-| Action | Keyboard | Gamepad |
-|---|---|---|
-| Run | ← → / A D | Stick / D-pad |
-| Jump (hold for height) | Space, ↑ / W | A |
-| Climb ladders | ↑ ↓ at a ladder | Stick / D-pad |
-| Duck / drop through (↓ + Space) | ↓ / S | Stick down |
-| **MURDER** (headbutt or weapon) | J / Z / Ctrl | X / RT |
-| Grenade | K / X | B |
-| Pause | Esc / P | Start |
-| C64 mode (320×200, 16-colour palette, dithered) | F2 / C | Select |
+| Action | Keyboard + mouse | Gamepad | Touch |
+|---|---|---|---|
+| Run | ← → / A D | Left stick / D-pad | Left thumb: the stick appears where it lands |
+| Jump (hold for height) | Space, ↑ / W | A | JUMP |
+| Climb ladders | ↑ ↓ at a ladder | Stick / D-pad | Stick up / down |
+| Drop through a platform | ↓ + Space | Stick down + A | Stick down + JUMP |
+| **Strike or shoot** | J / Z / F / left click | X / RT | FIRE |
+| Aim | Mouse | Right stick | Drag from FIRE |
+| Grenade (hold to aim) | K / X / G / right click | Y / LT | THROW, drag to aim |
+| Dodge roll, air dash | Shift / L | B / RB | DODGE |
+| Slide | ↓ while running | Stick down while running | Stick down while running |
+| **Cold Blood** (when the blue gauge is full) | Q / E / I / middle click | LB | COLD |
+| Pause | Esc / P | Start | Button at top right |
+| C64 mode (320×200, 16-colour palette, dithered) | F2 / C | Select | In the settings |
+
+Left Ctrl is not a fire key: together with W it closes the browser tab.
+
+Everything can be adjusted in the settings (title or pause screen): graphics quality, volumes,
+aim assist, automatic fire, stick or 8-way pad, size, opacity and side of the touch buttons,
+vibration, screen shake, reduced flashing, damage numbers and an FPS readout.
 
 ## The rules (faithful to 1986)
 
@@ -61,6 +75,20 @@ Useful URL switches:
 - Three playfields: **the City** (night), **the Rural area** (day) and **the Factory**,
   where you confront **the Night Slasher**.
 
+## The fight
+
+- Bare-handed blows chain: headbutt, elbow, spin kick. In the air there is a dive kick, and
+  landing on somebody's head works too. A gangster who is reeling can be finished off, which
+  gives a little health back.
+- A **pale ring** over an attacker means hit first and you interrupt it. **Red fangs** mean
+  dodge. Dodge at the last moment and time slows down.
+- Fighting fills the blue **Cold Blood** gauge. Set it off and the world slows, except Cobra.
+- Variety raises the style rank, from COLD to LETHAL, and with it the score. Every section ends
+  with a report and a grade.
+- Red drums explode, crates can hold supplies, and thrown knives can be knocked back.
+- Some fights lock the street until everybody is down. Later on, some of the gang wear plating
+  that has to be cracked first.
+
 ## What's new
 
 - In-engine opening cinematic: crime statistics on a typewriter, the '50 Mercury in the
@@ -74,19 +102,27 @@ Useful URL switches:
 - A synthesized 80s action score with dynamic intensity layers, and layered synthesized sound
   effects (no samples).
 - A three-phase boss fight that ends the way the film does.
-- A C64 hi-score table with name entry, three difficulties, gamepad and touch support.
+- A C64 hi-score table with name entry, three difficulties, level select and saved progress.
+- Made for every screen: separate layouts and camera framing for desktop, iPad, phone landscape
+  and phone portrait, with touch, gamepad, and keyboard and mouse all complete.
+- Four graphics quality levels, picked to suit the device, and a resolution that adapts while
+  you play.
 
 ## Project layout
 
 ```
 index.html              page shell, importmap, fonts
 src/main.js             boot and flow (press start → intro → title → levels → victory)
-src/core/               renderer + post FX, textures, materials, particles, light pool,
-                        environment (sky, skyline, rain, lightning, wet ground), input, audio
-src/actors/             procedural humanoid rig + poses, character roster, hand-held gear
+src/core/               renderer, textures, materials, particles, light pool, environment (sky,
+                        skyline, rain, lightning, wet ground), input, touch controls, audio,
+                        settings, quality tiers, platform (pausing, full screen, wake lock)
+src/core/post/          post-processing chain and the dynamic resolution
+src/actors/             procedural humanoid rig + poses, action moves, character roster, gear
 src/props/              procedural props: city, vehicles, rural, factory
 src/game/               game loop, physics, player, enemies, Ingrid, boss, pickups,
-                        combat, camera, HUD, menus, intro cinematic, logo
+                        combat, style, destructibles, camera, atmosphere, HUD, menus,
+                        intro cinematic, logo
+src/game/ui/            menu styles, settings, controls page, loading card, saved progress
 src/levels/             level layouts: city, rural, factory, test range
 tools/                  prop/character viewers, screenshot and play-test helpers
 docs/                   engine conventions
