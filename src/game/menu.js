@@ -112,6 +112,9 @@ export class Menus {
   get busy() { return performance.now() < this.lockEnd; }
   /** Ignores input for a moment. Clock time, so a slow device is not locked for longer. */
   lock(s) { this.lockEnd = performance.now() + s * 1000; }
+  // How long a card that turns up by itself holds still. Its buttons lie where the thumbs have just
+  // been fighting, so fingers and pads wait until it can have been seen.
+  get cardLock() { return input.device === 'keyboard' ? 0.35 : 0.9; }
 
   // ---------------------------------------------------------------- frame
   /**
@@ -292,7 +295,7 @@ export class Menus {
     const line = (r, cls = '') => `<div class="tr ${cls}"><span>${esc(r.label)}</span><b><i style="font-style:normal">${esc(r.value ?? '')}</i>${r.points || r.max ? `<em>${worth(r, r.points)}</em>` : ''}</b></div>`;
     const html = `${lead ? `<p class="lead">${lead}</p>` : ''}<div class="result"><div class="tally">${rows.map((r) => line(r)).join('')}${line({ label: total, value: pad6(score) }, 'total')}</div>
       ${grade ? `<div class="rank"><span>GRADE</span><b>${esc(grade)}</b>${note ? `<span class="new">${note}</span>` : ''}</div>` : note ? `<div class="rank"><span class="new">${note}</span></div>` : ''}</div>`;
-    this.open(mode, this.sheet(title, html, { sub, back: false, foot, cls: mode === 'victory' ? 'win' : '' }), { focus: '[data-act=go]', lock: 0.35, hints: [['confirm', 'CONTINUE']] });
+    this.open(mode, this.sheet(title, html, { sub, back: false, foot, cls: mode === 'victory' ? 'win' : '' }), { focus: '[data-act=go]', lock: this.cardLock, hints: [['confirm', 'CONTINUE']] });
     const els = [...this.el.querySelectorAll('.tr')];
     this.screen.tally = {
       t: 0, i: -1, grade: this.el.querySelector('.rank'),
@@ -342,7 +345,7 @@ export class Menus {
     const [no, name] = splitName(def);
     this.open('gameover', this.sheet('GAME OVER', `<p class="over">The street wins this round. Your score: <strong>${pad6(score)}</strong></p>
       <p class="over">Go again from <strong>${esc([no, name].filter(Boolean).join(' · '))}</strong> with three lives? The score starts over.</p>`,
-    { cls: 'slim', back: false, foot: `${btn('giveup', 'QUIT', { cls: 'alt' })}${btn('go', 'TRY AGAIN', { icon: 'next' })}` }), { focus: '[data-act=go]', lock: 0.5, hints: [] });
+    { cls: 'slim', back: false, foot: `${btn('giveup', 'QUIT', { cls: 'alt' })}${btn('go', 'TRY AGAIN', { icon: 'next' })}` }), { focus: '[data-act=go]', lock: Math.max(0.5, this.cardLock), hints: [] });
   }
 
   /** Something failed to load: say so and offer a way out instead of a black screen. */
