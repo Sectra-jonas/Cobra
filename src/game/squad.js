@@ -20,7 +20,7 @@ export class Squad {
     this.tauntT = 3;
   }
 
-  get tac() { return TACTICS[this.game.difficultyName] || TACTICS.zombie; }
+  get tac() { return TACTICS[this.game.difficulty.id] || TACTICS.zombie; }
 
   /** How many may attack at once right now. */
   get limit() {

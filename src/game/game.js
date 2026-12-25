@@ -26,9 +26,9 @@ import { Tells } from './tells.js';
 import { Nav } from './nav.js';
 
 export const DIFFICULTY = {
-  cop: { name: 'COP', damage: 0.6, enemyHp: 0.8, enemySpeed: 0.9, enemyCooldown: 1.3, playerDamage: 1.2, spawn: 0.75 },
-  zombie: { name: 'ZOMBIE SQUAD', damage: 1, enemyHp: 1, enemySpeed: 1, enemyCooldown: 1, playerDamage: 1, spawn: 1 },
-  cobra: { name: 'COBRA', damage: 1.5, enemyHp: 1.2, enemySpeed: 1.1, enemyCooldown: 0.75, playerDamage: 0.9, spawn: 1.3 },
+  cop: { id: 'cop', name: 'COP', damage: 0.6, enemyHp: 0.8, enemySpeed: 0.9, enemyCooldown: 1.3, playerDamage: 1.2, spawn: 0.75 },
+  zombie: { id: 'zombie', name: 'ZOMBIE SQUAD', damage: 1, enemyHp: 1, enemySpeed: 1, enemyCooldown: 1, playerDamage: 1, spawn: 1 },
+  cobra: { id: 'cobra', name: 'COBRA', damage: 1.5, enemyHp: 1.2, enemySpeed: 1.1, enemyCooldown: 0.75, playerDamage: 0.9, spawn: 1.3 },
 };
 
 function makeEnvMap(renderer, colors) {
@@ -285,9 +285,9 @@ export class Game {
   }
 
   /**
-   * First-time prompts. `at`: earliest moment (seconds since the last one was due matters less
-   * than the situation, so most also wait for `when`); `text` is read when shown, because the
-   * key names depend on the device in use at that moment; `skip`: no longer worth saying.
+   * First-time prompts. `at`: earliest moment in seconds; `when`: the situation it is about, so
+   * a prompt turns up when it is useful. `text` is read when shown, because the key names depend
+   * on the device in use at that moment.
    */
   makeTips(index) {
     const K = (a) => input.glyph(a);
@@ -1226,7 +1226,7 @@ export class Game {
       this.addScore(25000, P.body.x, P.body.y + 2.5);
       this.saveHi();
       this.renderer.letterbox = 0;
-      this.after(1.5, () => this.onVictory && this.onVictory());
+      this.after(1.5, () => this.onVictory && this.onVictory(this.outroStats));
     }
   }
 
