@@ -230,7 +230,7 @@ export class Player {
   // ------------------------------------------------------------- damage
 
   hit(dmg, info = {}) {
-    if (this.state === 'dead' || !this.control) return false;
+    if (this.state === 'dead' || !this.control || this.scripted) return false;
     if (!info.hazard && dmg < 900) {
       if (this.phasing) { this.dodged(info); return false; }
       if (this.invuln > 0 || this.pill > 0 || this.finishing) return false;
@@ -436,7 +436,7 @@ export class Player {
     const h = this.game.camRig.hint, b = this.body;
     if (!h) return;
     h.up = h.down = 0;
-    h.manual = !!(ctl && this.manual && (this.manual.source !== 'mouse' || this.armed));
+    h.manual = !!(ctl && this.manual && (this.manual.source !== 'mouse' || this.ranged));
     h.aimX = this.aim.x; h.aimY = ctl && (h.manual || this.aimHold > 0) ? this.aim.y : 0;
     if (!ctl) return;
     const half = this.game.camRig.visibleHalfWidth();
@@ -874,7 +874,9 @@ export class Player {
       if (f) { this.startFinisher(f); return; }
     }
     if (!this.ranged) {
-      if (pressed || held || (auto && this.meleeTarget(1.35))) this.startMelee();
+      // holding the button keeps the chain going on the ground; in the air every kick is its own press
+      const air = !this.body.onGround && this.coyote <= 0;
+      if (pressed || (!air && (held || (auto && this.meleeTarget(1.35))))) this.startMelee();
       return;
     }
     if (this.cooldown > 0) return;
@@ -921,7 +923,7 @@ export class Player {
     g.projectiles.spawn({ kind: 'bullet', owner: 'player', x: m.x, y: m.y, z: m.z, vx: dx * W.speed, vy: dy * W.speed, dmg: W.dmg * this.dmgScale, fromX: b.x + this.chest.x, fromY: b.y + this.chest.y });
     g.projectiles.muzzle(m.x, m.y, m.z, dx, dy, big ? 1.05 : 0.72);
     g.particles.shell(m.x - dx * 0.25, m.y - dy * 0.25 + 0.04, m.z, this.facing);
-    g.lights.flash(m.x + dx * 0.3, m.y + dy * 0.3, 0.8, '#ffb35a', big ? 90 : 55, 9, 0.06);
+    g.lights.flash(m.x + dx * 0.7, m.y + dy * 0.7, 1.1, '#ffb35a', big ? 70 : 45, 9, 0.06); // ahead of the barrel: his face must not white out
     sound.sfx(big ? 'pistol' : 'mg', { x: b.x });
     g.camRig.shake(big ? 0.1 : 0.04);
     g.camRig.kick(-dx * (big ? 0.07 : 0.03), -dy * (big ? 0.07 : 0.03));

@@ -487,13 +487,13 @@ export class Projectiles {
     this.scorch(x, y, radius);
     g.particles.explosion(x, y, 0.2, radius / 2.6);
     g.particles.shockwave?.(x, y, 0.2, [3, 1.8, 0.9], radius * 2.2);
-    g.lights.flash(x, y + 0.5, 1.5, '#ff9a40', 260 * radius / 2.6, 16, 0.45);
+    g.lights.flash(x, y + 0.5, 1.5, '#ff9a40', 170 * radius / 2.6, 16, 0.45);
     // felt by distance: a blast across the street is not one underfoot
     const far = Math.hypot(x - b0.x, y - b0.y);
     const near = THREE.MathUtils.clamp(1.25 - far / 16, 0.15, 1);
     g.camRig.shake(0.6 * near);
     g.camRig.kick?.(-Math.sign(x - b0.x || 1) * 0.35 * near, 0.18 * near);
-    R.doFlash('#ffcf9a', 0.18 * near, 6);
+    R.doFlash('#ffcf9a', 0.12 * near, 7);
     if (R.shockAt) R.shockAt(x, y, 0.8 * near); else R.shock(0.6 * near);
     input.rumble(0.9 * near, 0.6 * near, 260);
     sound.sfx('explosion', { x });

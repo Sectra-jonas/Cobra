@@ -967,7 +967,7 @@ export class Rig {
     this._dynamics(dt, p);
 
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
-    const hf = this.hitFlash > 0 ? Math.min(1, this.hitFlash * 8) * 0.85 : 0;
+    const hf = this.hitFlash > 0 ? Math.min(1, this.hitFlash * 8) * 0.26 : 0; // held through hit-stops: it must not white out
     for (const m of this.mats) if (m.userData.hit) m.userData.hit.value = hf;
   }
 

@@ -21,7 +21,7 @@ export function framing(aspect, phone = false, touch = false) {
   const a = clamp(aspect || 1.78, 0.35, 4);
   const narrow = clamp((1.1 - a) / 0.62, 0, 1);      // 0 landscape .. 1 phone portrait
   const fov = 30 + 17 * narrow;
-  const half = lerp(8.2, 5.9, narrow);                // least street visible to each side
+  const half = lerp(8.2, 5.55, narrow);               // least street visible to each side
   const near = phone && narrow === 0 ? 18.4 : 21;
   const dist = Math.max(near, half / (Math.tan(degToRad(fov / 2)) * a));
   // portrait: the thumbs own the lower 38%, so the street sits above them
