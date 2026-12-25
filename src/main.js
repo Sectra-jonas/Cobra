@@ -224,6 +224,7 @@ async function start() {
   wirePlatform(platform);
   setBoot(0.35);
   game = new Game(renderer, hud, levels);
+  game.onProgress = (f) => setBoot(0.5 + f / 2);
   window.__game = game;
   window.__director = () => director;
   window.__input = input;

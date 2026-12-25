@@ -202,9 +202,9 @@ export default {
   hemi: { sky: '#46588c', ground: '#24141c', intensity: 2.2 },
   sun: { color: '#8fa6ff', intensity: 3.6, dir: [0.25, 0.92, 0.3] },
   fill: { color: '#ff3a8a', intensity: 0.25, dir: [-0.6, 0.3, 0.5] },
-  rim: { color: '#6cc4ff', strength: 0.5 },
+  rim: { color: '#6cc4ff', strength: 0.75 },
   accents: { color: '#8fa8dd' },
-  charLight: { key: '#b4c6f0', keyAmt: 1.0, bounce: '#7a4a78', bounceAmt: 0.8 },
+  charLight: { key: '#b4c6f0', keyAmt: 1.6, bounce: '#7a4a78', bounceAmt: 0.8 },
   atmos: {
     ambient: '#26304e',
     windows: { gain: 0.9, dy: 0.7, dz: 2.6 }, // shop light falls on the pavement, not back onto the glass
@@ -236,10 +236,11 @@ export default {
   enemyPool: [['thug', 4], ['knifer', 3], ['gunner', 2.2], ['granny', 1.4], ['bazooka', 1], ['biker', 0.9], ['grabber', 0.8], ['axeman', 0.6]],
   maxAlive: 4,
   spawnInterval: 3.4,
-  safeStart: 14,
+  safeStart: 45, // the two men at x 18 open the level, not a stray shot from the dark
   ingridTrigger: 95,
   exitText: 'Get Ingrid to the Mercury — head east',
-  traffic: { kinds: ['makeSedan80s', 'makeSedan80s', 'makePoliceCar', 'makeGangVan'], lanes: [{ z: 11, dir: 1, speed: 15 }, { z: 6.5, dir: -1, speed: 13 }], interval: [9, 18], lights: true, spray: true },
+  // low cars on the far side of the road only: a van, or anything nearer, wipes across the fight
+  traffic: { kinds: ['makeSedan80s', 'makeSedan80s', 'makePoliceCar'], lanes: [{ z: 12, dir: 1, speed: 15 }], interval: [9, 18], lights: true, spray: true },
   helicopter: { z: -46, y: 32, speed: 6 },
 
   build(L, game) {
@@ -376,9 +377,9 @@ export default {
     simpleProp(L, 'makeFireHydrant', 14.5, 0, -0.6);
     simpleProp(L, 'makeTrashCan', 26, 0, -0.75);
     simpleProp(L, 'makeParkingMeter', 33, 0, -0.65);
-    simpleProp(L, 'makeManhole', 8, 0, 3.5);
+    simpleProp(L, 'makeManhole', 8, 0, 3.5, { rate: 0.9 });
     if (!L.has('makeManhole')) L.emitter('steam', 8, 0, 3.5, 3);
-    L.emitter('steam', 31, 0, 5.5, 2.5);
+    L.emitter('steam', 31, 0, -0.85, 2.5); // between the lane and the shop front
     // Cobretti's Mercury parked at the start: nose toward -x at the curb, driver door to the camera
     if (L.has('makeMercury50')) {
       const car = L.place('makeMercury50', 0.5, 0, 2.6, { opts: { headlights: true }, colliders: false, static: false, rotY: Math.PI });
@@ -397,7 +398,7 @@ export default {
     fireEscape(L, 46, 3, 6);
     // alley
     simpleProp(L, 'makeChainLinkFence', 55, 0, -4.5, { width: 6, height: 3.4 });
-    simpleProp(L, 'makeDumpster', 54.2, 0, -0.4);
+    simpleProp(L, 'makeDumpster', 54.2, 0, -0.75);
     simpleProp(L, 'makeTrashCan', 56.6, 0, -0.9);
     simpleProp(L, 'makeGraffitiWall', 55, 0, -8, { width: 6, height: 6 });
     L.emitter('steam', 55.5, 0.2, -2.5, 2);
@@ -419,7 +420,7 @@ export default {
     simpleProp(L, 'makeMailbox', 44, 0, -0.75);
     simpleProp(L, 'makeFireHydrant', 63, 0, -0.6);
     simpleProp(L, 'makeNewspaperBox', 79, 0, -0.75);
-    simpleProp(L, 'makeManhole', 62, 0, 4.5);
+    simpleProp(L, 'makeManhole', 62, 0, 4.5, { rate: 0.9 });
     simpleProp(L, 'makeTrafficLight', 96.8, 0, -0.7);
     L.checkpoint(42);
     L.door(44); L.door(65); L.door(79);
@@ -434,15 +435,16 @@ export default {
     simpleProp(L, 'makeChainLinkFence', 103, 0, -2.2, { width: 12, height: 3.2 });
     simpleProp(L, 'makeChainLinkFence', 116, 0, -2.2, { width: 12, height: 3.2 });
     simpleProp(L, 'makeGraffitiWall', 110, 0, -6, { width: 26, height: 4.5 });
-    if (L.has('makePoliceCar')) L.place('makePoliceCar', 103, 0, CARS, { opts: { seed: 2 }, static: false });
+    if (L.has('makePoliceCar')) L.place('makePoliceCar', 103, 0, CARS, { opts: { seed: 2 }, lightScale: 0.35, static: false }); // full beam would bleach whoever stands in it
     if (L.has('makeSedan80s')) L.place('makeSedan80s', 111, 0, CARS, { opts: { seed: 5 } });
     if (L.has('makeGangVan')) { const van = L.place('makeGangVan', 120, 0, CARS, { opts: { seed: 3 } }); van.userData.setDoor?.(0.85); }
     L.door(120.5);
     streetLamp(L, 99.5);
     streetLamp(L, 116, -2.0, true);
+    for (const x of [107, 114.5, 122.5]) L.light(x, 3.4, 1.9, '#9fc0ff', 24, 9); // the lot's floodlights
     simpleProp(L, 'makeBarrel', 107, 0, -1.6);
     simpleProp(L, 'makePowerBox', 124.5, 0, -1.8);
-    L.emitter('steam', 108, 0, 4, 2);
+    L.emitter('steam', 108, 0, -1.9, 2); // behind the fight, not over it
     L.ingrid(118, 2.06);
     L.checkpoint(98);
     // first locked fight: a van full of bouncers between parked cars, the last one plated
@@ -461,6 +463,8 @@ export default {
       for (const y of [T1, T2, T3]) L.block(139, 155, y - 0.12, y, -1.0, 0.9, 'woodPlankFloor', { ledge: true });
       L.ladder(140, 0, T1); L.ladder(154, T1, T2); L.ladder(140, T2, T3);
     }
+    // work lamps on the scaffold: its decks shade the street, and the gang wears black
+    for (const [x, y] of [[143.4, 2.7], [150.6, 2.7], [147, 5.9]]) L.light(x, y, 1.5, '#ffd6a0', 22, 9);
     streetLamp(L, 136);
     simpleProp(L, 'makeCrates', 157, 0, -0.2, { seed: 4 });
     L.checkpoint(128);
@@ -489,7 +493,7 @@ export default {
     streetLamp(L, 202, -0.75, true);
     simpleProp(L, 'makeBench', 178, 0, -0.85);
     simpleProp(L, 'makeFireHydrant', 197, 0, -0.6);
-    simpleProp(L, 'makeManhole', 175, 0, 3);
+    simpleProp(L, 'makeManhole', 175, 0, 3, { rate: 0.9 });
     simpleProp(L, 'makeTrafficLight', 216.5, 0, -0.7);
     L.ingrid(173 + 2.5, T2);
     L.checkpoint(160);
@@ -501,6 +505,7 @@ export default {
     L.encounter(205, [
       { type: 'granny', dx: 14 }, { type: 'knifer', dx: -14, delay: 1.2 },
       { type: 'biker', x: 235, facing: -1, wave: 2 }, { type: 'grabber', dx: -14, delay: 1.5, wave: 2 }, { type: 'gunner', x: 210, y: T1 + 0.05, delay: 2.4, wave: 2 },
+      { type: 'thug', dx: 14, delay: 3.2, wave: 2 },
     ], { lock: 12, banner: 'MARKET CLOSED', sub: 'They come from both ends of the street' });
 
     // ---------------------------------------------------------- block E: construction site
@@ -511,6 +516,7 @@ export default {
     else { for (const y of [T1, T2]) L.block(236, 246, y - 0.12, y, -1.0, 0.9, 'woodPlankFloor', { ledge: true }); L.ladder(237, 0, T1); L.ladder(245, T1, T2); }
     if (L.has('makeCrates')) { L.place('makeCrates', 226, 0, 0, { opts: { seed: 2, count: 4 } }); L.place('makeCrates', 231, 0, 0, { opts: { seed: 9, count: 6 } }); }
     else { L.block(225, 228, 0, 1.2, -0.8, 0.8, 'woodWeathered', { solid: true }); L.block(230, 233, 0, 2.4, -0.8, 0.8, 'woodWeathered', { solid: true }); }
+    L.light(241, 2.7, 1.5, '#ffd6a0', 24, 10);
     simpleProp(L, 'makePallets', 234, 0, -0.3);
     simpleProp(L, 'makeBarrel', 222, 0, 0);
     simpleProp(L, 'makeBarrel', 222.8, 0, -0.6);
@@ -534,7 +540,7 @@ export default {
     streetLamp(L, 256);
     streetLamp(L, 274);
     streetLamp(L, 290);
-    simpleProp(L, 'makeDumpster', 262.5, 0, -0.4);
+    simpleProp(L, 'makeDumpster', 262.5, 0, -0.75);
     L.checkpoint(250);
     L.crate(247.5); L.drum(260); L.drum(267.5, T1); L.glass(273.5); L.crate(280);
     L.door(256); L.door(270); L.door(285);

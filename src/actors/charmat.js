@@ -112,7 +112,8 @@ const CHARACTER_LIGHT = /* glsl */`
           float cLum = dot( diffuseColor.rgb, vec3( 0.3, 0.55, 0.15 ) );
           vec3 rimCol = mix( uRimColor, uRole.rgb, uRoleMix ) * ( 0.55 + 1.3 * min( cLum, 0.6 ) );
           outgoingLight += rimCol * rim * uRimStrength * uRole.w;
-          outgoingLight = mix( outgoingLight, vec3( 4.0, 3.6, 3.2 ), uHitFlash );
+          // a flash of light from the front, not a coat of white: skin, cloth and hair stay apart
+          outgoingLight += uHitFlash * ( outgoingLight * 10.0 + diffuseColor.rgb * 16.0 + vec3( 0.9, 0.8, 0.7 ) );
         }
         #include <opaque_fragment>`;
 

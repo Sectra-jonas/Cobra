@@ -22,12 +22,15 @@ function ladder(L, x, y0, y1, z = -0.4, deck = null) {
   } else L.ladder(x, y0, y1, { z });
 }
 
+// `supports`: where its columns stand (evenly spread by default), false for none
 function catwalk(L, x0, x1, y, o = {}) {
   const len = x1 - x0;
   if (L.has('makeCatwalk')) {
     L.place('makeCatwalk', (x0 + x1) / 2, 0, 0, { opts: { length: len, y, ...o } });
     if (L.has('makeCatwalkSupport') && o.supports !== false) {
-      for (let x = x0 + 1; x <= x1 - 0.9; x += Math.max(4, len / Math.ceil(len / 6))) L.place('makeCatwalkSupport', x, 0, 0, { opts: { height: y } });
+      const at = o.supports || [];
+      if (!o.supports) for (let x = x0 + 1; x <= x1 - 0.9; x += Math.max(4, len / Math.ceil(len / 6))) at.push(x);
+      for (const x of at) L.place('makeCatwalkSupport', x, 0, -0.45, { opts: { height: y } }); // columns behind the lane
     }
   } else L.block(x0, x1, y - 0.12, y, -0.6, 0.6, 'diamondPlate', { ledge: true });
 }
@@ -115,7 +118,7 @@ export default {
     }
     // back wall
     for (let x = -12; x < 260; x += 24) {
-      if (L.has('makeFactoryWall')) L.place('makeFactoryWall', x + 12, 0, -3.4, { opts: { width: 24, height: 16, seed: Math.floor(x) + 50 } });
+      if (L.has('makeFactoryWall')) L.place('makeFactoryWall', x + 12, 0, -3.4, { opts: { width: 24, height: 16, seed: Math.floor(x) + 50, noLampAt: 106 - (x + 12) } }); // no lamp inside the furnace's mouth
       else L.block(x, x + 24, 0, 16, -4, -3.4, 'corrugated');
     }
     // roof & trusses
@@ -155,15 +158,17 @@ export default {
     // ---------------------------------------------------------- 2. conveyor line (40–90)
     L.checkpoint(42);
     if (L.has('makeConveyor')) {
-      L.place('makeConveyor', 48, 0, 0, { opts: { length: 12, height: 1.1, speed: 1.4, cargo: 4 } });
-      L.place('makeConveyor', 72, 0, 0, { opts: { length: 12, height: 1.1, speed: -1.6, cargo: 3 } });
+      // behind the lane: on it, the belt and its red-hot load would cut everybody on the floor in half
+      L.place('makeConveyor', 48, 0, -0.95, { opts: { length: 12, height: 1.1, speed: 1.4, cargo: 4 } });
+      L.place('makeConveyor', 72, 0, -0.95, { opts: { length: 12, height: 1.1, speed: -1.6, cargo: 3 } });
     } else { L.block(42, 54, 0.9, 1.1, -0.6, 0.6, 'rubber', { ledge: true }); L.block(66, 78, 0.9, 1.1, -0.6, 0.6, 'rubber', { ledge: true }); }
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 60.2, 0, 0, { opts: { width: 4.6, depth: 3 } });
     else L.world.addHazard(58, 62.4, -1, 0.6, 'molten');
     if (L.has('makeLadle')) L.place('makeLadle', 60, 0, -5.2, { colliders: false, opts: { tilt: 0.6, hangY: 7.5 } });
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 60.5, 0, -5.2, { colliders: false, opts: { width: 6, depth: 2.5 } });
-    catwalk(L, 45, 59, T2);
-    catwalk(L, 61, 76, T2);
+    // the jump up here is over the belt's end and not over the pool: a hit in the air costs a climb, no more
+    catwalk(L, 45, 53, T2);
+    catwalk(L, 55, 76, T2, { supports: [56, 64, 69.5, 75] });
     ladder(L, 44.4, 0, T2, -0.4, 45);
     ladder(L, 76.8, T1 - T1, T2, -0.4, 76);
     L.burger(69, T2, 'pistol');
@@ -178,6 +183,8 @@ export default {
     else L.block(101, 111, 0, 12, -5, -0.6, 'brickDark');
     // deck height of the furnace's charging deck is ~6.4 (tier) — burger up there
     L.burger(101.6, T2, 'smg');
+    // a step between the tank and that deck: on a narrow screen one leap would be into the unseen
+    catwalk(L, 96.8, 100.7, T2);
     catwalk(L, 113, 120, T1);
     ladder(L, 113.4, 0, T1);
     if (L.has('makeIngots')) { L.place('makeIngots', 117, 0, 0, { opts: { hot: false, layers: 3, seed: 4 } }); L.place('makeIngots', 119.5, 0, -2.4, { colliders: false, opts: { hot: true, layers: 4, seed: 6 } }); }
@@ -191,7 +198,7 @@ export default {
     L.encounter(100, [
       { type: 'axeman', dx: 13 }, { type: 'axeman', dx: -13, delay: 0.7 },
       { type: 'knifer', dx: 13, wave: 2 }, { type: 'thug', dx: -13, elite: true, delay: 0.9, wave: 2 },
-      { type: 'bomber', dx: 13, wave: 3 }, { type: 'axeman', dx: -13, elite: true, delay: 1, wave: 3 },
+      { type: 'bomber', dx: 13, wave: 3 }, { type: 'axeman', dx: -13, elite: true, delay: 1, wave: 3 }, { type: 'thug', dx: 13, delay: 2.2, wave: 3 },
     ], { lock: 12, banner: 'SHIFT CHANGE', sub: 'The night crew clocks in' });
     L.encounter(120, [{ type: 'grabber', dx: 14 }, { type: 'thug', dx: -12, delay: 1 }]);
 
@@ -207,7 +214,7 @@ export default {
     catwalk(L, 158, 170, T1);
     ladder(L, 170.6, 0, T1, -0.4, 170);
     if (L.has('makePipes')) L.place('makePipes', 168, 0, -1.6, { opts: { length: 14, count: 5, y: 1.0, walkable: false, seed: 7 } });
-    if (L.has('makeCrateStack')) { L.place('makeCrateStack', 175, 0, 0, { opts: { cols: 2, seed: 8 } }); L.place('makeCrateStack', 180, 0, 0, { opts: { cols: 3, seed: 11, drums: false } }); }
+    if (L.has('makeCrateStack')) { L.place('makeCrateStack', 175, 0, 0, { opts: { cols: 2, seed: 8 } }); L.place('makeCrateStack', 179.2, 0, 0, { opts: { cols: 2, seed: 11, drums: false } }); } // leaves a run-up to the pool
     if (L.has('makeMoltenPool')) L.place('makeMoltenPool', 186.3, 0, 0, { opts: { width: 4.4, depth: 3 } });
     else L.world.addHazard(184, 188.6, -1, 0.6, 'molten');
     if (L.has('makeControlBooth')) L.place('makeControlBooth', 192, 0, -1.9);
@@ -217,7 +224,7 @@ export default {
     // second locked fight, under the crane
     L.encounter(150, [
       { type: 'axeman', dx: 13 }, { type: 'gunner', x: 146, y: T2 + 0.05, delay: 1 },
-      { type: 'grabber', dx: -13, wave: 2 }, { type: 'thug', dx: 13, delay: 0.6, wave: 2 }, { type: 'gunner', dx: 13, elite: true, delay: 1.6, wave: 2 },
+      { type: 'grabber', dx: -13, wave: 2 }, { type: 'thug', dx: 13, delay: 0.6, wave: 2 }, { type: 'gunner', dx: 13, elite: true, delay: 1.6, wave: 2 }, { type: 'axeman', dx: -13, delay: 2.8, wave: 2 },
     ], { lock: 12.5, banner: 'UNDER THE CRANE', sub: 'Watch the catwalk above you' });
     L.drum(172.2); L.crate(191.5); L.drum(193);
     L.encounter(178, [

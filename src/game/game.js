@@ -1225,6 +1225,7 @@ export class Game {
     if (this.ingrid.state === 'following') {
       this.ingrid.state = 'hiding';
       this.ingrid.body.x = A.x0 - 0.5; this.ingrid.body.y = 0;
+      this.ingrid.body.vx = 0; // or her last step slides her across the whole arena
     }
     this.boss.wake();
     this.arenaBurgers = (def.arenaBurgers || []).map((b) => ({ ...b, t: 6, pickup: null }));
@@ -1294,34 +1295,36 @@ export class Game {
         this.hud.banner("\u201CYOU'RE THE DISEASE\u2026\u201D", '', 2.2);
         this.hookX0 = b.x;
       }
-      // carried up and along to the furnace mouth
-      const k = Math.min(1, (t - 1.4) / 4.2);
-      const e = k * k * (3 - 2 * k);
-      const hx = THREE.MathUtils.lerp(this.hookX0, A.furnaceX, e);
-      const hy = 4.6 + Math.sin(e * Math.PI) * 1.2 - (k > 0.85 ? (k - 0.85) * 12 : 0);
-      if (hook) hook.position.set(hx, hy, 0);
+      // carried up and along, held in front of the fire, then swung back into the mouth
+      const { lerp, smoothstep } = THREE.MathUtils;
+      const k = Math.min(1, (t - 1.4) / 4.2), mouth = A.furnaceX + 2; // where the level puts the furnace
+      const e = smoothstep(k, 0, 0.8);
+      const hx = lerp(this.hookX0, mouth, e);
+      const hy = lerp(4.6 + Math.sin(e * Math.PI) * 3, 2.9, smoothstep(k, 0.5, 0.8));
+      const hz = 1.3 * smoothstep(k, 0, 0.18) - 2.9 * smoothstep(k, 0.88, 1); // out past the catwalks and the hood
+      if (hook) hook.position.set(hx, hy, hz);
       b.x = hx; b.y = hy - 1.6;
       Poses.idle(p, t);
       p.spineX = 0.5; p.neckX = 0.4; p.shLX = 0.3; p.shRX = 0.4; p.shLZ = 0.15; p.shRZ = -0.15; p.elLX = -0.2; p.elRX = -0.3;
       p.thLX = Math.sin(t * 3) * 0.2; p.thRX = -Math.sin(t * 3) * 0.2; p.knLX = 0.4; p.knRX = 0.5;
       B.rig.update(dt, p, 6);
-      B.rig.root.position.set(b.x, b.y, 0);
-      if (Math.random() < 0.6) this.particles.embers(b.x, b.y, 0.3, 1, 0.5);
+      B.rig.root.position.set(b.x, b.y, hz);
+      if (Math.random() < 0.6) this.particles.embers(b.x, b.y, hz + 0.3, 1, 0.5);
       if (t > 3.6 && !this.fl3) { this.fl3 = true; this.hud.banner("\u201C\u2026AND I'M THE CURE.\u201D", '', 2.6); }
       if (k >= 1 && !this.fl4) {
         this.fl4 = true;
         B.rig.root.visible = false;
         if (hook) hook.visible = false;
-        this.particles.explosion(A.furnaceX, 2.2, 0.5, 2.2);
-        this.lights.flash(A.furnaceX, 3, 3, '#ff7a20', 600, 30, 1.2);
+        this.particles.explosion(mouth, 2.2, -1.2, 2.2);
+        this.lights.flash(mouth, 3, 1.5, '#ff7a20', 600, 30, 1.2);
         this.renderer.doFlash('#ffb070', 0.5, 2);
         this.camRig.shake(0.9);
         sound.sfx('furnaceRoar');
         sound.sfx('explosion');
       }
     }
-    // camera: wide dramatic angle on the action
-    const cx = (P.body.x + b.x) / 2;
+    // camera: wide dramatic angle on the action, ending square in front of the furnace
+    const cx = THREE.MathUtils.lerp((P.body.x + b.x) / 2, b.x - 1.5, THREE.MathUtils.clamp((t - 1.4) / 2, 0, 1));
     this.camRig.override = { pos: new THREE.Vector3(cx - 3, 3.2, 15), look: new THREE.Vector3(b.x, Math.max(2, b.y + 1), 0), fov: 32, blendTime: 1.2 };
     // Cobretti watches; Ingrid runs to him
     P.settle(dt);
@@ -1433,6 +1436,8 @@ export class Game {
         if (k > 2.2) {
           const v = Math.min(18, (k - 2.2) * 9);
           car.position.x += v * dt;
+          car.updateMatrixWorld(true); // and its lights go with it
+          for (const L of car.userData.lights || []) if (L.ref?.src) L.ref.src.pos.copy(L.pos).applyMatrix4(car.matrixWorld);
           for (const n of ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']) { const w = car.getObjectByName(n); if (w) w.rotation.z -= v * dt / 0.36; }
           if (Math.random() < 0.7) this.particles.splash(car.position.x - 2.4, 0, car.position.z, 3);
         }

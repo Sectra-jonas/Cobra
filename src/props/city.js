@@ -2122,8 +2122,8 @@ export function makeBillboard(opts = {}) {
   const beam = beamMat('#ffe6b8', 0.045);
   for (let i = 0; i < nl; i++) {
     const x = -W / 2 + (W * (i + 0.5)) / nl;
-    const lp = v3(x, cy + 1.3, zf + 0.5);
-    k.bar(iron, v3(x, cy + 1.0, zf), lp, 0.018, 0.018, { round: true });
+    const lp = v3(x, cy - 0.25, zf + 0.5); // slung under the deck edge, clear of whoever walks up there
+    k.bar(iron, v3(x, cy - 0.05, zf), lp, 0.018, 0.018, { round: true });
     const tgt = v3(x, pb + PH * 0.55, pz);
     const dir = tgt.clone().sub(lp).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(_up, dir);
@@ -3033,12 +3033,12 @@ export function makeScaffold(opts = {}) {
   }
   for (let l = 0; l <= levels * 2; l++) {
     const y = (l * lh) / 2 + (l === 0 ? 0.25 : 0);
-    for (const z of [zi, zo]) T(v3(-W / 2, y, z), v3(W / 2, y, z));
+    for (const z of l % 2 ? [zi] : [zi, zo]) T(v3(-W / 2, y, z), v3(W / 2, y, z)); // halfway up it stays at the back, off the heads
     for (const x of xs) { T(v3(x, y - 0.06, zi - 0.1), v3(x, y - 0.06, zo + 0.1), 0.022); k.box(clamp, 0.07, 0.07, 0.07, x, y, zo); }
   }
   for (let b = 0; b < nb; b++) for (let l = 0; l < levels; l++) {
     const up = (b + l) % 2 === 0;
-    T(v3(xs[b], l * lh + (up ? 0.1 : lh), zo + 0.04), v3(xs[b + 1], l * lh + (up ? lh : 0.1), zo + 0.04), 0.02);
+    T(v3(xs[b], l * lh + (up ? 0.1 : lh), zi - 0.04), v3(xs[b + 1], l * lh + (up ? lh : 0.1), zi - 0.04), 0.02); // braced at the back
   }
   const colliders = [], ladders = [];
   for (let l = 1; l <= levels; l++) {

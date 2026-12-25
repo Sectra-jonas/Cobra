@@ -200,9 +200,9 @@ Object.assign(factories, {
   galvanized: () => fromSet(TX.metalPlate({ color: '#9aa1a6', seed: 308, rust: 0.3, diamond: false }), { roughness: 1, metalness: 0.9 }),
   concreteDry: () => fromSet(TX.concrete({ color: '#9a958b', seed: 309, stain: 0.7 }), { roughness: 1 }),
   rockGrey: () => fromSet(TX.concrete({ color: '#857e74', seed: 311, stain: 0.5, seams: false }), { roughness: 1, normalScale: 1.6 }),
-  barkOak: () => fromSet(TX.bark({ color: '#5e5145', seed: 313 }), { roughness: 1, normalScale: 2 }),
+  barkOak: () => fromSet(TX.bark({ color: '#c0aa90', seed: 313, fissure: 0.45 }), { roughness: 1, normalScale: 2 }),
   barkPole: () => fromSet(TX.bark({ color: '#4e3d2e', seed: 315, fissure: 0.45, lichen: 0.1 }), { roughness: 1, normalScale: 1.5 }),
-  woodGrey: () => fromSet(TX.wood({ color: '#9a9184', seed: 317, weathered: 0.85, planks: 7 }), { roughness: 1, normalScale: 1.4 }),
+  woodGrey: () => fromSet(TX.wood({ color: '#9a9184', seed: 317, weathered: 0.85, planks: 7 }), { roughness: 1, normalScale: 1.4, gain: 1.8 }),
   cinderWhite: () => fromSet(TX.brick({ color: '#d4cfc2', mortar: '#aaa396', cols: 4, rows: 8, seed: 319, grime: 0.35 }), { roughness: 1, normalScale: 0.8 }),
 });
 

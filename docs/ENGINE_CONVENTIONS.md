@@ -93,6 +93,13 @@ the first time mid-game freezes it. Rules:
   `shadowDepthVariants()` stand-ins cast shadows to compile every side/map/instancing variant.
 - Every real light is evaluated for every lit pixel (and is part of every program): get a
   lighting look from the existing moon/hemisphere/pool sources rather than adding lights.
+- Loading a level is sliced so the loading screen stays alive: `loadLevel` awaits `next(done)`
+  between its parts and gives up when a newer load has started, and `warmGpu` computes and uploads
+  the textures in turns. `game.onProgress(0..1)` drives the boot bar. Run nothing between the
+  slices that relies on a finished level.
+- Generated textures are computed when they are first uploaded, and again after a lost context or
+  when a level is revisited: `TX.painted` painters must draw the same picture every time, so roll
+  random numbers outside the painter and keep them. What only the old level used is freed.
 - Check with `python tools/perf.py --level N [--headed] [--seed 7]`: it plays the level with
   the chaos bot and must report `programs a -> a` (no runtime compiles), no geometry/texture
   growth and `runtime character builds: 0`, plus frame-time percentiles and the worst frames.
@@ -100,7 +107,10 @@ the first time mid-game freezes it. Rules:
 ## Quality tiers and settings
 
 - `core/quality.js` holds the tiers. Read `renderer.quality.<field>` and never test for a device:
-  anything new that costs GPU time needs a field there and a sensible value for `low`.
+  anything new that costs GPU time needs a field there and a sensible value for `low`. `relief`
+  halves the big normal and roughness maps on the lower tiers.
+- With quality on `auto`, a device that sat at its lowest resolution for a while gets the next
+  tier down when the next level loads (`renderer.reviewQuality`), never during play.
 - `core/settings.js` is the only store for preferences: `settings.get(key)`, `.set`, `.on(key, fn)`.
   Honour `flashes`, `shake`, `haptics` and `damageNumbers` in new effects.
 

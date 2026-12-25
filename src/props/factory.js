@@ -476,7 +476,7 @@ export function makeFurnace({ width = 10, height = 12, ladder = true } = {}) {
   g.add(new THREE.Mesh(B(1.6, 0.05, 0.9, 0, 0.03, zf + 0.75), moltenMat(0, 2.2)));
   b.add(iron, B(1.9, 0.14, 0.12, 0, 0.07, zf + 1.26), 1);
   for (const sx of [-1, 1]) b.add(iron, B(0.12, 0.14, 1.1, sx * 0.89, 0.07, zf + 0.75), 1);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(mw + 0.4, spring + rise - sill + 0.4), moltenMat(2, 2.2));
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(mw + 0.4, spring + rise - sill + 0.4), moltenMat(2, 0.8)); // a fighter in front of it must still stand out
   back.position.set(0, (sill + spring + rise) / 2, zIn + 0.02);
   g.add(back);
 
@@ -499,7 +499,7 @@ export function makeFurnace({ width = 10, height = 12, ladder = true } = {}) {
   b.add(steel, place(new THREE.ExtrudeGeometry(hoodShape, { depth: hw, bevelEnabled: false }), hw / 2, hy - 0.2, zf + 0.33, 0, -PI / 2, 0), 1.6);
   for (const y of [hy - 1.17, hy - 1.03]) rivetLine(b, iron, V(-hw / 2 + 0.1, y, zf + 0.34 + hp), V(hw / 2 - 0.1, y, zf + 0.34 + hp), Math.round(hw * 4), 'z', 0.025);
   for (const sx of [-1, 1]) b.add(iron, cylBetween(V(sx * (hw / 2 - 0.2), hy - 0.9, zf + 0.3 + hp), V(sx * (hw / 2 - 0.2), hy + 0.4, zf + 0.3), 0.03, 0.03, 6), 1);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(mw * 1.75, (spring + rise) * 1.25), glowCard('#ff3a08', 0.22));
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(mw * 1.75, (spring + rise) * 1.25), glowCard('#ff3a08', 0.12));
   halo.position.set(0, (sill + spring + rise) / 2 + 0.2, zf + 0.02);
   g.add(halo);
   const soot = new THREE.Mesh(new THREE.PlaneGeometry(mw * 1.9, 2.6), sootMat(0.8));
@@ -582,8 +582,8 @@ export function makeFurnace({ width = 10, height = 12, ladder = true } = {}) {
   b.build(g);
 
   const lights = [
-    { pos: V(0, 2.2, zf + 2.6), color: '#ff6a1c', intensity: 60, distance: 16 },
-    { pos: V(0, 0.5, zf + 1.6), color: '#ff7a2a', intensity: 18, distance: 7 },
+    { pos: V(0, 2.2, zf + 2.6), color: '#ff6a1c', intensity: 24, distance: 16 },
+    { pos: V(0, 0.5, zf + 1.6), color: '#ff7a2a', intensity: 8, distance: 7 },
   ];
   const baseI = lights.map((l) => l.intensity);
   g.userData = {
@@ -843,18 +843,19 @@ export function makeConveyor({ length = 12, width = 1.3, height = 1.1, speed = 1
       b.add(st, cylBetween(V(x, 0.3, w / 2 + 0.12), V(x2, H - 0.35, w / 2 + 0.12), 0.025, 0.025, 6), 1);
     }
   }
-  // drive at the head end: motor + gearbox + chain guard
-  const hx = (L / 2) * Math.sign(speed || 1);
-  const dz = w / 2 + 0.45;
-  b.add(solid('#2f4b5c', 0.45, 0.5), cylX(0.2, 0.55, hx - Math.sign(hx) * 0.55, H - 0.45, dz + 0.1, 16), 1);
-  for (let i = 0; i < 8; i++) b.add(solid('#2f4b5c', 0.45, 0.5), cylX(0.215, 0.02, hx - Math.sign(hx) * (0.35 + i * 0.05), H - 0.45, dz + 0.1, 16), 1);
-  b.add(yel, B(0.45, 0.5, 0.4, hx - Math.sign(hx) * 0.05, H - 0.42, dz + 0.05), 1);
-  b.add(yel, B(0.2, 0.75, 0.16, hx, H - 0.35, w / 2 + 0.3), 1);
-  b.add(st, B(0.9, 0.06, 0.6, hx - Math.sign(hx) * 0.3, H - 0.7, dz + 0.05), 1);
-  b.add(st, B(0.08, H - 0.73, 0.08, hx - Math.sign(hx) * 0.7, (H - 0.73) / 2, dz + 0.3), 1);
+  // drive at the head end: motor hung under the belt, gearbox + chain guard flat against the side,
+  // so that nothing sticks out in front of a man walking past
+  const hx = (L / 2) * Math.sign(speed || 1), hs = Math.sign(hx);
+  const dz = w / 2 + 0.22;
+  b.add(solid('#2f4b5c', 0.45, 0.5), cylX(0.17, 0.55, hx - hs * 0.55, H - 0.7, w / 2 - 0.1, 16), 1);
+  for (let i = 0; i < 8; i++) b.add(solid('#2f4b5c', 0.45, 0.5), cylX(0.185, 0.02, hx - hs * (0.35 + i * 0.05), H - 0.7, w / 2 - 0.1, 16), 1);
+  b.add(yel, B(0.45, 0.6, 0.2, hx - hs * 0.05, H - 0.52, dz), 1);
+  b.add(yel, B(0.2, 0.75, 0.24, hx, H - 0.35, dz), 1);
+  b.add(st, B(0.95, 0.05, 0.4, hx - hs * 0.4, H - 0.9, w / 2 - 0.08), 1);
+  b.add(st, B(0.08, H - 0.92, 0.08, hx - hs * 0.8, (H - 0.92) / 2, w / 2 + 0.05), 1);
   const warn = signMat('danger');
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36 / warn.userData.aspect), warn);
-  sg.position.set(hx - Math.sign(hx) * 0.05, H - 0.42, dz + 0.252);
+  sg.position.set(hx - hs * 0.05, H - 0.55, dz + 0.102);
   g.add(sg);
   b.build(g);
 
@@ -1584,12 +1585,13 @@ export function makeGantryCrane({ span = 16, y = 9.6, columns = true, hookY = 4.
     for (const z of [0.3, -2.1]) b.add(iron, cylX(0.22, 0.3, x, ry + 0.22, z, 16), 1);
     ibeam(b, st, 'z', 6, x, ry - 0.33, -0.9, 0.6, 0.3, 0.03, 0.018);
     b.add(iron, B(0.1, 0.06, 6, x, ry - 0.0, -0.9), 1);
-    if (columns) {
-      ibeam(b, st, 'y', ry - 0.63, x, (ry - 0.63) / 2, 0.2, 0.5, 0.4, 0.03, 0.02);
+    if (columns) { // both behind the lane, so that a fight can pass in front of them
+      const fz = -0.45;
+      ibeam(b, st, 'y', ry - 0.63, x, (ry - 0.63) / 2, fz, 0.5, 0.4, 0.03, 0.02);
       ibeam(b, st, 'y', ry - 0.63, x, (ry - 0.63) / 2, -2.0, 0.5, 0.4, 0.03, 0.02);
-      b.add(hazard2(), stripeUV(B(0.52, 1.5, 0.42, x, 0.75, 0.2), 0.4));
-      b.add(iron, B(0.8, 0.05, 0.7, x, 0.025, 0.2), 1);
-      b.add(st, cylBetween(V(x, ry - 3.0, 0.2), V(x, ry - 0.7, -0.9), 0.05, 0.05, 6), 1);
+      b.add(hazard2(), stripeUV(B(0.52, 1.5, 0.42, x, 0.75, fz), 0.4));
+      b.add(iron, B(0.8, 0.05, 0.7, x, 0.025, fz), 1);
+      b.add(st, cylBetween(V(x, ry - 3.0, fz), V(x, ry - 0.7, -1.5), 0.05, 0.05, 6), 1);
     }
   }
   // underhung trolley hoist
@@ -1612,27 +1614,29 @@ export function makeGantryCrane({ span = 16, y = 9.6, columns = true, hookY = 4.
   hook.position.y = hookY;
   trolley.add(hook);
   g.add(trolley);
-  // operator cab
-  const cx = -S / 2 + 2.2, cyy = y - gh - 1.3;
-  b.add(st, B(2.2, 2.0, 1.9, cx, cyy, 0), 1.2);
-  b.add(iron, B(2.3, 0.1, 2.0, cx, cyy + 1.03, 0), 1);
-  b.add(st, B(0.15, 0.8, 0.15, cx - 0.8, y - gh - 0.2, 0), 1);
-  b.add(st, B(0.15, 0.8, 0.15, cx + 0.8, y - gh - 0.2, 0), 1);
+  // operator cab, hung from the back girder: under the front one it would hide whoever is on a catwalk there
+  const cx = -S / 2 + 2.2, cyy = y - gh - 1.3, cz = -1.75;
+  b.add(st, B(2.2, 2.0, 1.9, cx, cyy, cz), 1.2);
+  b.add(iron, B(2.3, 0.1, 2.0, cx, cyy + 1.03, cz), 1);
+  b.add(st, B(0.15, 0.8, 0.15, cx - 0.8, y - gh - 0.2, cz), 1);
+  b.add(st, B(0.15, 0.8, 0.15, cx + 0.8, y - gh - 0.2, cz), 1);
   const cabWin = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.0), cabWindowMat());
-  cabWin.position.set(cx, cyy + 0.3, 0.955);
+  cabWin.position.set(cx, cyy + 0.3, cz + 0.955);
   g.add(cabWin);
-  b.add(iron, B(1.9, 0.06, 0.06, cx, cyy + 0.82, 0.96), 1);
-  b.add(iron, B(1.9, 0.06, 0.06, cx, cyy - 0.22, 0.96), 1);
-  for (const dx of [-0.92, 0, 0.92]) b.add(iron, B(0.06, 1.06, 0.06, cx + dx, cyy + 0.3, 0.96), 1);
+  b.add(iron, B(1.9, 0.06, 0.06, cx, cyy + 0.82, cz + 0.96), 1);
+  b.add(iron, B(1.9, 0.06, 0.06, cx, cyy - 0.22, cz + 0.96), 1);
+  for (const dx of [-0.92, 0, 0.92]) b.add(iron, B(0.06, 1.06, 0.06, cx + dx, cyy + 0.3, cz + 0.96), 1);
   b.build(g);
-  // beacons hanging under the girder near both ends + on the trolley
+  // beacons on top of the back girder near both ends (hung below it, the flare would sit on the
+  // faces of the men on the catwalk) + under the trolley
   const beacons = [];
-  for (const [bx, par, by] of [[-S / 2 + 4.2, g, y - gh], [S / 2 - 1.6, g, y - gh], [0, trolley, y - gh - 0.8]]) {
+  for (const [bx, par, by] of [[-S / 2 + 4.2, g, y], [S / 2 - 1.6, g, y], [0, trolley, y - gh - 0.8]]) {
     const bc = beacon('#ffa020', 1.3);
-    bc.group.rotation.x = PI;
-    bc.group.position.set(bx, by, 0.25);
+    const top = par === g, bz = top ? -1.55 : 0.25;
+    if (!top) bc.group.rotation.x = PI;
+    bc.group.position.set(bx, by, bz);
     par.add(bc.group);
-    bc.light.pos = V(bx + (par === trolley ? trolleyX : 0), by - 0.3, 0.6);
+    bc.light.pos = V(bx + (par === trolley ? trolleyX : 0), top ? by + 0.3 : by - 0.3, bz + 0.35);
     beacons.push(bc);
   }
   const lights = beacons.slice(0, 2).map((bc) => bc.light);
@@ -1949,6 +1953,7 @@ function factoryWindowMat(seed = 1) {
     const R = TX.rng(seed);
     const cols = 7, rows = 10;
     const state = Array.from({ length: cols * rows }, () => (R() < 0.08 ? 2 : R() < 0.08 ? 0 : 1)); // 0 boarded, 1 dirty glass, 2 broken
+    const lum = state.map((s) => (s === 1 ? 0.42 + R() * 0.2 : 1)); // rolled once: a painter may run again
     const draw = (emis) => (c, w, h) => {
       c.fillStyle = emis ? '#000' : '#1b1d1f'; c.fillRect(0, 0, w, h);
       const pw = w / cols, ph = h / rows;
@@ -1958,7 +1963,7 @@ function factoryWindowMat(seed = 1) {
         if (s === 0) { c.fillStyle = emis ? '#000' : '#4a3a2a'; c.fillRect(x, y, pw - 6, ph - 6); continue; }
         const v = 1 - j / rows * 0.35;
         if (emis) {
-          const k = s === 2 ? 1 : 0.42 + R() * 0.2;
+          const k = lum[j * cols + i];
           c.fillStyle = `rgba(${Math.round(170 * k * v)},${Math.round(200 * k * v)},${Math.round(255 * k)},1)`;
         } else c.fillStyle = s === 2 ? '#0a0a0a' : '#3b4650';
         c.fillRect(x, y, pw - 6, ph - 6);
@@ -2019,10 +2024,11 @@ function shaftGeo(x0, x1, yTop, yBot, zTop, run, slant) {
  * with cold daylight and casting additive blue light shafts down toward the floor, a roller
  * shutter door, conduit/pipes, sodium wall lamps, signage ("DANGER MOLTEN METAL", "HARD HATS
  * REQUIRED", safety days board, "MILL No. 4" stencil). Front face at z=0 (depth 0.45 behind).
- * @param {{width?:number,height?:number,seed?:number,shafts?:boolean}} opts  (no colliders)
+ * @param {{width?:number,height?:number,seed?:number,shafts?:boolean,noLampAt?:number}} opts  (no colliders;
+ *   noLampAt: local x of something standing against the wall there, which gets no lamp behind it)
  * userData.lights: cold window lights + sodium lamps.
  */
-export function makeFactoryWall({ width = 24, height = 14, seed = 4, shafts = true } = {}) {
+export function makeFactoryWall({ width = 24, height = 14, seed = 4, shafts = true, noLampAt = Infinity } = {}) {
   const W = width, H = height;
   const g = new THREE.Group();
   g.name = 'factoryWall';
@@ -2084,6 +2090,7 @@ export function makeFactoryWall({ width = 24, height = 14, seed = 4, shafts = tr
   const lights = [];
   for (let i = 0; i < bays; i++) {
     const x = winX[i] + (i === dbay ? 0 : bw * 0.3);
+    if (Math.abs(x - noLampAt) < 1.8) continue;
     const ly = i === dbay ? by + 0.15 + 0.35 : by - 0.4;
     b.add(iron, B(0.08, 0.08, 0.5, x, ly + 0.2, 0.25), 1);
     b.add(iron, place(new THREE.CylinderGeometry(0.08, 0.32, 0.22, 16, 1, true), x, ly, 0.5), 1);

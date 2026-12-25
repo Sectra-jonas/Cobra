@@ -68,7 +68,9 @@ vibration, screen shake, reduced flashing, damage numbers and an FPS readout.
 - To clear a section: find **all four burgers**, rescue **Ingrid** (touch her and she
   follows), and take down the **gang quota**.
 - If Ingrid is with you, a lethal hit takes her instead of a life: she is snatched away and
-  must be found again. Shoot her and she runs off.
+  must be found again. Shoot her while she waits for you and she runs off.
+- Molten metal costs a good part of your health and throws you back to firm ground. With too
+  little health left, or on the hardest difficulty, it kills.
 - Enemies from the original: bouncers in shades, knife throwers, gunmen, **bazooka women**,
   **pram-pushing ladies** (jump the pram!), axe men, bikers, bombers and kidnappers.
 - 3 lives, bonus lives at 10,000 and every 20,000 points.

@@ -9,13 +9,12 @@ const T1 = 3.2;
 const CARS = -1.25; // parked vehicles stand behind the lane, see city.js
 
 // Rolling hills as a camera-facing strip with a noisy ridge line.
-function hills(L, { z, height, base = 0, color, seed, x0 = -120, x1 = 420, rough = 1 }) {
-  const n = 220;
+function hills(L, { z, height, base = 0, color, seed, x0 = -120, x1 = 1100, rough = 1 }) { // reaches past the frame when the camera turns after the car
+  const n = Math.round((x1 - x0) / 2.45);
   const pts = [];
   for (let i = 0; i <= n; i++) {
     const x = x0 + (x1 - x0) * i / n;
-    const u = i / n;
-    const h = base + height * (0.45 + 0.55 * TX.fbm(u * 6 * rough, seed * 0.37, 64, 5, seed));
+    const h = base + height * (0.45 + 0.55 * TX.fbm((x - x0) / 90 * rough, seed * 0.37, 64, 5, seed));
     pts.push([x, h]);
   }
   const pos = [], idx = [];
@@ -113,7 +112,8 @@ export default {
   ingridTrigger: 105,
   exitText: 'The Mercury is waiting past the motel',
   outroText: 'Next stop: the steel mill',
-  traffic: { kinds: ['makePickupTruck', 'makeSedan80s', 'makePickupTruck'], lanes: [{ z: 9.5, dir: 1, speed: 18 }, { z: 5, dir: -1, speed: 16 }], interval: [8, 16], lights: false, dust: true },
+  traffic: { kinds: ['makeSedan80s'], lanes: [{ z: 9.5, dir: 1, speed: 18 }], // low and far off, see city.js
+    interval: [8, 16], lights: false, dust: true },
 
   build(L, game) {
     const S = L.scene;
@@ -187,7 +187,7 @@ export default {
     if (L.has('makeHayBales')) L.place('makeHayBales', 79, 0, -0.6, { opts: { kind: 'round', count: 3, rows: 2, seed: 7 } });
     if (L.has('makeWindmill')) L.place('makeWindmill', 90, 0, -0.6, { opts: { height: 10, seed: 4 } });
     else { L.block(88.9, 91.1, 7.2, 7.4, -0.6, 0.6, 'ironBlack', { ledge: true }); L.ladder(90, 0, 7.4); }
-    if (L.has('makeTree')) L.place('makeTree', 97, 0, -0.4, { opts: { kind: 'oak', seed: 21, scale: 1 } });
+    if (L.has('makeTree')) L.place('makeTree', 97, 0, -0.75, { opts: { kind: 'oak', seed: 21, scale: 1 } });
     L.door(62);
     L.encounter(46, [{ type: 'granny', dx: 16 }, { type: 'knifer', x: 60, y: 4.2, delay: 1 }]);
     // first locked fight: the farmyard, with the windmill as a perch and fuel standing about
@@ -208,7 +208,7 @@ export default {
     }
     if (L.has('makeHayBales')) L.place('makeHayBales', 116.5, 0, 0, { opts: { kind: 'square', count: 4, rows: 3, stair: 'pyramid', seed: 9 } });
     if (L.has('makeTractor')) L.place('makeTractor', 134, 0, CARS - 0.25, { opts: { seed: 3 } });
-    if (L.has('makeHedge')) L.place('makeHedge', 143, 0, -0.65, { opts: { width: 6, height: 1.5, seed: 9 } });
+    if (L.has('makeHedge')) L.place('makeHedge', 143, 0, -1.35, { opts: { width: 6, height: 1.5, seed: 9 } });
     if (L.has('makeRocks')) L.place('makeRocks', 149, 0, 0, { opts: { seed: 12 } });
     L.ingrid(125, 4);
     L.encounter(112, [{ type: 'biker', x: 150, facing: -1 }, { type: 'bazooka', x: 108, y: 4.05, delay: 0.8 }, { type: 'thug', dx: 14, delay: 1.4 }]);
@@ -236,7 +236,7 @@ export default {
     L.encounter(181, [
       { type: 'thug', dx: 14 }, { type: 'knifer', dx: -14, delay: 0.8 },
       { type: 'biker', dx: 24, facing: -1, wave: 2 }, { type: 'gunner', dx: 14, elite: true, delay: 1, wave: 2 },
-      { type: 'biker', dx: -24, facing: 1, wave: 3 }, { type: 'grabber', dx: 14, delay: 0.8, wave: 3 }, { type: 'bomber', dx: -14, delay: 1.6, wave: 3 },
+      { type: 'biker', dx: -24, facing: 1, wave: 3 }, { type: 'grabber', dx: 14, delay: 0.8, wave: 3 }, { type: 'bomber', dx: -14, delay: 1.6, wave: 3 }, { type: 'axeman', dx: 14, delay: 2.6, wave: 3 },
     ], { lock: 13, banner: 'IRON CIRCLE', sub: 'Listen for the engines' });
 
     // ---------------------------------------------------------- 5. the motel (200–260)
