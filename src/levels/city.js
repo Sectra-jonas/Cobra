@@ -202,9 +202,9 @@ export default {
   hemi: { sky: '#46588c', ground: '#24141c', intensity: 2.2 },
   sun: { color: '#8fa6ff', intensity: 3.6, dir: [0.25, 0.92, 0.3] },
   fill: { color: '#ff3a8a', intensity: 0.25, dir: [-0.6, 0.3, 0.5] },
-  rim: { color: '#6cc4ff', strength: 0.5 },
+  rim: { color: '#6cc4ff', strength: 0.75 },
   accents: { color: '#8fa8dd' },
-  charLight: { key: '#b4c6f0', keyAmt: 1.0, bounce: '#7a4a78', bounceAmt: 0.8 },
+  charLight: { key: '#b4c6f0', keyAmt: 1.6, bounce: '#7a4a78', bounceAmt: 0.8 },
   atmos: {
     ambient: '#26304e',
     windows: { gain: 0.9, dy: 0.7, dz: 2.6 }, // shop light falls on the pavement, not back onto the glass
@@ -437,6 +437,7 @@ export default {
     L.door(120.5);
     streetLamp(L, 99.5);
     streetLamp(L, 116, -2.0, true);
+    for (const x of [107, 114.5, 122.5]) L.light(x, 3.4, 1.9, '#9fc0ff', 24, 9); // the lot's floodlights
     simpleProp(L, 'makeBarrel', 107, 0, -1.6);
     simpleProp(L, 'makePowerBox', 124.5, 0, -1.8);
     L.emitter('steam', 108, 0, 4, 2);
@@ -458,6 +459,8 @@ export default {
       for (const y of [T1, T2, T3]) L.block(139, 155, y - 0.12, y, -1.0, 0.9, 'woodPlankFloor', { ledge: true });
       L.ladder(140, 0, T1); L.ladder(154, T1, T2); L.ladder(140, T2, T3);
     }
+    // work lamps on the scaffold: its decks shade the street, and the gang wears black
+    for (const [x, y] of [[143.4, 2.7], [150.6, 2.7], [147, 5.9]]) L.light(x, y, 1.5, '#ffd6a0', 22, 9);
     streetLamp(L, 136);
     simpleProp(L, 'makeCrates', 157, 0, -0.2, { seed: 4 });
     L.checkpoint(128);
@@ -509,6 +512,7 @@ export default {
     else { for (const y of [T1, T2]) L.block(236, 246, y - 0.12, y, -1.0, 0.9, 'woodPlankFloor', { ledge: true }); L.ladder(237, 0, T1); L.ladder(245, T1, T2); }
     if (L.has('makeCrates')) { L.place('makeCrates', 226, 0, 0, { opts: { seed: 2, count: 4 } }); L.place('makeCrates', 231, 0, 0, { opts: { seed: 9, count: 6 } }); }
     else { L.block(225, 228, 0, 1.2, -0.8, 0.8, 'woodWeathered', { solid: true }); L.block(230, 233, 0, 2.4, -0.8, 0.8, 'woodWeathered', { solid: true }); }
+    L.light(241, 2.7, 1.5, '#ffd6a0', 24, 10);
     simpleProp(L, 'makePallets', 234, 0, -0.3);
     simpleProp(L, 'makeBarrel', 222, 0, 0);
     simpleProp(L, 'makeBarrel', 222.8, 0, -0.6);
