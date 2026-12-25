@@ -63,7 +63,8 @@ vibration, screen shake, reduced flashing, damage numbers and an FPS readout.
 
 - Cobra starts unarmed and **headbutts**. Weapons hide inside **beef burgers**: knife,
   .45 pistol, laser-sighted SMG and the **invincibility pill**.
-- Every weapon wears out. The **Quackometer** (a rubber duck) shows how long it lasts.
+- Every weapon wears out. The **Quackometer** (a rubber duck) shows how long it lasts. A burger
+  with a lesser weapon than the one in hand makes that one as good as new.
 - Carrying a tougher weapon brings more of the gang onto the street.
 - To clear a section: find **all four burgers**, rescue **Ingrid** (touch her and she
   follows), and take down the **gang quota**.

@@ -191,7 +191,8 @@ export class Player {
       this.owned.add('pill');
       return;
     }
-    this.weapon = w;
+    // the better weapon stays in his hand; a lesser one only makes it as good as new
+    if (WEAPONS[w].tier > WEAPONS[this.weapon].tier) this.weapon = w;
     this.weaponTime = 1;
     this.owned.add(w);
     sound.sfx('gunCock', { volume: 0.8 });
