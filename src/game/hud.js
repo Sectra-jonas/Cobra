@@ -753,7 +753,7 @@ export class HUD {
       a.className = `h-arrow on ${kind}`;
       a.firstChild.innerHTML = ICONS[kind] || ICONS.heart;
     }
-    const e = this.edge, top = this.c.boss ? e.tb : e.t, pos = (this.arrowPos[id] ||= { x: 0, y: 0, r: 0 });
+    const e = this.edge, top = this.c.boss ? e.tb : e.t, pos = (this.arrowPos[id] ||= { x: 0, y: 0, r: null });
     let x = Math.round(Math.min(w - e.r, Math.max(e.l, sx)));
     let y = Math.round(Math.min(h - e.b, Math.max(top, sy)));
     const other = id === 'h-barrow' && this.arrowKinds['h-arrow'] && this.arrowPos['h-arrow'];
