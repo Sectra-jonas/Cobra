@@ -228,8 +228,6 @@ const CSS = `
 /* phones: one cobra and a count instead of a row of heads; labels go, icons stay */
 :is([data-layout=land], [data-layout=port]) :is(.h-hi, .h-kbar, .h-slots, .h-ing .txt, .h-rowlives, .h-dash) { display: none; }
 :is([data-layout=land], [data-layout=port]) .h-rage .txt { display: none; }
-:is([data-layout=land], [data-layout=port]) .h-ragebox.ready .h-rage .txt { display: inline; }
-:is([data-layout=land], [data-layout=port]) .h-ragebox.ready ~ .h-minilives { display: none; }
 :is([data-layout=desk], [data-layout=tablet]) :is(.h-minilives, .h-bcount) { display: none; }
 .h-minilives { display: flex; align-items: center; gap: 2px; font-size: ${type(20, 13)}; font-weight: 600; text-shadow: 0 1px 3px #000; }
 .h-minilives > span:last-child { display: inline-block; }
@@ -469,7 +467,6 @@ export class HUD {
       c.ready = ready;
       n.ragebox.classList.toggle('on', on);
       n.ragebox.classList.toggle('ready', ready);
-      n.ragetxt.textContent = ready && layout.w < 760 ? 'READY' : 'COLD BLOOD';
     }
   }
 
