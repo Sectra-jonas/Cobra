@@ -216,7 +216,7 @@ export class Menus {
 
   // ---------------------------------------------------------------- shared by title and pause
   settingsMenu() {
-    this.open('settings', this.sheet('SETTINGS', this.settings.html(), { raw: true, cls: 'full', side: btn('defaults', 'DEFAULTS', { cls: 'alt small' }) }),
+    this.open('settings', this.sheet('SETTINGS', this.settings.html(), { raw: true, cls: 'full set', side: btn('defaults', 'DEFAULTS', { cls: 'alt small' }) }),
       { focus: '.row', back: () => this.home(), hints: [['move', 'SELECT'], ['change', 'CHANGE'], ['back', 'BACK']] });
   }
 

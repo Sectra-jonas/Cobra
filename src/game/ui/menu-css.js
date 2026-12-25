@@ -73,6 +73,8 @@ kbd.t { border-radius: 99px; background: rgba(255,255,255,.1); border: 1.5px sol
 .m-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: ${u(18)}; padding: ${u(12)} ${u(28)} ${u(16)}; border-top: 1px solid rgba(255,255,255,.08); }
 .m-foot:has(> .hint:only-child:empty) { display: none; }
 .m-foot .hint { margin-right: auto; }
+/* settings: as tall as the tallest page, so the tabs stay under the pointer */
+:is([data-layout=desk], [data-layout=tablet]) .sheet.set { height: max(542px, 68px + ${u(500)}); }
 /* phones: long screens take the whole display, short cards stay centred over the scene */
 :is(${land}, ${port}) .sheet.full { width: 100vw; height: 100vh; height: 100dvh; max-height: none; left: 0; top: 0; translate: none; box-shadow: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 :is(${land}, ${port}) .sheet:not(.full) { width: min(820px, 100vw - var(--in-left) - var(--in-right)); max-height: calc(100vh - var(--in-top) - var(--in-bottom)); max-height: calc(100dvh - var(--in-top) - var(--in-bottom)); }
