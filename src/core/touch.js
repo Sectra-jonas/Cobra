@@ -42,6 +42,7 @@ const BUTTONS = {
 const CLUSTER_W = 194, CLUSTER_H = 238;
 const STICK = { x: 86, y: -90, r: 60, knob: 28, travel: 46, pad: 68 };
 const AIM_START = 16, AIM_STOP = 9, AIM_LEASH = 50; // px of drag, independent of the control size
+const TAKE_IDLE = 16, TAKE_OVER = 40; // px a second touch must drag to get the stick from one at rest, or in use
 const LEARN = 3; // a button shows its name until it has been used this often
 
 const CSS = `
@@ -130,7 +131,7 @@ const CHEVRONS = '<span class="chev u"></span><span class="chev r"></span><span 
 class TouchControls {
   constructor() {
     this.root = null;
-    this.pointers = new Map(); // pointerId -> { id, kind: 'stick' | 'btn' | 'free', b, x, y, ox, oy, slid }
+    this.pointers = new Map(); // pointerId -> { id, kind: 'stick' | 'btn' | 'free', b, x, y, ox, oy, slid, walks: landed where the stick is }
     this.buttons = [];
     this.aimVec = { x: 1, y: 0 };
     this.shown = {};           // last values drawn by setContext
@@ -272,11 +273,14 @@ class TouchControls {
     if (!input.isTouchEvent(e) || input.mode !== 'game' || input.ownsTap(e.target)) return;
     if (input.mouseIsTouch && e.pointerType === 'mouse') e.preventDefault();
     try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ }
-    const p = { id: e.pointerId, kind: 'free', b: null, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, slid: false, aiming: false };
+    const p = { id: e.pointerId, kind: 'free', b: null, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, slid: false, aiming: false, walks: false };
     this.pointers.set(p.id, p);
     const b = this.hit(p.x, p.y);
     if (b) this.press(b, p);
-    else if (this.inZone(p.x, p.y)) this.grab(p);
+    else if (this.inZone(p.x, p.y)) {
+      p.walks = true;
+      if (!this.pushing) this.grab(p); // the heel of the hand or a stray tap does not stop a run
+    }
   }
 
   onMove(e) {
@@ -285,13 +289,14 @@ class TouchControls {
       // A thumb left resting on the stick through a pause or a cutscene takes hold again as soon
       // as it moves. Buttons need a new press.
       if (!e.buttons || !input.isTouchEvent(e) || input.mode !== 'game' || this.mover || !this.inZone(e.clientX, e.clientY) || this.hit(e.clientX, e.clientY)) return;
-      p = { id: e.pointerId, kind: 'free', b: null, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, slid: false, aiming: false };
+      p = { id: e.pointerId, kind: 'free', b: null, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, slid: false, aiming: false, walks: true };
       this.pointers.set(p.id, p);
       this.grab(p);
     }
     p.x = e.clientX;
     p.y = e.clientY;
     if (p.kind === 'stick') this.steer(p);
+    else if (p.walks) { if (Math.hypot(p.x - p.ox, p.y - p.oy) > (this.pushing ? TAKE_OVER : TAKE_IDLE)) this.grab(p); }
     else if (p.b && p.b.def.drag) this.aim(p);
     else if (p.b !== this.pause) this.slide(p);
   }
@@ -419,8 +424,12 @@ class TouchControls {
 
   // ------------------------------------------------------------- movement
 
+  /** True while a thumb holds the stick away from its centre. */
+  get pushing() { return !!this.mover && !!(input.touchMove.x || input.touchMove.y); }
+
   grab(p) {
-    if (this.mover) this.mover.kind = 'free'; // the newest thumb steers
+    const old = this.mover;
+    if (old) { old.kind = 'free'; old.ox = old.x; old.oy = old.y; } // the newest thumb steers; this one can take the stick back
     this.mover = p;
     p.kind = 'stick';
     if (this.isDpad) { p.ox = this.S.x; p.oy = this.S.y; this.sector = -1; }
