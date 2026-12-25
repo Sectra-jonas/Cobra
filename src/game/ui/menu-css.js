@@ -48,6 +48,7 @@ body:not([data-mode=game]) .touch { visibility: hidden; }
 [data-title=center] .m-main .it:focus { transform: scale(1.05); }
 .m-credit { position: absolute; bottom: calc(var(--in-bottom) + 2px); font-size: ${type(15, 12)}; letter-spacing: .1em; color: #a3adc4; text-shadow: 0 1px 3px #000; }
 [data-title=left] .m-credit { left: calc(var(--in-left) + ${u(36)}); } [data-title=split] .m-credit { left: calc(var(--in-left) + 6px); width: 46vw; line-height: 1.25; } [data-title=center] .m-credit { left: 16px; right: 16px; text-align: center; }
+[data-title=center] .m-credit:has(~ .hint:not(:empty)) { bottom: calc(var(--in-bottom) + 14px + ${u(24)}); } /* above the keys */
 .m-hint { position: absolute; right: calc(var(--in-right) + ${u(6)}); bottom: calc(var(--in-bottom) + 2px); }
 .hint { display: flex; align-items: center; gap: .45em; font-size: ${type(17, 12)}; letter-spacing: .1em; color: #c3ccdf; white-space: nowrap; }
 .hint kbd { margin-left: .7em; } .hint kbd:first-child { margin-left: 0; }
