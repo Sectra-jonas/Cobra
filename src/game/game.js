@@ -638,8 +638,9 @@ export class Game {
   }
 
   onBurger(w) {
+    const found = !this.burgers.has(w);
     this.burgers.add(w);
-    if (this.burgers.size === 4) { sound.sfx('objective'); this.hud.toast('ALL FOUR BURGERS FOUND'); }
+    if (found && this.burgers.size === 4) { sound.sfx('objective'); this.hud.toast('ALL FOUR BURGERS FOUND'); }
     this.checkObjectives();
   }
 
