@@ -136,7 +136,7 @@ export class Player {
     this.cock = -1;             // s the grenade button has been held, -1 when it is not
     this.throwAim.t = -9;       // the clock below starts again
     this.lift = 0;              // visual offset easing out a ledge snap
-    this.guard = 0;
+    this.guard = this.brace = 0;
     this.deadT = 0;
     this.hurtT = 0;
     this.time = 0;
@@ -1550,15 +1550,18 @@ export class Player {
     this.updateLaser();
   }
 
-  // Bare-handed with somebody close: hands come up, knees soften.
+  // Standing in a fight: feet apart and weight forward; bare-handed the hands come up as well.
   stance(p, dt) {
     const near = !this.ranged && (this.meleeTarget(5) || this.meleeTarget(5, -this.facing));
+    const set = near || (this.ranged && (this.weapon === 'smg' || this.target || this.aimHold > 0 || this.aimsManually()));
+    this.brace = lerp(this.brace, set ? 1 : 0, damp(set ? 12 : 3, dt));
+    if (this.brace > 0.01) Poses.braced(p, this.facing, this.brace);
     const g = this.guard = lerp(this.guard, near ? 1 : 0, damp(near ? 9 : 3, dt));
     if (g < 0.01) return;
     const f = this.facing, br = Math.sin(this.time * 5) * 0.03;
     const N = f > 0 ? 'R' : 'L', F = f > 0 ? 'L' : 'R', s = N === 'L' ? 1 : -1;
     const to = (k, x) => { p[k] = lerp(p[k], x, g); };
-    to('spineX', 0.1); to('chestX', 0.08 + br); to('neckX', -0.08);
+    to('chestX', 0.08 + br); to('neckX', -0.08);
     to('sh' + N + 'X', -0.62 + br); to('sh' + N + 'Z', s * 0.12); to('el' + N + 'X', -1.85);
     to('sh' + F + 'X', -0.95 - br); to('sh' + F + 'Z', -s * 0.1); to('el' + F + 'X', -1.6);
     if (g > 0.5) p.gripL = p.gripR = 1;
