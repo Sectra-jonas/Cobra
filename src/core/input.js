@@ -19,7 +19,7 @@ const KEYMAP = {
   pause: ['Escape', 'KeyP'],
   confirm: ['Enter', 'Space', 'KeyJ', 'KeyZ', 'NumpadEnter'],
   back: ['Escape', 'Backspace'],
-  c64: ['F2', 'KeyC'],
+  c64: ['F2'],
   skip: ['Enter', 'Escape', 'Space'],
 };
 const ACTIONS = Object.keys(KEYMAP);
@@ -86,6 +86,8 @@ class Input {
     this.listeners = [];
     window.addEventListener('keydown', (e) => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F2'].includes(e.code)) e.preventDefault();
+      // Tab must not walk out of the page: that pauses the game and takes the keyboard away
+      if (this.mode !== 'menu' && e.code === 'Tab') e.preventDefault();
       // browser shortcuts (save, bookmark, find) must not open over the game
       if (this.mode === 'game' && (e.ctrlKey || e.metaKey) && ['KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyG', 'KeyE'].includes(e.code)) e.preventDefault();
       if (!e.repeat) this.anyKeyPressed = true;
@@ -122,7 +124,7 @@ class Input {
       if (e.type === 'pointermove' && !this.mouseIsTouch) this.trackMouse(e);
     };
     for (const t of ['pointermove', 'pointerup', 'pointercancel']) window.addEventListener(t, mouseState);
-    window.addEventListener('contextmenu', (e) => { if (this.mode === 'game') e.preventDefault(); });
+    window.addEventListener('contextmenu', (e) => { if (this.mode !== 'menu') e.preventDefault(); }); // the grenade button, also in scenes
   }
 
   /** A finger or pen (or the mouse standing in for one), as opposed to a real mouse. */
