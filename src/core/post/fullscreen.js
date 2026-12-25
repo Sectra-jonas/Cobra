@@ -31,9 +31,10 @@ float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 `;
 
 // A single NaN/Inf pixel (bad normal, divide-by-zero in a material) would be smeared into big
-// black blocks by any blur, so every read of the scene goes through this.
+// black blocks by any blur, so every read of the scene goes through this. It looks at the bits:
+// some mobile compilers assume there are no NaNs and drop isnan().
 export const SAFE = /* glsl */`
-vec3 safe(vec3 c) { return (any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : clamp(c, 0.0, 64.0); }
+vec3 safe(vec3 c) { return any(greaterThanEqual(floatBitsToUint(c) & 0x7fffffffu, uvec3(0x7f800000u))) ? vec3(0.0) : clamp(c, 0.0, 64.0); }
 `;
 
 // Distance along the view axis (metres, positive) from a depth-buffer value of a perspective

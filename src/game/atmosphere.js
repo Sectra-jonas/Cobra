@@ -128,7 +128,7 @@ function cones(scene, U, lamps, wet) {
     varying vec4 vCol;
     varying vec2 vW;
     void main() {
-      float v = vC.y, w = mix(vC.z, vC.w, v), u = abs(vC.x) / w;
+      float v = max(0.0, vC.y), w = mix(vC.z, vC.w, v), u = abs(vC.x) / w;
       float body = exp(-u * u * 2.6) * (1.0 - smoothstep(0.75, 1.15, u));
       float fall = 0.16 / (0.16 + v) * pow(max(0.0, 1.0 - v), 0.8);
       float haze = texture2D(uNoise, vW * vec2(0.11, 0.08) + vec2(uTime * 0.018, uTime * 0.006)).r;
@@ -284,7 +284,7 @@ function distance(scene, U, def) {
     varying vec3 vCol;
     void main() {
       float a;
-      if (vS.z < 0.5) { float e = 1.0 - vS.x * vS.x; a = e * e * pow(1.0 - vS.y, 1.4) * smoothstep(0.0, 0.05, vS.y); }
+      if (vS.z < 0.5) { float e = 1.0 - vS.x * vS.x; a = e * e * pow(max(0.0, 1.0 - vS.y), 1.4) * smoothstep(0.0, 0.05, vS.y); }
       else a = pow(max(0.0, 1.0 - length(vS.xy * vec2(1.0, 1.0))), 2.2);
       gl_FragColor = vec4(vCol * a, 1.0);
     }`), 1);

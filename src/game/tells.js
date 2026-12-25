@@ -13,7 +13,7 @@ const SIGN_FRAG = /* glsl */`
   float ring(float d, float r, float w) { return smoothstep(w, w * 0.35, abs(d - r)); }
   void main() {
     vec2 p = (vUv - 0.5) * 2.0;
-    float d = length(p), a = atan(p.y, p.x);
+    float d = length(p), a = d > 0.001 ? atan(p.y, p.x) : 0.0;
     // the closing ring: smooth for pale, six spikes for red
     float r = mix(0.94, 0.40, uK);
     float spike = uHeavy * 0.13 * (abs(fract(a / 6.28318 * 6.0) * 2.0 - 1.0) - 0.5);
@@ -51,7 +51,7 @@ const MARK_FRAG = /* glsl */`
   varying vec2 vUv;
   void main() {
     vec2 p = (vUv - 0.5) * 2.0;
-    float d = length(p), a = atan(p.y, p.x);
+    float d = length(p), a = d > 0.001 ? atan(p.y, p.x) : 0.0;
     float seg = step(0.3, fract(a / 6.28318 * 12.0));
     float m = smoothstep(0.05, 0.02, abs(d - 0.93)) * seg + smoothstep(0.07, 0.02, abs(d - mix(0.93, 0.1, uK)));
     m += smoothstep(1.0, 0.2, d) * 0.18;
