@@ -88,6 +88,7 @@ async function toTitle(fromIntro = false) {
       // the title's logo lights need their own shader variants: build them now, drawn black
       renderer.fade = 1;
       director.warmup();
+      while (game.restoring) await new Promise((r) => setTimeout(r, 100)); // it puts every object back as it was: the logo comes after
     } catch (e) { loadFailed(e, () => toTitle()); return; }
     await loading.done(900);
     director.toTitle(true); // opens the menu through onTitle
@@ -112,7 +113,7 @@ function startPlay() {
   if (game.def.location) setTimeout(() => { if (game.loadId === id && mode === 'game') hud.location(game.def.location, game.def.locationSub || ''); }, 1800);
   sound.playMusic(game.def.music || 'city');
   sound.setAmbience(game.def.ambience || null);
-  if (document.hidden || game.restoring) pauseGame(); // switched away, or lost the picture, while it loaded
+  if (document.hidden || game.restoring || renderer.contextLost) pauseGame(); // switched away, or lost the picture, while it loaded
 }
 
 async function loadAndPlay(index) {
@@ -315,7 +316,8 @@ function frame(now) {
   if (input.pressed('c64') && mode !== 'boot' && menus?.mode !== 'name') { renderer.c64 = !renderer.c64; if (menus?.mode === 'settings') menus.settings.refresh(menus.el); }
   if (game && game.scene) {
     if (mode === 'press' && input.device === 'gamepad' && (input.pressed('confirm') || input.pressed('fire') || input.pressed('back'))) beginIntro();
-    if (mode === 'intro' || mode === 'title' || mode === 'starting' || mode === 'press') director.update(rawDt);
+    // the scene stands still while the graphics are restored: that shows everything once and then hides it again
+    if (!game.loading && (mode === 'intro' || mode === 'title' || mode === 'starting' || mode === 'press')) director.update(rawDt);
     if (menus) menus.update(rawDt);
     if (mode === 'game') feedTouch();
     if (mode !== 'loading') game.update(rawDt);
