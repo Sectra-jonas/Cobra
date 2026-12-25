@@ -784,7 +784,7 @@ export class Game {
     const seen = Math.abs(x - this.camRig.focus.x) < this.camRig.visibleHalfWidth() + 0.7;
     if (s.type === 'biker' && !s.emerge) {
       const side = s.facing ? -s.facing : Math.sign(x - this.player.body.x) || 1;
-      x = this.camRig.focus.x + side * (this.camRig.visibleHalfWidth() + 9);
+      x = this.camRig.focus.x + side * this.bikeStart();
       const gy = this.world.groundAt(x, 1);
       if (!isFinite(gy) || gy > 0.6) return null;
       y = gy + 0.05;
@@ -799,6 +799,10 @@ export class Game {
     } else if (!s.emerge) opts.entering = true;
     return this.spawnEnemy(s.type, x, y, opts);
   }
+
+  // How far from the middle of the frame a bike starts: well outside it, and further where the
+  // view is narrow, so that its headlight at the edge always gives about a second of warning.
+  bikeStart() { return Math.max(22, this.camRig.visibleHalfWidth() + 9); }
 
   // Moves a body a little sideways unless something solid is there. A body pushed even slightly
   // into a crate would be thrown out on its far side by the collision code, into the next crate.
@@ -866,7 +870,7 @@ export class Game {
     if (x < this.world.minX + 1 || x > this.world.maxX - 1) return null;
     if (type === 'biker') {
       // from further out: its headlight announces it at the edge of the frame first
-      x += side * 8;
+      x = cam.focus.x + side * this.bikeStart();
       if (Math.abs(this.world.groundAt(x, 0.4)) > 0.3 || this.enemies.some((e) => e.alive && e.bike)) return null;
       return this.spawnEnemy('biker', x, 0.02, { facing: -side });
     }
