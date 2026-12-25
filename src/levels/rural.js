@@ -142,13 +142,16 @@ export default {
 
     // ---------------------------------------------------------- 1. gas station (0–40)
     L.checkpoint(4);
-    if (L.has('makePickupTruck')) L.place('makePickupTruck', 6.2, 0, 0, { opts: { seed: 2 } });
+    // anything taller than a man that can be walked past stands with its front on the fighting line:
+    // nobody disappears behind it, and whoever is on top still has it under his feet
+    if (L.has('makePickupTruck')) L.place('makePickupTruck', 6.2, 0, -1, { opts: { seed: 2 } });
     else L.block(3.5, 8.8, 0, 1.86, -1, 1, 'rustMetal', { ledge: true });
     if (L.has('makeGasStation')) L.place('makeGasStation', 19.5, 0, -3.5, { opts: { seed: 16 } });
     else { L.block(10, 16.5, 0, 3.6, -6, -0.5, 'stuccoWhite', { ledge: true }); L.block(18, 27, 4.6, 4.8, -2, 2, 'steelPainted', { ledge: true }); }
     L.burger(24, 4.8, 'knife');
     if (L.has('makeMailboxRural')) L.place('makeMailboxRural', 33, 0, -1.4);
     L.encounter(16, [{ type: 'thug', dx: 16 }, { type: 'biker', x: 60, facing: -1, delay: 1.5 }]);
+    L.crate(13.5); L.drum(33); L.crate(36.2);
 
     // ---------------------------------------------------------- 2. the farm (40–100)
     L.checkpoint(40);
@@ -165,13 +168,18 @@ export default {
       L.ladder(55.5, 0, 4.16);
       L.burger(59.5, 4.16, 'pistol');
     }
-    if (L.has('makeHayBales')) L.place('makeHayBales', 79, 0, 0, { opts: { kind: 'round', count: 3, rows: 2, seed: 7 } });
+    if (L.has('makeHayBales')) L.place('makeHayBales', 79, 0, -0.6, { opts: { kind: 'round', count: 3, rows: 2, seed: 7 } });
     if (L.has('makeWindmill')) L.place('makeWindmill', 90, 0, -0.6, { opts: { height: 10, seed: 4 } });
     else { L.block(88.9, 91.1, 7.2, 7.4, -0.6, 0.6, 'ironBlack', { ledge: true }); L.ladder(90, 0, 7.4); }
     if (L.has('makeTree')) L.place('makeTree', 97, 0, -0.4, { opts: { kind: 'oak', seed: 21, scale: 1 } });
     L.door(62);
     L.encounter(46, [{ type: 'granny', dx: 16 }, { type: 'knifer', x: 60, y: 4.2, delay: 1 }]);
-    L.encounter(76, [{ type: 'axeman', dx: 15 }, { type: 'gunner', x: 90, y: 7.45, delay: 0.6 }, { type: 'thug', x: 62, emerge: true, delay: 1.6 }]);
+    // first locked fight: the farmyard, with the windmill as a perch and fuel standing about
+    L.crate(55.5); L.drum(71.4); L.crate(74.6); L.drum(84); L.drum(85.4); L.crate(94.5); L.drum(97.5);
+    L.encounter(88, [
+      { type: 'axeman', dx: 14 }, { type: 'thug', dx: -13, delay: 0.8 },
+      { type: 'gunner', x: 90, y: 7.45, wave: 2 }, { type: 'biker', x: 120, facing: -1, delay: 0.8, wave: 2 }, { type: 'axeman', dx: 14, elite: true, delay: 2.2, wave: 2 },
+    ], { lock: 12.5, banner: 'HARVEST TIME', sub: 'The farm belongs to them now' });
 
     // ---------------------------------------------------------- 3. the fields (100–150)
     L.checkpoint(100);
@@ -184,15 +192,16 @@ export default {
     }
     if (L.has('makeHayBales')) L.place('makeHayBales', 116.5, 0, 0, { opts: { kind: 'square', count: 4, rows: 3, stair: 'pyramid', seed: 9 } });
     if (L.has('makeTractor')) L.place('makeTractor', 134, 0, 0, { opts: { seed: 3 } });
-    if (L.has('makeHedge')) L.place('makeHedge', 143, 0, -0.2, { opts: { width: 6, height: 1.5, seed: 9 } });
+    if (L.has('makeHedge')) L.place('makeHedge', 143, 0, -0.65, { opts: { width: 6, height: 1.5, seed: 9 } });
     if (L.has('makeRocks')) L.place('makeRocks', 149, 0, 0, { opts: { seed: 12 } });
     L.ingrid(125, 4);
     L.encounter(112, [{ type: 'biker', x: 150, facing: -1 }, { type: 'bazooka', x: 108, y: 4.05, delay: 0.8 }, { type: 'thug', dx: 14, delay: 1.4 }]);
     L.encounter(138, [{ type: 'grabber', dx: 14 }, { type: 'knifer', dx: 17, delay: 0.6 }]);
+    L.crate(103.5); L.drum(112.8); L.crate(121); L.drum(130); L.crate(133.5); L.drum(146); L.crate(150.5);
 
     // ---------------------------------------------------------- 4. water tower & silo (150–200)
     L.checkpoint(152);
-    if (L.has('makePickupTruck')) L.place('makePickupTruck', 156, 0, 0, { opts: { seed: 9 } });
+    if (L.has('makePickupTruck')) L.place('makePickupTruck', 156, 0, -1, { opts: { seed: 9 } });
     if (L.has('makeWaterTowerRural')) {
       const wt = L.place('makeWaterTowerRural', 168, 0, -3.7, { opts: { height: 14, name: 'HAYDEN', seed: 5 } });
       L.burger(165.5, 14 * 0.55, 'smg');
@@ -206,11 +215,22 @@ export default {
     if (L.has('makeTree')) L.place('makeTree', 197, 0, -0.6, { opts: { kind: 'dead', seed: 31 } });
     L.encounter(160, [{ type: 'bomber', x: 166, y: 7.75, delay: 0.3 }, { type: 'axeman', dx: 16, delay: 0.5 }, { type: 'biker', x: 205, facing: -1, delay: 2 }]);
 
+    // second locked fight: riders circling the silo
+    L.drum(174.5); L.crate(178); L.drum(186); L.drum(187.4); L.crate(196.5);
+    L.encounter(181, [
+      { type: 'thug', dx: 14 }, { type: 'knifer', dx: -14, delay: 0.8 },
+      { type: 'biker', dx: 24, facing: -1, wave: 2 }, { type: 'gunner', dx: 14, elite: true, delay: 1, wave: 2 },
+      { type: 'biker', dx: -24, facing: 1, wave: 3 }, { type: 'grabber', dx: 14, delay: 0.8, wave: 3 }, { type: 'bomber', dx: -14, delay: 1.6, wave: 3 },
+    ], { lock: 13, banner: 'IRON CIRCLE', sub: 'Listen for the engines' });
+
     // ---------------------------------------------------------- 5. the motel (200–260)
     L.checkpoint(204);
-    if (L.has('makeMotel')) L.place('makeMotel', 228, 0, -3.0, { opts: { width: 28 } });
+    L.drum(212.4); L.crate(218.5); L.drum(226.5); L.crate(233, T1); L.drum(238.2, T1); L.glass(241); L.crate(247);
+    // the rooms reach 4 m forward of its origin: this far back the walkways, not the walls, lie on
+    // the fighting line (any closer and the front hides everybody on both floors)
+    if (L.has('makeMotel')) L.place('makeMotel', 228, 0, -5.3, { opts: { width: 28 } });
     else motelFallback(L, 228, 28);
-    if (L.has('makeDiner')) L.place('makeDiner', 252, 0, -3.2);
+    if (L.has('makeDiner')) L.place('makeDiner', 252, 0, -3.8);
     else L.block(246, 258, 0, 3.6, -7, -1.4, 'chrome', { ledge: true });
     if (L.has('makeSedan80s')) { L.place('makeSedan80s', 212, 0, 0, { opts: { seed: 11 } }); L.place('makeSedan80s', 240, 0, 0, { opts: { seed: 4 } }); }
     L.burger(219, T1, 'pill');
@@ -218,7 +238,8 @@ export default {
     L.door(216); L.door(223); L.door(230); L.door(237);
     L.encounter(222, [
       { type: 'gunner', x: 236, y: T1 + 0.05 }, { type: 'thug', x: 216, emerge: true, delay: 0.6 }, { type: 'thug', x: 230, emerge: true, delay: 1.5 },
-      { type: 'biker', x: 262, facing: -1, delay: 2.4 }, { type: 'bazooka', x: 214, y: T1 + 0.05, delay: 3.5 }, { type: 'knifer', dx: 13, delay: 4.8 },
+      { type: 'biker', x: 262, facing: -1, wave: 2 }, { type: 'bazooka', x: 217, y: T1 + 0.05, delay: 1.2, wave: 2 }, { type: 'knifer', dx: 13, delay: 2.4, wave: 2 },
+      { type: 'thug', x: 223, emerge: true, elite: true, wave: 3 }, { type: 'axeman', dx: 14, delay: 0.7, wave: 3 }, { type: 'gunner', x: 230, y: T1 + 0.05, delay: 1.8, wave: 3 },
     ], { lock: 14, banner: 'MOTEL SHOOTOUT', sub: 'They were waiting for you' });
 
     // ---------------------------------------------------------- road out

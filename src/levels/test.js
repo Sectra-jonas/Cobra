@@ -24,6 +24,7 @@ export default {
   enemyPool: [['thug', 4], ['knifer', 3], ['gunner', 2], ['granny', 1.5], ['bazooka', 1], ['axeman', 1.5], ['biker', 1], ['bomber', 1]],
   maxAlive: 3,
   spawnInterval: 4,
+  par: 90,
   ingridTrigger: 30,
   build(L) {
     // ground
@@ -58,6 +59,9 @@ export default {
     L.checkpoint(40);
     L.door(70);
     L.encounter(20, [{ type: 'thug', dx: 14 }, { type: 'knifer', dx: 18, delay: 1 }]);
+    L.encounter(74, [{ type: 'thug', dx: 10, elite: true }, { type: 'axeman', dx: -10, delay: 0.8 }, { type: 'gunner', dx: 12, delay: 1.2, elite: true }], { lock: 13, banner: 'RANGE FIGHT' });
+    L.drum(36); L.drum(37.6); L.drum(78);
+    L.crate(12.5); L.crate(70.5); L.glass(47); L.glass(33.5);
     L.emitter('steam', 35, 0, 2.5, 3);
     L.exit(110);
   },

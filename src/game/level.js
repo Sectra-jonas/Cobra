@@ -219,6 +219,10 @@ export class LevelBuilder {
   door(x, y = 0) { this.doors.push({ x, y }); }
   checkpoint(x, y = 0) { this.checkpoints.push({ x, y }); }
   encounter(x, spawns, o = {}) { this.encounters.push({ x, spawns, done: false, ...o }); }
+  /** Breakables beside the lane (see destructibles.js). o: { drop, respawn, z } */
+  drum(x, y = 0, o) { return this.game.destructibles.add('drum', x, y, o); }
+  crate(x, y = 0, o) { return this.game.destructibles.add('crate', x, y, o); }
+  glass(x, y = 0, o) { return this.game.destructibles.add('glass', x, y, o); }
   exit(x) { this.exitX = x; }
   update(fn) { this.updaters.push(fn); }
 }

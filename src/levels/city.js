@@ -361,6 +361,7 @@ export default {
     L.checkpoint(4);
     L.door(10.4); L.door(32.5);
     L.encounter(18, [{ type: 'thug', dx: 16 }, { type: 'thug', x: 32.5, emerge: true, delay: 1.2 }]);
+    L.crate(24.5); L.crate(37);
 
     // ---------------------------------------------------------- block B: pawn shop, alley, burger joint, hotel
     building(L, 40, 12, 12.8, { style: 'brick', seed: 6 });
@@ -395,6 +396,9 @@ export default {
     L.checkpoint(42);
     L.door(44); L.door(65); L.door(79);
     L.encounter(48, [{ type: 'knifer', x: 46, y: T1 + 0.05 }, { type: 'granny', dx: 15, delay: 0.8 }]);
+    // the first drum stands where the second fight comes from
+    L.drum(52.2); L.crate(57.6); L.glass(69);
+    L.drum(83.5); L.drum(85); L.crate(76.5);
     L.encounter(78, [{ type: 'bazooka', x: 92, y: T2 + 0.05 }, { type: 'gunner', dx: 16, delay: 0.5 }, { type: 'thug', x: 79, emerge: true, delay: 2 }]);
 
     // ---------------------------------------------------------- block C: parking lot
@@ -413,7 +417,12 @@ export default {
     L.emitter('steam', 108, 0, 4, 2);
     L.ingrid(118, 2.06);
     L.checkpoint(98);
-    L.encounter(104, [{ type: 'thug', x: 120.5, emerge: true }, { type: 'thug', x: 120.5, emerge: true, delay: 1.4 }, { type: 'knifer', dx: 20, delay: 0.6 }]);
+    // first locked fight: a van full of bouncers between parked cars, the last one plated
+    L.drum(108); L.drum(115.3); L.crate(99.2); L.crate(123);
+    L.encounter(111, [
+      { type: 'thug', x: 120.5, emerge: true }, { type: 'thug', x: 120.5, emerge: true, delay: 1.4 },
+      { type: 'knifer', dx: -14, wave: 2 }, { type: 'thug', x: 120.5, emerge: true, elite: true, delay: 1, wave: 2 },
+    ], { lock: 13, banner: 'THE VAN CREW', sub: 'Nobody leaves the lot' });
 
     // ---------------------------------------------------------- block C2: unfinished building + scaffold
     building(L, 126, 12, 12.8, { style: 'brick', seed: 10 });
@@ -427,7 +436,8 @@ export default {
     streetLamp(L, 136);
     simpleProp(L, 'makeCrates', 157, 0, -0.2, { seed: 4 });
     L.checkpoint(128);
-    L.encounter(140, [{ type: 'axeman', dx: 15 }, { type: 'axeman', dx: 18, delay: 0.9 }, { type: 'bomber', x: 150, y: T3 + 0.05, delay: 0.4 }]);
+    L.crate(133); L.glass(137.4); L.drum(144); L.crate(148.5, T1); L.drum(152, T2);
+    L.encounter(140, [{ type: 'axeman', dx: 15 }, { type: 'axeman', dx: 13, delay: 0.9 }, { type: 'bomber', x: 150, y: T3 + 0.05, delay: 0.4 }]);
 
     // ---------------------------------------------------------- block D: diner, water tower, bus stop
     building(L, 158, 12, T3, { style: 'stucco', seed: 12 });
@@ -457,7 +467,13 @@ export default {
     L.checkpoint(160);
     L.door(164); L.door(178); L.door(193); L.door(207);
     L.encounter(168, [{ type: 'biker', x: 200, facing: -1 }, { type: 'gunner', x: 173, y: T1 + 0.05, delay: 0.5 }]);
-    L.encounter(196, [{ type: 'granny', dx: 16 }, { type: 'biker', x: 225, facing: -1, delay: 2.5 }, { type: 'grabber', dx: -14, delay: 1.5 }]);
+    L.crate(168.5); L.drum(180); L.glass(185); L.crate(195);
+    // second locked fight: the market is boxed in from both sides, then a bike comes through
+    L.drum(202.8); L.drum(204.2); L.crate(214.5); L.crate(209.3, T1);
+    L.encounter(205, [
+      { type: 'granny', dx: 14 }, { type: 'knifer', dx: -14, delay: 1.2 },
+      { type: 'biker', x: 235, facing: -1, wave: 2 }, { type: 'grabber', dx: -14, delay: 1.5, wave: 2 }, { type: 'gunner', x: 210, y: T1 + 0.05, delay: 2.4, wave: 2 },
+    ], { lock: 12, banner: 'MARKET CLOSED', sub: 'They come from both ends of the street' });
 
     // ---------------------------------------------------------- block E: construction site
     building(L, 236, 24, 28.8, { style: 'panel', seed: 16, z: -9, walkable: false });
@@ -475,6 +491,7 @@ export default {
     L.light(230, 5, 2, '#ffd27a', 60, 16);
     L.light(244, 8, 1, '#ff3b2a', 25, 8, { pulse: 4 });
     L.checkpoint(220);
+    L.crate(219); L.drum(228.6); L.crate(243.5, T1); L.drum(239, T1);
     L.encounter(226, [{ type: 'bomber', x: 244, y: T2 + 0.05 }, { type: 'axeman', dx: 16, delay: 0.6 }, { type: 'knifer', dx: -14, delay: 1.5 }]);
 
     // ---------------------------------------------------------- block F: final street fight
@@ -491,10 +508,12 @@ export default {
     streetLamp(L, 290);
     simpleProp(L, 'makeDumpster', 262.5, 0, -0.4);
     L.checkpoint(250);
+    L.crate(247.5); L.drum(260); L.drum(267.5, T1); L.glass(273.5); L.crate(280);
     L.door(256); L.door(270); L.door(285);
     L.encounter(258, [
       { type: 'thug', dx: 12 }, { type: 'axeman', dx: -12, delay: 0.5 }, { type: 'gunner', x: 252, y: T1 + 0.05, delay: 1.5 },
-      { type: 'thug', x: 270, emerge: true, delay: 3 }, { type: 'bazooka', x: 271, y: T1 + 0.05, delay: 4 }, { type: 'knifer', dx: 13, delay: 5.5 },
+      { type: 'thug', x: 270, emerge: true, wave: 2 }, { type: 'bazooka', x: 268, y: T1 + 0.05, delay: 1.2, wave: 2 }, { type: 'knifer', dx: 13, delay: 2, wave: 2 },
+      { type: 'axeman', dx: -13, elite: true, wave: 3 }, { type: 'thug', dx: 13, delay: 0.8, wave: 3 }, { type: 'gunner', x: 256, emerge: true, delay: 2, wave: 3 },
     ], { lock: 13, banner: 'AMBUSH!', sub: 'The Night Slasher\'s gang closes in' });
     // exit: the Mercury waits at the end of the street
     if (L.has('makeMercury50')) {

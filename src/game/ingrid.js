@@ -107,6 +107,8 @@ export class Ingrid {
   // Player bullet/knife hit her: she panics and runs away.
   hit(dmg, info) {
     if (this.state !== 'following' && this.state !== 'waiting') return;
+    // only what Cobra throws or shoots scares her off, not every blast in the street
+    if (info?.owner && info.owner !== 'player') return;
     this.state = 'fleeing';
     this.fleeDir = info.dir || 1;
     this.fleeT = 0;
@@ -206,6 +208,22 @@ export class Ingrid {
     this.rig.blob.visible = hgt < 5 && this.state !== 'carried';
   }
 
+  /** Steps back in beside Cobra (respawn, or left behind for good), out of thin air never. */
+  rejoin(x, y) {
+    const b = this.body, W = this.game.world;
+    let at = x;
+    for (const o of [-1.4, 1.4, -0.8, 0.8]) {
+      const gy = W.groundAt(x + o, y + 0.4);
+      if (Math.abs(gy - y) < 0.5 && !W.hazardAt(x + o, gy + 0.05, 0.8, 1) && !W.blocked(x, y + 0.8, x + o, y + 0.8)) { at = x + o; y = gy; break; }
+    }
+    b.x = at; b.y = y; b.vx = b.vy = 0;
+    this.state = 'following';
+    this.climbing = false;
+    this.farT = 0;
+    this.trail.length = 0;
+    this.trail.push({ x: at, y, c: false, gr: true });
+  }
+
   startFollowing() {
     this.state = 'following';
     this.trail.length = 0;
@@ -217,42 +235,58 @@ export class Ingrid {
     this.game.onIngridRescued();
   }
 
-  // Breadcrumb follow: replays Cobra's path ~1.5 m behind him.
+  // Breadcrumb follow: walks Cobra's own path crumb by crumb, ~1.5 m of it behind him, so she
+  // takes the same ladders, jumps and drops and never cuts through a floor.
   followTrail(dt, p) {
-    const P = this.game.player.body;
-    const b = this.body;
-    const last = this.trail[this.trail.length - 1];
+    const g = this.game, P = g.player.body, b = this.body, T = this.trail, W = g.world;
+    const last = T[T.length - 1];
     if (!last || Math.hypot(P.x - last.x, P.y - last.y) > 0.12) {
-      this.trail.push({ x: P.x, y: P.y, c: P.climbing, gr: P.onGround });
-      if (this.trail.length > 400) this.trail.shift();
+      T.push({ x: P.x, y: P.y, c: P.climbing, gr: P.onGround });
+      if (T.length > 500) T.shift();
     }
-    // walk back along the trail until 1.5 m from the player
-    let dist = 0, idx = this.trail.length - 1;
-    while (idx > 0 && dist < 1.5) {
-      dist += Math.hypot(this.trail[idx].x - this.trail[idx - 1].x, this.trail[idx].y - this.trail[idx - 1].y);
-      idx--;
+    // he came back past her: skip the loop
+    for (let i = T.length - 1; i > 3; i--) {
+      if (T[i].gr && Math.abs(T[i].x - b.x) < 0.4 && Math.abs(T[i].y - b.y) < 0.25) { T.splice(0, i); break; }
     }
-    // drop consumed history behind her
-    let my = 0;
-    for (let i = 0; i < idx; i++) if (Math.hypot(this.trail[i].x - b.x, this.trail[i].y - b.y) < 0.3) my = i;
-    if (my > 0) { this.trail.splice(0, my); idx -= my; }
-    const tgt = this.trail[Math.max(0, idx)];
-    const dx = tgt.x - b.x, dy = tgt.y - b.y;
-    const d = Math.hypot(dx, dy);
-    const maxStep = (d > 6 ? 14 : 7.8) * dt;
-    const k = d > maxStep ? maxStep / d : 1;
-    const ox = b.x;
-    b.x += dx * k;
-    b.y += dy * k;
+    let rem = 0, px = b.x, py = b.y;
+    for (const c of T) { rem += Math.hypot(c.x - px, c.y - py); px = c.x; py = c.y; }
+
+    // far behind (a dash across the street, a long fall): she catches up out of sight
+    const seen = Math.abs(b.x - g.camRig.focus.x) < g.camRig.visibleHalfWidth() + 0.5 && Math.abs(b.y - g.camRig.focus.y) < 9;
+    this.farT = rem > 9 && !seen ? (this.farT || 0) + dt : 0;
+    if ((this.farT > 2.5 || Math.abs(P.x - b.x) > 30) && P.onGround) {
+      const side = Math.sign(b.x - P.x) || -1, x = g.camRig.focus.x + side * (g.camRig.visibleHalfWidth() + 1);
+      const gy = W.groundAt(x, P.y + 0.4);
+      // from the edge of the frame on his level if there is a way, else right beside him
+      if (Math.abs(gy - P.y) < 0.5 && !W.blocked(x, P.y + 0.7, P.x, P.y + 0.7) && !W.hazardAt(x, gy + 0.05, 1, 1)) {
+        let gap = false;
+        for (let u = 0.1; u < 1; u += 0.1) if (Math.abs(W.groundAt(x + (P.x - x) * u, P.y + 0.4) - P.y) > 0.5) gap = true;
+        if (!gap) { b.x = x; b.y = gy; T.length = 0; T.push({ x: P.x, y: P.y, c: false, gr: true }); this.farT = 0; } else this.rejoin(P.x, P.y);
+      } else this.rejoin(P.x, P.y);
+      return;
+    }
+
+    const gy0 = W.groundAt(b.x, b.y + 0.05), airborne = !(b.y - gy0 < 0.12);
+    let step = (rem > 6 ? 13 : 7.8) * dt;
+    const ox = b.x, oy = b.y;
+    let at = this.crumb || { c: false, gr: true };
+    // never waits in mid-air: finishes the jump or the climb first
+    while (step > 0 && T.length && (rem > 1.5 || ((airborne || at.c) && T.some((c) => c.gr)))) {
+      const c = T[0], dx = c.x - b.x, dy = c.y - b.y, d = Math.hypot(dx, dy);
+      if (d <= step) { b.x = c.x; b.y = c.y; step -= d; rem -= d; at = c; T.shift(); } else { b.x += dx / d * step; b.y += dy / d * step; rem -= step; at = c; step = 0; }
+      if (rem <= 1.5 && at.gr) break;
+    }
+    this.crumb = at;
+    const moved = Math.abs(b.x - ox) + Math.abs(b.y - oy);
+    if (moved < 1e-4 && airborne && !at.c && isFinite(gy0)) b.y = Math.max(gy0, b.y - 9 * dt);
     b.vx = (b.x - ox) / Math.max(dt, 1e-4);
-    this.climbing = tgt.c;
-    if (Math.abs(dx) > 0.02) this.facing = Math.sign(dx);
-    else this.facing = P.x > b.x ? 1 : -1;
-    if (tgt.c) { this.phase = (this.phase || 0) + dt * 7 * Math.min(1, d * 4); Poses.climb(p, this.phase); }
-    else if (!tgt.gr && this.game.world.groundAt(b.x, b.y + 0.05) < b.y - 0.1) Poses.jump(p, dy > 0 ? 8 : -6);
+    const vy = (b.y - oy) / Math.max(dt, 1e-4);
+    this.climbing = at.c;
+    if (Math.abs(b.vx) > 0.3) this.facing = Math.sign(b.vx);
+    else if (moved < 1e-4) this.facing = P.x > b.x ? 1 : -1;
+    if (at.c) { this.phase = (this.phase || 0) + vy * dt * 2.2; Poses.climb(p, this.phase); }
+    else if (airborne) Poses.jump(p, Math.max(-10, Math.min(10, vy)));
     else if (Math.abs(b.vx) > 0.4) { this.phase = (this.phase || 0) + dt * Math.abs(b.vx) * 2.2; Poses.run(p, this.phase, Math.min(1, Math.abs(b.vx) / 6)); }
     else Poses.idle(p, this.t);
-    // catch up instantly if left far behind (e.g. respawn)
-    if (Math.abs(P.x - b.x) > 30) { b.x = P.x - this.game.player.facing * 1.5; b.y = P.y; this.trail.length = 0; this.trail.push({ x: P.x, y: P.y, c: false, gr: true }); }
   }
 }

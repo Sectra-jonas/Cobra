@@ -18,11 +18,17 @@ import { buildAccents } from './accents.js';
 import { rimUniforms } from '../actors/rig.js';
 import { input } from '../core/input.js';
 import { sound } from '../core/sound.js';
+import { settings } from '../core/settings.js';
+import { StyleMeter, RANKS } from './style.js';
+import { Destructibles } from './destructibles.js';
+import { Squad } from './squad.js';
+import { Tells } from './tells.js';
+import { Nav } from './nav.js';
 
 export const DIFFICULTY = {
-  cop: { name: 'COP', damage: 0.6, enemyHp: 0.8, enemySpeed: 0.9, enemyCooldown: 1.3, playerDamage: 1.2, spawn: 0.75 },
-  zombie: { name: 'ZOMBIE SQUAD', damage: 1, enemyHp: 1, enemySpeed: 1, enemyCooldown: 1, playerDamage: 1, spawn: 1 },
-  cobra: { name: 'COBRA', damage: 1.5, enemyHp: 1.2, enemySpeed: 1.1, enemyCooldown: 0.75, playerDamage: 0.9, spawn: 1.3 },
+  cop: { id: 'cop', name: 'COP', damage: 0.6, enemyHp: 0.8, enemySpeed: 0.9, enemyCooldown: 1.3, playerDamage: 1.2, spawn: 0.75 },
+  zombie: { id: 'zombie', name: 'ZOMBIE SQUAD', damage: 1, enemyHp: 1, enemySpeed: 1, enemyCooldown: 1, playerDamage: 1, spawn: 1 },
+  cobra: { id: 'cobra', name: 'COBRA', damage: 1.5, enemyHp: 1.2, enemySpeed: 1.1, enemyCooldown: 0.75, playerDamage: 0.9, spawn: 1.3 },
 };
 
 function makeEnvMap(renderer, colors) {
@@ -67,6 +73,8 @@ function shadowDepthVariants() {
   return g;
 }
 
+const _p = new THREE.Vector3();
+
 export class Game {
   constructor(renderer, hud, levels) {
     this.renderer = renderer;
@@ -80,6 +88,7 @@ export class Game {
     this.timeScale = 1;
     this.slowT = 0;
     this.stopT = 0;
+    this.timers = [];
     this.propsPromise = loadProps().then((p) => { this.props = p; return p; });
     this.onLevelComplete = null;
     this.onGameOver = null;
@@ -87,15 +96,44 @@ export class Game {
   }
 
   newGame(difficulty = 'zombie') {
-    this.difficulty = DIFFICULTY[difficulty] || DIFFICULTY.zombie;
+    this.difficultyName = DIFFICULTY[difficulty] ? difficulty : 'zombie';
+    this.difficulty = DIFFICULTY[this.difficultyName];
     this.score = 0;
     this.lives = 3;
     this.nextLife = 10000;
     this.levelIndex = 0;
-    this.combo = 1;
-    this.comboT = 0;
     this.totalKills = 0;
   }
+
+  // ------------------------------------------------------------ time
+  /**
+   * Runs `fn` after `seconds` of game time. Replaces setTimeout for everything in play: it waits
+   * while the game is paused, stretches with slow motion and dies with the level.
+   */
+  after(seconds, fn) {
+    const t = { t: seconds, fn };
+    this.timers.push(t);
+    return t;
+  }
+
+  tickTimers(dt) {
+    if (!this.timers.length) return;
+    const list = this.timers;
+    let fired = false;
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      if (t.done) continue;
+      t.t -= dt;
+      if (t.t <= 0) {
+        t.done = fired = true;
+        t.fn();
+        if (this.timers !== list) return;    // the level was left from inside a callback
+      }
+    }
+    if (fired) this.timers = list.filter((t) => !t.done);
+  }
+
+  get combo() { return this.style ? this.style.mult : 1; }
 
   // ------------------------------------------------------------ loading
   async loadLevel(index) {
@@ -118,6 +156,27 @@ export class Game {
     this.particles = new Particles(scene);
     this.lights = new LightPool(scene, def.lightPool ?? 10);
     this.projectiles = new Projectiles(this);
+    this.countShots();
+    this.style = new StyleMeter(this);
+    this.squad = new Squad(this);
+    this.tells = new Tells(this);
+    this.destructibles = new Destructibles(this);
+    this.stats = { time: 0, kills: 0, damage: 0, hurts: 0, deaths: 0, shots: 0, shotHits: 0, finishers: 0, perfectDodges: 0, bestRank: 0 };
+    this.dmgNums = [];
+    this.numBudget = 4;
+    this.lastKill = -9;
+    this.lowHp = 0;
+    this.beatT = 0;
+    this.lastHp = 100;
+    this.fadeIn = 0;
+    this.slowT = this.stopT = 0;
+    this.heard = 1;
+    sound.setSlowMo(1);
+    this.drive = this.driveSet = 0.3;
+    this.sparePlayer = false;
+    this.exitNagT = 0;
+    this.outroStats = null;
+    this.tipGap = 0;
     this.enemies = [];
     this.prams = [];
     this.pickups = [];
@@ -175,7 +234,7 @@ export class Game {
     this.rain = def.rain ? new Rain(scene, def.rainOpts || {}) : null;
     this.lightning = def.lightning ? new Lightning(scene, this.sky) : null;
     if (this.lightning) this.lightning.onStrike = (dist) => {
-      setTimeout(() => sound.thunder(dist), 300 + dist * 2200);
+      this.after(0.3 + dist * 2.2, () => sound.thunder(dist));
     };
     this.wet = def.wet ? new WetGround(this.renderer.gl, { strength: def.wet.strength ?? 0.85, coverage: def.wet.coverage ?? 0.55, rain: def.rain ? 1 : 0 }) : null;
 
@@ -184,6 +243,7 @@ export class Game {
     this.builder = L;
     def.build(L, this);
     if (L.missing.size) console.warn('[cobra] missing props:', [...L.missing].join(', '));
+    this.nav = new Nav(this.world);
     if (def.accents) scene.add(buildAccents(this.world, L, def.accents));
     if (this.wet) for (const m of L.wetMeshes || []) this.wet.apply(m);
     if (new URLSearchParams(location.search).has('debug')) this.drawColliders();
@@ -210,25 +270,46 @@ export class Game {
     this.camRig.snap(def.start.x, def.start.y);
     this.renderer.setGrade(def.grade || {});
     this.hud.update(0, this.hudState());
-    const foes = prewarmEnemies(this, def.boss ? [...SUMMONS, ...SUMMONS] : []);
+    const foes = prewarmEnemies(this, def.boss ? SUMMONS : []);
     const loadId = this.loadId;
     await this.warmGpu([...foes.extra, ...(this.traffic?.pool || []), projectileWarmSet(), pickupWarmSet()], [...foes.rigs, this.ingrid.rig]);
     if (loadId !== this.loadId) return def;
     this.loading = false;
     this.state = 'play';
     this.tipT = 0;
-    this.tips = index === 0 ? [
-      { at: 3.5, text: '← → RUN · SPACE JUMP · ↑ CLIMB LADDERS' },
-      { at: 7.5, text: 'J / Z / CTRL — "MURDER" (HEADBUTT)' },
-      { at: 12, text: 'BURGERS HIDE WEAPONS — FIND ALL FOUR', dur: 3.6 },
-      { at: 16, text: 'SOME ARE UP HIGH — CLIMB THE FIRE ESCAPES ↑', dur: 3.6 },
-      { at: 30, text: '↓ DUCK · ↓ + SPACE DROPS THROUGH PLATFORMS' },
-      { at: 45, text: 'K — GRENADE', dur: 2.4 },
-    ] : null;
+    this.tips = this.makeTips(index);
     sound.playMusic(def.music || 'city');
     sound.setAmbience(def.ambience || null);
     sound.setMusicIntensity(0.3);
     return def;
+  }
+
+  /**
+   * First-time prompts. `at`: earliest moment in seconds; `when`: the situation it is about, so
+   * a prompt turns up when it is useful. `text` is read when shown, because the key names depend
+   * on the device in use at that moment.
+   */
+  makeTips(index) {
+    const K = (a) => input.glyph(a);
+    const P = this.player, near = (d) => this.enemies.some((e) => e.alive && Math.abs(e.body.x - P.body.x) < d);
+    if (index === 0) return [
+      { at: 2.5, text: () => `${K('left')} ${K('right')} RUN · ${K('jump')} JUMP · ${K('up')} CLIMB LADDERS` },
+      { at: 5, when: () => near(8), text: () => `${K('fire')} STRIKE — KEEP TAPPING TO CHAIN BLOWS` },
+      { at: 9, when: () => this.tells.signs.some((m) => m.visible), text: () => `PALE SIGN: HIT FIRST · RED FANGS: ${K('dodge')} DODGE`, dur: 4 },
+      { at: 14, text: () => 'BURGERS HIDE WEAPONS — FIND ALL FOUR', dur: 3.4 },
+      { at: 19, text: () => `SOME ARE UP HIGH — ${K('up')} ON THE FIRE ESCAPES`, dur: 3.4 },
+      { at: 20, when: () => WEAPONS[P.weapon] && !WEAPONS[P.weapon].melee, text: () => (input.device === 'touch' ? 'DRAG FROM THE FIRE BUTTON TO AIM' : input.device === 'gamepad' ? 'RIGHT STICK AIMS IN ANY DIRECTION' : 'THE MOUSE AIMS IN ANY DIRECTION'), dur: 3.4 },
+      { at: 26, when: () => this.enemies.some((e) => e.canFinish && Math.abs(e.body.x - P.body.x) < 5), text: () => `HE IS REELING — GET CLOSE, ${K('fire')} TO FINISH HIM`, dur: 3 },
+      { at: 30, when: () => P.rage >= 1, text: () => `COLD BLOOD IS READY — ${K('rage')} SLOWS THE WORLD`, dur: 3.6 },
+      { at: 34, text: () => `${K('down')} DUCK · ${K('down')} + ${K('jump')} DROPS THROUGH PLATFORMS` },
+      { at: 44, when: () => P.grenades > 0 && near(12), text: () => `${K('grenade')} THROWS A GRENADE — RED DRUMS GO UP WITH IT`, dur: 3.2 },
+    ];
+    if (index === 1) return [
+      { at: 4, text: () => 'MIX YOUR MOVES — VARIETY RAISES THE RANK AND THE SCORE', dur: 3.6 },
+      { at: 8, when: () => this.enemies.some((e) => e.armor > 0 && Math.abs(e.body.x - P.body.x) < 9), text: () => 'SCALE PLATING — BLASTS CRACK IT FASTEST', dur: 3.2 },
+      { at: 10, when: () => P.rage >= 1, text: () => `COLD BLOOD IS READY — ${K('rage')}`, dur: 2.8 },
+    ];
+    return null;
   }
 
   // three.js compiles shaders and uploads meshes/textures lazily, on first draw. On D3D
@@ -303,7 +384,13 @@ export class Game {
   }
 
   dispose() {
+    this.timers = [];
     if (!this.scene) return;
+    // whatever is pooled across levels goes home first: it must survive the sweep below
+    for (const e of this.enemies) e.remove();
+    for (const p of this.prams) p.remove();
+    for (const p of this.pickups) if (!p.taken) p.dispose();
+    this.enemies = []; this.prams = []; this.pickups = [];
     this.scene.traverse((o) => {
       if (o.isMesh || o.isPoints) {
         if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.();
@@ -319,12 +406,22 @@ export class Game {
     const out = [];
     for (const e of this.enemies) if (e.alive) out.push(e);
     for (const p of this.prams) if (p.alive) out.push(p);
+    for (const p of this.destructibles.list) if (p.alive) out.push(p);
     if (this.boss && this.boss.alive) out.push(this.boss);
     if (this.ingrid && (this.ingrid.state === 'following' || this.ingrid.state === 'waiting')) out.push(this.ingrid);
     return out;
   }
 
-  playerHittables() { return [this.player]; }
+  playerHittables() { return this.sparePlayer ? [] : [this.player]; }
+
+  // Counts what Cobra fires, for the accuracy on the section report.
+  countShots() {
+    const spawn = this.projectiles.spawn.bind(this.projectiles);
+    this.projectiles.spawn = (o) => {
+      if (o.owner === 'player' && (o.kind === 'bullet' || o.kind === 'knife')) this.stats.shots++;
+      return spawn(o);
+    };
+  }
 
   get def() { return this.levels[this.levelIndex]; }
 
@@ -332,15 +429,72 @@ export class Game {
 
   // ------------------------------------------------------------ events
   hitStop(t) { this.stopT = Math.max(this.stopT, t); }
-  slowMo(t, scale = 0.25) { this.slowT = t; this.slowScale = scale; sound.setSlowMo(scale); sound.sfx('slowmo'); }
+  slowMo(t, scale = 0.25) { this.slowT = t; this.slowScale = scale; sound.sfx('slowmo'); }
+
+  /**
+   * An explosion nobody threw (drums, a wrecked bike). `foes` / `hero`: damage at the centre to
+   * the gang and to Cobra. Returns how many of the gang it caught. Ingrid is never harmed.
+   */
+  blast(x, y, { radius = 3, foes = 100, hero = 0, byPlayer = true, move = 'blast' } = {}) {
+    this.sparePlayer = hero <= 0;
+    this.projectiles.explode(x, y, 'prop', radius, hero);
+    this.sparePlayer = false;
+    const list = this.boss && this.boss.alive ? [...this.enemies, this.boss] : [...this.enemies];
+    let n = 0;
+    for (const e of list) {
+      if (!e.alive) continue;
+      const b = e.bounds(), dx = (b.x0 + b.x1) / 2 - x, dy = (b.y0 + b.y1) / 2 - y, d = Math.hypot(dx, dy);
+      if (d > radius + 0.6) continue;
+      const k = 1 - Math.min(1, d / (radius + 0.6)) * 0.55;
+      e.hit(foes * k, { x, y, dir: Math.sign(dx) || 1, kind: 'explosion', move, owner: byPlayer ? 'player' : 'prop', launch: 10.5 * k, push: 9 * k, stun: 1 });
+      n++;
+    }
+    return n;
+  }
+
+  popText(text, x, y, kind = 'score') {
+    const s = this.camRig.toScreen(_p.set(x, y, 0), this.renderer.width, this.renderer.height);
+    this.hud.popup(s.x, s.y, text, kind === 'neg');
+  }
+
+  // Damage numbers: hits on one target within a fifth of a second add up to one number, and no
+  // more than a handful appear per second, so automatic fire never floods the DOM.
+  damageNumber(target, dmg, kind = 'dmg') {
+    if (!settings.get('damageNumbers') || dmg < 1 || dmg > 900) return;
+    const b = target.body;
+    if (this.hud.damage) {
+      const s = this.camRig.toScreen(_p.set(b.x, b.y + 2, 0), this.renderer.width, this.renderer.height);
+      this.hud.damage(s.x, s.y, dmg, { crit: kind === 'big', key: target });
+      return;
+    }
+    let r = this.dmgNums.find((n) => n.target === target);
+    if (!r) {
+      if (this.dmgNums.length >= 8) return;
+      r = { target, sum: 0, t: 0.2 };
+      this.dmgNums.push(r);
+    }
+    r.sum += dmg;
+    r.x = b.x; r.y = b.y + 2;
+  }
+
+  flushDamageNumbers(dt) {
+    this.numBudget = Math.min(4, this.numBudget + dt * 8);
+    let w = 0;
+    for (const n of this.dmgNums) {
+      n.t -= dt;
+      if (n.t > 0 || this.numBudget < 1) { if (n.t > -0.3) this.dmgNums[w++] = n; continue; }
+      this.numBudget--;
+      this.popText(String(Math.round(n.sum)), n.x, n.y, 'dmg');
+    }
+    this.dmgNums.length = w;
+  }
 
   addScore(points, x, y) {
     const pts = points > 0 ? points * this.combo : points;
     const before = this.score;
     this.score = Math.max(0, this.score + pts);
     if (x !== undefined) {
-      const s = this.camRig.toScreen(new THREE.Vector3(x, y, 0), this.renderer.width, this.renderer.height);
-      this.hud.popup(s.x, s.y, (pts > 0 ? '+' : '') + pts, pts < 0);
+      this.popText((pts > 0 ? '+' : '') + pts, x, y, pts < 0 ? 'neg' : 'score');
     }
     while (this.score >= this.nextLife) {
       this.lives++;
@@ -352,20 +506,28 @@ export class Game {
     return before;
   }
 
-  onEnemyKilled(e, info) {
+  onEnemyKilled(e, info = {}) {
     this.kills++;
     this.totalKills++;
-    if (this.comboT > 0) this.combo = Math.min(5, this.combo + 1);
-    else this.combo = 1;
-    this.comboT = 2.6;
-    if (e.cfg) this.addScore(e.cfg.score, e.body.x, e.body.y + 2.1);
-    if (Math.random() < 0.07) this.pickups.push(new Pickup(this, 'grenades', e.body.x, Math.max(0, this.world.groundAt(e.body.x, e.body.y + 0.5))));
+    this.stats.kills++;
+    const mine = info.owner !== 'enemy' && info.owner !== 'hazard' && info.owner !== 'prop';
+    if (mine && this.style) {
+      this.style.add('kill', 22 + (e.elite ? 25 : 0));
+      if (this.time - this.lastKill < 0.7) this.style.add('multikill');
+      this.lastKill = this.time;
+      if (info.kind === 'finisher') this.stats.finishers++;
+    }
+    if (e.cfg) this.addScore(e.score ?? e.cfg.score, e.body.x, e.body.y + 2.1);
+    const P = this.player;
+    // pays out at high ranks; otherwise the odd grenade, or a lifeline when he is nearly done
+    const drop = mine && this.style?.reward() || (Math.random() < 0.07 ? 'grenades' : P.hp < P.maxHp * 0.3 && Math.random() < 0.3 ? 'energy' : e.elite ? 'energy' : null);
+    this.dropPickup(drop, e.body.x, e.body.y + 1);
     if (this.kills === this.def.quota) {
       this.hud.toast('GANG QUOTA MET');
       sound.sfx('objective');
       this.checkObjectives();
     }
-    if (this.lock && this.lock.enemies && this.lock.enemies.every((x) => !x.alive)) this.slowMo(0.9, 0.3);
+    if (this.lock && this.lockCleared()) this.slowMo(0.9, 0.3);
   }
 
   onBurger(w) {
@@ -392,23 +554,53 @@ export class Game {
 
   onPlayerDeath() {
     this.lives--;
-    this.combo = 1;
-    this.deathT = 2.6;
+    this.stats.deaths++;
+    this.style.reset();
+    this.deathT = this.lives > 0 ? 1.5 : 1;
     this.camRig.zoomTarget = 1.25;
     this.hud.banner(this.lives > 0 ? 'COBRA DOWN' : 'GAME OVER', this.lives > 0 ? `${this.lives} ${this.lives === 1 ? 'LIFE' : 'LIVES'} LEFT` : 'Crime wins this round', 2.4);
   }
 
+  // Back on his feet, never into the thick of it: inside a locked arena on the emptier side,
+  // otherwise at the last checkpoint, with everyone near it sent back to the edge of the frame.
   respawn() {
-    const P = this.player;
+    const P = this.player, W = this.world;
     P.reset(false);
-    const cp = this.checkpoint;
-    P.spawnAt(cp.x, cp.y + 0.5);
+    let { x, y } = this.checkpoint;
+    if (this.bossActive || this.lock) {
+      const x0 = W.minX + 1.4, x1 = W.maxX - 1.4;
+      const foes = this.bossActive && this.boss ? [...this.enemies, this.boss] : this.enemies;
+      const clear = (at) => foes.reduce((d, e) => (e.alive ? Math.min(d, Math.abs(e.body.x - at)) : d), 40);
+      let best = -1;
+      for (const at of [x0, x1, P.body.x]) {
+        const c = Math.max(x0, Math.min(x1, at)), gy = W.groundAt(c, 0.5);
+        if (!isFinite(gy) || W.hazardAt(c, gy + 0.05, 1.4, 1)) continue;
+        const d = clear(c);
+        if (d > best) { best = d; x = c; y = gy; }
+      }
+    }
+    P.spawnAt(x, y + 0.05);
     P.invuln = 2.5;
+    P.grenades = Math.max(P.grenades, 3);
+    this.lowHp = 0;
+    this.lastHp = P.hp;
     this.camRig.zoomTarget = 1;
-    // clear nearby threats so the respawn is fair
-    for (const e of this.enemies) if (e.alive && Math.abs(e.body.x - cp.x) < 10) { e.alive = false; e.remove(); }
+    if (Math.abs(this.camRig.focus.x - x) > 10) this.camRig.snap(x, y);
     this.projectiles.clear();
-    if (this.ingrid.state === 'following') { this.ingrid.body.x = cp.x - 1.5; this.ingrid.body.y = cp.y; this.ingrid.trail.length = 0; this.ingrid.startFollowing(); }
+    this.tells.drops.length = 0;
+    for (const d of this.destructibles.list) if (d.fuse >= 0 && Math.abs(d.x - x) < 6) d.fuse = -1;
+    for (const p of this.prams) if (p.alive && Math.abs(p.body.x - x) < 9) p.remove();
+    for (const e of [...this.enemies]) {
+      if (!e.alive) continue;
+      if (e.attack) e.dropAttack();
+      e.cool = Math.max(e.cool, 1.6);
+      if (Math.abs(e.body.x - x) >= 8) continue;
+      if (this.lock) this.relocate(e); else e.leave();
+    }
+    const ing = this.ingrid;
+    if (ing.state === 'following') ing.rejoin(x, y);
+    this.renderer.fade = 0.9;
+    this.fadeIn = 0.35;
   }
 
   spawnEnemy(type, x, y, opts = {}) {
@@ -418,8 +610,118 @@ export class Game {
     return e;
   }
 
+  // Sends in the next wave of an encounter. Spawns carry `wave` (1 by default) and `delay`
+  // (seconds into their wave); a later wave comes once all but one of the earlier are down.
+  nextWave(enc) {
+    enc.wave++;
+    let last = 0;
+    for (const s of enc.spawns) {
+      if ((s.wave || 1) !== enc.wave) continue;
+      last = Math.max(last, s.delay || 0);
+      this.after(s.delay || 0, () => {
+        if (this.state === 'finale' || this.state === 'outro' || this.bossActive) return;
+        const e = this.spawnFor(s, enc);
+        if (e) enc.spawned.push(e);
+      });
+    }
+    enc.waveEnd = this.time + last + 0.1;
+  }
+
+  updateWaves() {
+    for (const enc of this.builder.encounters) {
+      if (!enc.done || !enc.spawned || enc.wave >= enc.lastWave || this.time < enc.waveEnd || !this.player.alive) continue;
+      if (enc.spawned.reduce((n, e) => n + (e.alive ? 1 : 0), 0) <= 1) this.nextWave(enc);
+    }
+  }
+
+  lockCleared() {
+    const enc = this.lock.enc;
+    return enc.wave >= enc.lastWave && this.time > enc.waveEnd && enc.spawned.every((e) => !e.alive);
+  }
+
+  // Ground just beyond the edge of the frame, for walking in: { x, y, facing } or null.
+  edgeSpot(side, extra = 1.3) {
+    const x = this.camRig.focus.x + side * (this.camRig.visibleHalfWidth() + extra);
+    const gy = this.standOn(x, 0.05) - 0.05;
+    if (!isFinite(gy) || gy > 2.6 || !(Math.abs(this.world.groundAt(x, gy + 0.1) - gy) < 0.1) || x < (this.def.minX ?? -6) + 1 || x > this.def.length + 5 || this.world.hazardAt(x, gy + 0.05, 1.2, 1)) return null;
+    // somewhere he can actually walk in from (not behind a closed gate or a wall)
+    const P = this.player.body, from = this.nav.at(x, gy), to = this.nav.at(P.x, P.y);
+    if (!from || (to && from !== to && !this.nav.route(from, x, to, P.x, false))) return null;
+    return { x, y: gy + 0.05, facing: -side };
+  }
+
+  // The feet height for a body put down at (x, y): raised above any crate or car in that spot.
+  standOn(x, y) {
+    for (let k = 0; k < 5; k++) {
+      let top = -Infinity;
+      for (const s of this.world.solids) if (s.x0 < x + 0.36 && s.x1 > x - 0.36 && s.y0 < y + 1.7 && s.y1 > y + 0.02) top = Math.max(top, s.y1);
+      if (top === -Infinity) break;
+      y = top + 0.05;
+    }
+    return y;
+  }
+
+  // Scripted spawns happen where the level says as long as nobody can see it; in plain sight
+  // they step out of the dark behind the lane (upper tiers) or walk in from the edge instead.
+  spawnFor(s, enc) {
+    let x = s.x ?? enc.x + (s.dx || 0), y = s.y ?? 0.05;
+    // on top of whatever stands at that spot, never inside it
+    y = this.standOn(x, y);
+    const opts = { emerge: s.emerge, facing: s.facing, elite: s.elite };
+    const seen = Math.abs(x - this.camRig.focus.x) < this.camRig.visibleHalfWidth() + 0.7;
+    if (s.type === 'biker' && !s.emerge) {
+      const side = s.facing ? -s.facing : Math.sign(x - this.player.body.x) || 1;
+      x = this.camRig.focus.x + side * (this.camRig.visibleHalfWidth() + 9);
+      const gy = this.world.groundAt(x, 1);
+      if (!isFinite(gy) || gy > 0.6) return null;
+      y = gy + 0.05;
+      opts.facing = -side;
+    } else if (!s.emerge && seen) {
+      if (y > 1.2) opts.emerge = true;
+      else {
+        const side = Math.sign(x - this.player.body.x) || 1;
+        const at = this.edgeSpot(side) || this.edgeSpot(-side) || this.edgeSpot(side, 3) || this.edgeSpot(-side, 3);
+        if (at) { x = at.x; y = at.y; opts.facing = at.facing; opts.entering = true; } else opts.emerge = true;
+      }
+    } else if (!s.emerge) opts.entering = true;
+    return this.spawnEnemy(s.type, x, y, opts);
+  }
+
+  // Moves a body a little sideways unless something solid is there. A body pushed even slightly
+  // into a crate would be thrown out on its far side by the collision code, into the next crate.
+  nudge(b, dx) {
+    const x = b.x + dx, hw = b.w / 2;
+    for (const s of this.world.solids) if (s.x0 < x + hw && s.x1 > x - hw && s.y0 < b.y + b.h && s.y1 > b.y + 0.02) return;
+    b.x = x;
+  }
+
+  // Anyone who still ends up inside a solid (a hard launch into a stack) climbs out on top.
+  unwedge(e) {
+    const b = e.body;
+    for (const s of this.world.solids) {
+      if (b.x < s.x0 + 0.05 || b.x > s.x1 - 0.05 || b.y + 0.4 < s.y0 || b.y + 0.4 > s.y1) continue;
+      b.y = this.standOn(b.x, b.y);
+      b.vx = b.vy = 0;
+      e.hop = e.link = null;
+      return;
+    }
+  }
+
+  // Somebody ended up where he can neither fight nor be fought: bring him back in from the edge.
+  relocate(e) {
+    if (e.carrying || e.bike) return;
+    const side = Math.sign(e.body.x - this.player.body.x) || 1;
+    const at = this.edgeSpot(side) || this.edgeSpot(-side);
+    if (!at) { e.leave(); return; }
+    Object.assign(e.body, { x: at.x, y: at.y, vx: 0, vy: 0, climbing: false, onGround: false });
+    e.entering = true;
+    e.facing = at.facing;
+    e.link = e.ban = e.hop = null;
+    e.stuckT = e.lostT = 0;
+    if (e.state !== 'active') e.setState('active');
+  }
+
   spawnPram(mesh, x, y, vx) {
-    if (Math.abs(vx) < 0.5) { mesh.removeFromParent(); return; }
     this.prams.push(new Pram(this, mesh, x, y, vx));
   }
 
@@ -434,10 +736,9 @@ export class Game {
     for (const [, w] of pool) total += w;
     let r = Math.random() * total, type = pool[0][0];
     for (const [t, w] of pool) { r -= w; if (r <= 0) { type = t; break; } }
-    if (this.lock && type === 'biker') type = 'thug';
     // never generate a character mid-game: fall back to a type with a pooled rig
     if (!freeRigs(type)) {
-      const alt = pool.filter(([t]) => freeRigs(t) && !(this.lock && t === 'biker'));
+      const alt = pool.filter(([t]) => freeRigs(t));
       if (!alt.length) return null;
       type = alt[Math.floor(Math.random() * alt.length)][0];
     }
@@ -448,23 +749,33 @@ export class Game {
       return this.spawnEnemy(type, d.x, d.y, { emerge: true, facing: P.x > d.x ? 1 : -1 });
     }
     const side = Math.random() < (P.vx > 1 ? 0.75 : P.vx < -1 ? 0.25 : 0.5) ? 1 : -1;
-    const x = cam.focus.x + side * (half + 1.5);
+    let x = cam.focus.x + side * (half + 1.5);
     if (x < this.world.minX + 1 || x > this.world.maxX - 1) return null;
     if (type === 'biker') {
-      if (!isFinite(this.world.groundAt(x, 0.1))) return null;
-      return this.spawnEnemy('biker', x, 0, { facing: -side });
+      // from further out: its headlight announces it at the edge of the frame first
+      x += side * 8;
+      if (Math.abs(this.world.groundAt(x, 0.4)) > 0.3 || this.enemies.some((e) => e.alive && e.bike)) return null;
+      return this.spawnEnemy('biker', x, 0.02, { facing: -side });
     }
     // collect tiers at x
     const tiers = [];
     for (const it of this.world.query(x - 0.1, x + 0.1)) {
-      if ((it._kind === 'ledge' || it._kind === 'solid') && x >= it.x0 + 0.4 && x <= it.x1 - 0.4) tiers.push(it._kind === 'ledge' ? it.y : it.y1);
+      if ((it._kind === 'ledge' || it._kind === 'solid') && x >= it.x0 + 0.4 && x <= it.x1 - 0.4) {
+        // with room to stand, and a way from there to Cobra
+        const y = it._kind === 'ledge' ? it.y : it.y1, from = this.nav.at(x, y, 0.2), to = this.nav.at(P.x, P.y);
+        if (this.standOn(x, y + 0.05) > y + 0.06 || !from || (to && from !== to && !this.nav.route(from, x, to, P.x, ENEMY_TYPES[type].agile))) continue;
+        tiers.push(y);
+      }
     }
     if (!tiers.length) return null;
     const preferHigh = type === 'bazooka' || type === 'bomber';
     tiers.sort((a, b) => a - b);
     let y = preferHigh ? tiers[tiers.length - 1] : tiers[Math.floor(Math.random() * tiers.length)];
     if (y > 14) y = tiers[0];
-    return this.spawnEnemy(type, x, y + 0.05, { facing: -side });
+    if (this.world.hazardAt(x, y + 0.05, 1.2, 1)) return null;
+    // deep into a section the odd one comes armoured
+    const late = this.levelIndex > 0 ? P.x / def.length : P.x / def.length - 0.45;
+    return this.spawnEnemy(type, x, y + 0.05, { facing: -side, elite: Math.random() < late * 0.16 });
   }
 
   // ------------------------------------------------------------ update
@@ -479,32 +790,40 @@ export class Game {
     if (this.slowT > 0) {
       this.slowT -= rawDt;
       dt *= this.slowScale;
-      if (this.slowT <= 0) sound.setSlowMo(1);
     }
-    this.dt = dt;
-    this.time += dt;
     const def = this.def;
     const P = this.player;
-
-    // combo timer
-    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 1; }
-
     P.update(dt);
+    // Cold Blood: Cobra keeps his pace while everything below runs slower
+    const ws = P.worldScale ?? 1;
+    const heard = this.slowT > 0 ? this.slowScale : ws < 1 ? Math.max(ws, 0.5) : 1;
+    if (heard !== this.heard) { this.heard = heard; sound.setSlowMo(heard); }
+    if (this.state === 'play') this.stats.time += dt;
+    dt *= ws;
+    this.dt = dt;
+    this.time += dt;
+    this.tickTimers(dt);
+    if (!this.scene || this.loading) return;    // a timer left the level
+    this.trackHealth(dt, rawDt);
+    this.style.update(dt);
+    this.squad.update(dt);
     this.ingrid.update(dt);
     if (this.ingrid.state === 'hidden' && (P.body.x > this.ingridTrigger || this.weaponTier() >= 2 && P.body.x > this.ingridTrigger * 0.6) && this.builder.ingridSpots.length) {
       this.ingrid.appear(this.ingrid.nextSpot());
     }
     for (const e of this.enemies) e.update(dt);
+    this.tells.flush(dt);
     this.enemies = this.enemies.filter((e) => !e.removed);
     // keep the gang from stacking into one spot
-    const live = this.enemies.filter((e) => e.alive && !e.bike && !e.seekLadder && !e.body.climbing);
+    const live = this.enemies.filter((e) => e.alive && e.state === 'active' && !e.bike && !e.hop && !e.body.climbing);
+    for (const e of live) this.unwedge(e);
     for (let i = 0; i < live.length; i++) {
       for (let j = i + 1; j < live.length; j++) {
         const a = live[i].body, c = live[j].body;
         const dx = c.x - a.x;
         if (Math.abs(dx) < 0.62 && Math.abs(a.y - c.y) < 0.5) {
           const push = (0.62 - Math.abs(dx)) * 0.5 * Math.min(1, dt * 12) * (dx >= 0 ? 1 : -1);
-          a.x -= push; c.x += push;
+          this.nudge(a, -push); this.nudge(c, push);
         }
       }
     }
@@ -513,81 +832,97 @@ export class Game {
     this.projectiles.update(dt);
     for (const p of this.pickups) p.update(dt);
     this.pickups = this.pickups.filter((p) => !p.taken);
+    this.destructibles.update(dt);
     if (this.boss) this.boss.update(dt);
 
     // scripted encounters (never from a cinematic moving the player around, e.g. the intro drive-in)
     for (const enc of this.builder.encounters) {
-      if (enc.done || P.body.x < enc.x || this.state !== 'play') continue;
-      if (enc.requires && !enc.requires(this)) continue;
+      if (enc.done || P.body.x < enc.x || this.state !== 'play' || !P.alive) continue;
+      if (this.lock || (enc.requires && !enc.requires(this))) continue;
       enc.done = true;
       enc.spawned = [];
-      const loadId = this.loadId;
-      for (const s of enc.spawns) {
-        setTimeout(() => {
-          if (!this.scene || this.state === 'idle' || this.loadId !== loadId) return;
-          const e = this.spawnEnemy(s.type, s.x ?? enc.x + (s.dx || 0), s.y ?? 0.05, { emerge: s.emerge, facing: s.facing });
-          if (e) enc.spawned.push(e);
-        }, (s.delay || 0) * 1000);
-      }
+      enc.wave = 0;
+      enc.lastWave = enc.spawns.reduce((m, s) => Math.max(m, s.wave || 1), 1);
+      this.nextWave(enc);
       if (enc.banner) this.hud.banner(enc.banner, enc.sub || '', 2.2);
       if (enc.lock) {
-        this.lock = { enc, x0: enc.x - enc.lock, x1: enc.x + enc.lock, until: this.time + 1 + Math.max(...enc.spawns.map((s) => s.delay || 0)) };
+        this.lock = { enc, x0: enc.x - enc.lock, x1: enc.x + enc.lock, enemies: enc.spawned };
         this.camRig.setBounds(this.lock.x0 - 2, this.lock.x1 + 2);
         this.world.minX = this.lock.x0; this.world.maxX = this.lock.x1;
-        sound.setMusicIntensity(1);
       }
       if (enc.onStart) enc.onStart(this);
     }
+    this.updateWaves();
     if (this.lock) {
-      this.lock.enemies = this.lock.enc.spawned;
-      if (this.time > this.lock.until && this.lock.enemies.every((e) => !e.alive)) {
+      const L = this.lock;
+      for (const e of L.enemies) {
+        // nobody may hold the gate shut from somewhere Cobra cannot see
+        if (!e.alive || e.bike) continue;
+        e.awayT = e.onScreen(-0.5) ? 0 : (e.awayT || 0) + dt;
+        if (e.awayT > 5) { e.awayT = 0; this.relocate(e); }
+      }
+      if (this.lockCleared()) {
         this.world.minX = def.minX ?? -6; this.world.maxX = def.length + 6;
         this.camRig.setBounds(this.world.minX, this.world.maxX);
         this.hud.toast('AREA CLEAR — MOVE ON');
-        if (this.lock.enc.onClear) this.lock.enc.onClear(this);
         this.lock = null;
-        sound.setMusicIntensity(0.5);
+        if (L.enc.onClear) L.enc.onClear(this);
       }
     }
 
-    // ambient spawning (faithful: tougher weapon => more opposition)
+    // ambient spawning (faithful: tougher weapon => more opposition). Locked fights are composed
+    // by the level, so nobody wanders into those.
     if (this.state === 'play' && P.alive && !this.bossActive && def.enemyPool.length) {
       const tier = this.weaponTier();
-      this.spawnT -= dt * this.difficulty.spawn * (1 + tier * 0.22);
-      const alive = this.enemies.filter((e) => e.alive).length;
-      const maxAlive = (def.maxAlive ?? 4) + tier + (this.lock ? 2 : 0);
-      if (this.spawnT <= 0 && alive < maxAlive && P.body.x > (def.safeStart ?? 12) && P.body.x < (def.spawnEnd ?? def.length - 10)) {
+      const alive = this.enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
+      if (!this.lock) this.spawnT -= dt * this.difficulty.spawn * (1 + tier * 0.22);
+      // from a trickle at the start of a section to the full crowd toward its end
+      const ramp = Math.min(1, 0.55 + P.body.x / def.length * 0.75);
+      const maxAlive = Math.round((def.maxAlive ?? 4) * ramp) + tier;
+      if (!this.lock && this.spawnT <= 0 && alive < maxAlive && P.body.x > (def.safeStart ?? 12) && P.body.x < (def.spawnEnd ?? def.length - 10)) {
         this.ambientSpawn();
-        this.spawnT = (def.spawnInterval ?? 3.6) * (0.7 + Math.random() * 0.6);
+        this.spawnT = (def.spawnInterval ?? 3.6) * (1.25 - ramp * 0.3) * (0.7 + Math.random() * 0.6);
       }
-      const near = this.enemies.filter((e) => e.alive && Math.abs(e.body.x - P.body.x) < 14).length;
-      sound.setMusicIntensity(this.exitOpen ? 1 : Math.min(1, 0.3 + near * 0.18));
+      // the score follows the fight: how many are close, and how well it is going
+      const near = this.enemies.reduce((n, e) => n + (e.alive && Math.abs(e.body.x - P.body.x) < 14 ? 1 : 0), 0);
+      const drive = this.exitOpen ? 1 : Math.min(1, 0.22 + near * 0.11 + this.style.rank * 0.13 + (this.lock ? 0.3 : 0) + (P.rageT > 0 ? 0.3 : 0));
+      this.drive += (drive - this.drive) * Math.min(1, dt * 1.5);
+      if (Math.abs(this.drive - this.driveSet) > 0.04) { this.driveSet = this.drive; sound.setMusicIntensity(this.drive); }
     }
 
     // checkpoints
     for (const c of this.builder.checkpoints) {
       if (this.state === 'play' && P.alive && P.body.onGround && P.body.x > c.x && c.x > this.checkpoint.x) {
         this.checkpoint = { x: c.x, y: c.y };
+        P.grenades = Math.max(P.grenades, 2);
         if (c.x > def.start.x + 5) { this.hud.toast('CHECKPOINT', 1.4); sound.sfx('objective', { volume: 0.4 }); }
       }
     }
     // first-time prompts
     if (this.tips && this.state === 'play') {
       this.tipT = (this.tipT || 0) + dt;
-      const tip = this.tips[0];
-      if (tip && this.tipT > tip.at && (!tip.when || tip.when(this))) { this.hud.toast(tip.text, tip.dur || 3.2); this.tips.shift(); }
+      // situational ones wait for their moment without holding up the rest
+      this.tipGap = (this.tipGap || 0) - dt;
+      if (this.tipGap <= 0 && !this.lock) {
+        const i = this.tips.findIndex((t) => this.tipT > t.at && (!t.when || t.when()));
+        if (i >= 0) { const [t] = this.tips.splice(i, 1); this.hud.toast(t.text(), t.dur || 3.2); this.tipGap = (t.dur || 3.2) + 1; }
+      }
     }
     // pull the camera back a touch when a crowd is on screen
-    const crowd = this.enemies.filter((e) => e.alive && Math.abs(e.body.x - P.body.x) < 16).length;
+    const crowd = this.enemies.reduce((n, e) => n + (e.alive && Math.abs(e.body.x - P.body.x) < 16 ? 1 : 0), 0);
     if (!this.camRig.override) this.camRig.zoomTarget = P.alive ? (crowd >= 3 ? 0.9 : 1) : this.camRig.zoomTarget;
 
-    // death / respawn
-    if (!P.alive) {
-      this.deathT -= dt;
+    // death / respawn: a quick dip to black instead of a long wait
+    if (!P.alive && this.state === 'play') {
+      this.deathT -= rawDt;
+      if (this.lives > 0) this.renderer.fade = Math.max(this.renderer.fade || 0, Math.min(1, 1 - this.deathT / 0.25));
       if (this.deathT <= 0) {
         if (this.lives > 0) this.respawn();
-        else if (this.state !== 'gameover') { this.state = 'gameover'; sound.playMusic('gameover'); this.saveHi(); setTimeout(() => this.onGameOver && this.onGameOver(), 2200); }
+        else { this.state = 'gameover'; sound.playMusic('gameover'); this.saveHi(); this.after(2.2, () => this.onGameOver && this.onGameOver()); }
       }
+    } else if (this.fadeIn > 0) {
+      this.fadeIn -= rawDt;
+      this.renderer.fade = Math.max(0, this.fadeIn / 0.35 * 0.9);
     }
 
     // exit
@@ -633,7 +968,30 @@ export class Game {
     this.particles.update(dt);
     this.lights.update(dt, this.camRig.focus, this.time);
     this.updatePointers();
+    this.flushDamageNumbers(rawDt);
     this.hud.update(rawDt, this.hudState());
+  }
+
+  // Follows Cobra's health whoever changed it: style and stats on a loss, the near-death look
+  // and heartbeat while it is low.
+  trackHealth(dt, rawDt) {
+    const P = this.player, R = this.renderer;
+    const lost = this.lastHp - P.hp;
+    if (lost > 0.5 && this.state !== 'cinematic') {
+      this.stats.damage += Math.min(lost, this.lastHp);
+      this.stats.hurts++;
+      this.style.damaged();
+    }
+    this.lastHp = P.hp;
+    const max = P.maxHp || 100;
+    const want = P.alive && this.state === 'play' ? Math.max(0, Math.min(1, 1.15 - P.hp / (max * 0.3))) : 0;
+    this.lowHp += (want - this.lowHp) * Math.min(1, rawDt * 5);
+    if (this.lowHp < 0.01) this.lowHp = 0;
+    if (R.lowHealth !== this.lowHp) R.lowHealth = this.lowHp;
+    if (want > 0) {
+      this.beatT -= rawDt;
+      if (this.beatT <= 0) { this.beatT = 1.15 - want * 0.35; sound.sfx('heartbeat', { volume: 0.35 + want * 0.35 }); }
+    } else this.beatT = 0;
   }
 
   updateEmitters(dt) {
@@ -719,8 +1077,12 @@ export class Game {
   }
 
   hudState() {
-    const P = this.player;
+    const P = this.player, S = this.style, st = this.stats;
+    const style = this.styleOut ||= {};
+    style.rank = S.rank; style.name = S.name; style.frac = S.frac; style.mult = S.mult;
     return {
+      style, stats: st, maxHp: P.maxHp || 100,
+      rage: P.rage, rageActive: (P.rageT || 0) > 0, rageT: P.rageT, dodge: P.dodgeReady,
       score: this.score, hi: this.hi, lives: this.lives, grenades: P.grenades, weapon: P.weapon, owned: P.owned,
       quack: P.weapon === 'headbutt' ? 0 : P.weaponTime, pill: P.pill, hp: P.hp, burgers: this.burgers, ingrid: this.ingrid.state,
       kills: this.kills, quota: this.def.quota, level: this.def.hudName || this.def.name, combo: this.combo,
@@ -730,7 +1092,7 @@ export class Game {
   togglePause() {
     if (this.state === 'play') {
       this.state = 'paused';
-      this.hud.$('h-banner').classList.remove('on');
+      this.hud.$?.('h-banner')?.classList.remove('on');
       sound.setMuffle(0.85);
       sound.sfx('pause');
       this.onPause && this.onPause(true);
@@ -747,6 +1109,15 @@ export class Game {
     return p;
   }
 
+  /** Something small falls out of a crate or a beaten man. Never builds a model: skipped when none is free. */
+  dropPickup(kind, x, y) {
+    if (!kind || !Pickup.free(kind)) return null;
+    const P = this.player.body;
+    const p = new Pickup(this, kind, x, y, { drop: true, vx: Math.sign(P.x - x) * 1.6 + (Math.random() - 0.5), vy: 5.5 });
+    this.pickups.push(p);
+    return p;
+  }
+
   startBoss() {
     const def = this.def;
     const A = def.arena;
@@ -754,7 +1125,7 @@ export class Game {
     this.bossActive = true;
     this.world.minX = A.x0 - 1; this.world.maxX = A.x1 + 1;
     this.camRig.setBounds(A.x0 - 3, A.x1 + 3);
-    for (const e of this.enemies) if (e.alive && (e.body.x < A.x0 || e.body.x > A.x1)) { e.alive = false; e.remove(); }
+    for (const e of [...this.enemies]) if (e.alive) e.leave();
     if (this.ingrid.state === 'following') {
       this.ingrid.state = 'hiding';
       this.ingrid.body.x = A.x0 - 0.5; this.ingrid.body.y = 0;
@@ -768,11 +1139,12 @@ export class Game {
     this.player.control = false;
     const bx = this.boss.body.x, by = this.boss.body.y;
     this.camRig.override = { pos: new THREE.Vector3(bx - 2, by + 1.8, 7.5), look: new THREE.Vector3(bx, by + 1.7, 0), fov: 28, blendTime: 0.9 };
-    setTimeout(() => {
+    this.after(3.2, () => {
+      if (this.state !== 'play') return;
       this.camRig.override = null;
       this.renderer.letterbox = 0;
       this.player.control = true;
-    }, 3200);
+    });
   }
 
   bossDefeated(boss) {
@@ -786,7 +1158,8 @@ export class Game {
     this.slowMo(1.6, 0.3);
     sound.sfx('bossRoar', { x: boss.body.x });
     sound.duck(0.6, 2);
-    for (const e of this.enemies) if (e.alive) e.hit(999, { dir: 1, kind: 'explosion' });
+    this.outroStats = this.report(0);
+    for (const e of [...this.enemies]) if (e.alive) e.hit(999, { dir: 1, kind: 'explosion', owner: 'prop' });
     this.renderer.letterbox = 1;
   }
 
@@ -874,8 +1247,33 @@ export class Game {
       this.addScore(25000, P.body.x, P.body.y + 2.5);
       this.saveHi();
       this.renderer.letterbox = 0;
-      setTimeout(() => this.onVictory && this.onVictory(), 1500);
+      this.after(1.5, () => this.onVictory && this.onVictory(this.outroStats));
     }
+  }
+
+  /**
+   * The section report: what onLevelComplete and the menus get. Grade C, B, A or S from a score
+   * out of 100; `breakdown` lists what it is made of: [{ label, value, points, max }].
+   */
+  report(bonus) {
+    const s = this.stats, def = this.def, st = this.style;
+    s.finishers = Math.max(s.finishers, st.counts.finisher || 0);
+    s.perfectDodges = st.counts.perfectDodge || 0;
+    s.bestRank = st.best;
+    const acc = s.shots ? Math.min(1, s.shotHits / s.shots) : null;
+    const par = def.par ?? def.length * 0.75;
+    const t = Math.round(s.time), k = (x) => Math.max(0, Math.min(1, x));
+    const rows = [
+      { label: 'STYLE', value: RANKS[st.best].name, points: st.best * 6 + Math.min(6, s.finishers + s.perfectDodges), max: 30 },
+      { label: 'DAMAGE TAKEN', value: String(Math.round(s.damage)), points: 30 * k(1 - (s.damage - 40) / 360), max: 30 },
+      { label: 'TIME', value: `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, points: 20 * k(1.5 - t / par * 0.5), max: 20 },
+      { label: 'ACCURACY', value: acc === null ? '—' : `${Math.round(acc * 100)}%`, points: acc === null ? 7 : 10 * k(acc / 0.7), max: 10 },
+      { label: 'LIVES LOST', value: String(s.deaths), points: 10 * k(1 - s.deaths / 2), max: 10 },
+    ];
+    for (const r of rows) r.points = Math.round(r.points);
+    const total = rows.reduce((n, r) => n + r.points, 0);
+    const grade = total >= 86 ? 'S' : total >= 70 ? 'A' : total >= 50 ? 'B' : 'C';
+    return { ...s, kills: this.kills, time: s.time, bonus, accuracy: acc, bestRankName: RANKS[st.best].name, breakdown: rows, total, grade };
   }
 
   completeLevel() {
@@ -885,12 +1283,13 @@ export class Game {
     P.control = false;
     this.saveHi();
     const bonus = 2000 + Math.max(0, Math.round(P.hp)) * 20;
-    this.outroStats = { kills: this.kills, time: this.time, bonus };
+    this.outroStats = this.report(bonus);
     this.addScore(bonus);
     sound.playMusic('levelclear');
     this.hud.banner('SECTION COMPLETE', this.def.outroText || 'Ingrid is safe — for now', 3);
-    setTimeout(() => this.hud.show(false), 2600);
-    for (const e of this.enemies) if (e.alive) { e.alive = false; e.remove(); }
+    this.after(2.6, () => this.hud.show(false));
+    for (const e of [...this.enemies]) if (e.alive) e.leave();
+    this.tells.flush(99);
     this.renderer.letterbox = 1;
   }
 
