@@ -2,6 +2,7 @@
 // Game code reads actions only: input.down('fire'), input.pressed('jump'), the analog
 // input.moveX and input.aimVector(); nothing outside src/core knows which device is in use.
 import { settings } from './settings.js';
+import { buildTouch } from './touch.js';
 
 // Left Ctrl is deliberately not a fire key: with WASD it makes Ctrl+W, which closes the tab
 // and which no page can prevent.
@@ -45,6 +46,13 @@ function deadzone(x, y, dz = 0.18, max = 0.95) {
 }
 
 const MOUSE_AIM_TIME = 3; // seconds the mouse keeps the aim after it last moved
+const SKIP_GUARD = 0.8;   // seconds a cutscene ignores taps, so the tap that started it does not skip it
+
+// Thresholds [engage, release] for turning an analog stick into the digital directions. The gap
+// between them stops a thumb resting on the edge from firing "up" (= jump) over and over.
+const STICK_X = [0.3, 0.22], STICK_Y = [0.6, 0.45];
+// things on the page that keep their own taps and clicks, also during play
+const OWN_TAPS = 'button, a, input, select, textarea, .interactive, .menu.on';
 
 class Input {
   constructor() {
@@ -54,16 +62,24 @@ class Input {
     this.cur = new Map();
     this.touch = new Map();
     this.touchLatched = new Set();
+    this.repressed = new Set();       // touch actions lifted and pressed again between two frames
     this.touchMove = { x: 0, y: 0 };  // analog stick, y down (screen space); set by the touch layer
-    this.touchAim = null;             // { x, y } unit vector, y up, while the fire button is dragged
+    this.touchAim = null;             // { x, y } unit vector, y up, while an aiming button is dragged
+    this.aimFrames = 0;               // frames the aim outlives the drag, see setTouchAim
     this.moveX = 0;                   // -1..1, analog on sticks
     this.moveY = 0;                   // -1..1, y down
     this.pad = null;
     this.padAim = { x: 0, y: 0 };
     this.mouse = { x: 0, y: 0, t: -1e9 };
+    this.stickDirs = { left: false, right: false, up: false, down: false };
     this.mode = 'menu';               // 'game' | 'menu' | 'cine': see setMode
+    this.modeT = performance.now() / 1000;
+    this.modeSubs = new Set();
+    this.releaseSubs = new Set();
+    this.mouseIsTouch = false;        // ?touch on a desktop: the mouse stands in for a finger
     this.anyKeyPressed = false;
     this.device = 'keyboard';
+    document.body.dataset.device = this.device;
     this.deviceSubs = new Set();
     this.listeners = [];
     window.addEventListener('keydown', (e) => {
@@ -80,10 +96,12 @@ class Input {
     window.addEventListener('blur', () => this.releaseAll());
     window.addEventListener('pointerdown', (e) => {
       this.anyKeyPressed = true;
-      if (e.pointerType !== 'mouse') { this.setDevice('touch'); return; }
+      const own = this.ownsTap(e.target);
+      if (this.mode === 'cine' && !own && performance.now() / 1000 - this.modeT > SKIP_GUARD) this.touchLatched.add('skip');
+      if (this.isTouchEvent(e)) { this.setDevice('touch'); return; }
       this.trackMouse(e);
       // only the bare playfield shoots: menus and buttons keep their clicks
-      if (this.mode !== 'game' || (e.target.closest && e.target.closest('button, .menu.on'))) return;
+      if (this.mode !== 'game' || own) return;
       e.preventDefault();
       this.keys.add('Mouse' + e.button);
       this.latched.add('Mouse' + e.button);
@@ -97,11 +115,17 @@ class Input {
         if (!(e.buttons & bit)) this.keys.delete(key);
         else if (this.mode === 'game' && this.keys.size && !this.keys.has(key) && [...this.keys].some((k) => k.startsWith('Mouse'))) { this.keys.add(key); this.latched.add(key); }
       }
-      if (e.type === 'pointermove') this.trackMouse(e);
+      if (e.type === 'pointermove' && !this.mouseIsTouch) this.trackMouse(e);
     };
     for (const t of ['pointermove', 'pointerup', 'pointercancel']) window.addEventListener(t, mouseState);
     window.addEventListener('contextmenu', (e) => { if (this.mode === 'game') e.preventDefault(); });
   }
+
+  /** A finger or pen (or the mouse standing in for one), as opposed to a real mouse. */
+  isTouchEvent(e) { return e.pointerType !== 'mouse' || this.mouseIsTouch; }
+
+  /** True when `el` belongs to a menu, button or link that handles its own taps. */
+  ownsTap(el) { return !!(el && el.closest && el.closest(OWN_TAPS)); }
 
   trackMouse(e) {
     if (Math.abs(e.clientX - this.mouse.x) + Math.abs(e.clientY - this.mouse.y) < 2 && e.type === 'pointermove') return;
@@ -113,20 +137,29 @@ class Input {
   /** What the player is looking at: 'game' (controls live), 'menu' or 'cine' (tap or key skips). */
   setMode(mode) {
     this.mode = mode;
+    this.modeT = performance.now() / 1000;
     document.body.dataset.mode = mode;
     this.releaseAll();
     // the press that switched modes is spent: Esc closing the pause menu must not re-open it
     this.prev = new Map(this.cur);
+    for (const fn of this.modeSubs) fn(mode);
   }
+
+  onMode(fn) { this.modeSubs.add(fn); return () => this.modeSubs.delete(fn); }
 
   releaseAll() {
     this.keys.clear();
     this.latched.clear();
     this.touch.clear();
     this.touchLatched.clear();
+    this.repressed.clear();
     this.touchMove.x = this.touchMove.y = 0;
     this.touchAim = null;
+    for (const fn of this.releaseSubs) fn();
   }
+
+  /** Runs fn whenever every held input is dropped (mode change, focus loss). */
+  onRelease(fn) { this.releaseSubs.add(fn); return () => this.releaseSubs.delete(fn); }
 
   setDevice(d) {
     if (this.device === d) return;
@@ -140,10 +173,22 @@ class Input {
   onKey(fn) { this.listeners.push(fn); }
   glyph(action) { return GLYPHS[this.device][action] || action.toUpperCase(); }
 
-  /** For the touch layer: presses or releases an action. */
+  /** For the touch layer: presses or releases an action. Presses only count during play. */
   setTouch(action, on) {
+    if (on && this.mode !== 'game') return;
+    // a tap repeated within one (slow) frame must still read as a new press
+    if (on && !this.touch.get(action) && this.cur.get(action)) this.repressed.add(action);
     this.touch.set(action, on);
     if (on) { this.touchLatched.add(action); this.anyKeyPressed = true; this.setDevice('touch'); }
+  }
+
+  /**
+   * For the touch layer: the dragged aim, or null once the thumb lifts. The aim then lasts for
+   * the one frame that reads the button's release, so that a grenade thrown by letting go flies
+   * where it was pointed.
+   */
+  setTouchAim(v) {
+    if (v) { this.touchAim = v; this.aimFrames = 0; } else if (this.touchAim) this.aimFrames = 2;
   }
 
   readPad() {
@@ -169,6 +214,7 @@ class Input {
   }
 
   update() {
+    if (this.aimFrames > 0 && --this.aimFrames === 0) this.touchAim = null;
     const { s, mx, my } = this.readPad();
     const tm = this.touchMove;
     this.prev = this.cur;
@@ -179,16 +225,20 @@ class Input {
     // sticks drive the digital directions too; "up" and "down" need a deliberate push so that
     // running never jumps or ducks by accident
     const sx = Math.abs(mx) > Math.abs(tm.x) ? mx : tm.x, sy = Math.abs(my) > Math.abs(tm.y) ? my : tm.y;
-    if (sx < -0.3) this.cur.set('left', true);
-    if (sx > 0.3) this.cur.set('right', true);
-    if (sy < -0.6 && Math.abs(sy) > Math.abs(sx) * 0.9) this.cur.set('up', true);
-    if (sy > 0.6 && Math.abs(sy) > Math.abs(sx) * 0.9) this.cur.set('down', true);
+    const sd = this.stickDirs, steep = Math.abs(sy) > Math.abs(sx) * (sd.up || sd.down ? 0.7 : 0.9);
+    sd.left = sx < -STICK_X[+sd.left];
+    sd.right = sx > STICK_X[+sd.right];
+    sd.up = sy < -STICK_Y[+sd.up] && steep;
+    sd.down = sy > STICK_Y[+sd.down] && steep;
+    for (const d in sd) if (sd[d]) this.cur.set(d, true);
+    for (const a of this.repressed) this.prev.set(a, false);
     const dx = (this.down('right') ? 1 : 0) - (this.down('left') ? 1 : 0);
     const dy = (this.down('down') ? 1 : 0) - (this.down('up') ? 1 : 0);
     this.moveX = Math.abs(sx) > 0.05 ? sx : dx;
     this.moveY = Math.abs(sy) > 0.05 ? sy : dy;
     this.latched.clear();
     this.touchLatched.clear();
+    this.repressed.clear();
   }
 
   down(a) { return !!this.cur.get(a); }
@@ -221,37 +271,8 @@ class Input {
     } catch (e) { /* unsupported */ }
   }
 
-  // On-screen controls for touch devices.
-  buildTouch(root) {
-    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    if (!coarse && !new URLSearchParams(location.search).has('touch')) return;
-    const wrap = document.createElement('div');
-    wrap.className = 'touch';
-    wrap.innerHTML = `
-      <div class="pad">
-        <button data-a="up" aria-label="Up">▲</button>
-        <button data-a="left" aria-label="Left">◀</button>
-        <button data-a="right" aria-label="Right">▶</button>
-        <button data-a="down" aria-label="Down">▼</button>
-      </div>
-      <div class="acts">
-        <button data-a="grenade" class="small" aria-label="Grenade">G</button>
-        <button data-a="fire" aria-label="Murder">MURDER</button>
-        <button data-a="jump" aria-label="Jump">JUMP</button>
-      </div>
-      <button data-a="pause" class="pausebtn" aria-label="Pause">II</button>`;
-    root.appendChild(wrap);
-    for (const b of wrap.querySelectorAll('button')) {
-      const a = b.dataset.a;
-      const on = (e) => { e.preventDefault(); this.setTouch(a, true); };
-      const off = (e) => { e.preventDefault(); this.setTouch(a, false); };
-      b.addEventListener('pointerdown', on);
-      b.addEventListener('pointerup', off);
-      b.addEventListener('pointercancel', off);
-      b.addEventListener('pointerleave', off);
-    }
-    document.body.classList.add('has-touch');
-  }
+  // On-screen controls for touch devices: see touch.js.
+  buildTouch(root) { return buildTouch(root); }
 }
 
 export const input = new Input();

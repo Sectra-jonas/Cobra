@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A spread hood abstracted to nested chevrons, with a slit pupil where the face would be.
+       Everything stays inside the middle 80 %, so round and squircle masks never cut it. -->
+  <defs>
+    <radialGradient id="b" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#1d1230"/><stop offset=".55" stop-color="#0a0b18"/><stop offset="1" stop-color="#04050a"/></radialGradient>
+    <linearGradient id="n" gradientUnits="userSpaceOnUse" x1="256" y1="96" x2="256" y2="424"><stop offset="0" stop-color="#ff4a9c"/><stop offset=".5" stop-color="#b464ff"/><stop offset="1" stop-color="#2fd2ff"/></linearGradient>
+    <linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c4"/><stop offset="1" stop-color="#ffb52e"/></linearGradient>
+  </defs>
+  <path fill="url(#b)" d="M0 0h512v512H0z"/>
+  <g fill="none" stroke="url(#n)" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="26" d="M256 86L352 118C400 134 420 164 420 204c0 74-104 98-164 220C196 302 92 278 92 204c0-40 20-70 68-86z"/>
+    <path stroke-width="15" opacity=".85" d="M154 262c26 34 64 62 102 106 38-44 76-72 102-106"/>
+    <path stroke-width="11" opacity=".6" d="M182 254c20 24 48 44 74 73 26-29 54-49 74-73"/>
+  </g>
+  <path fill="url(#e)" d="M256 130c36 24 58 44 74 66-16 24-38 44-74 68-36-24-58-44-74-68 16-22 38-42 74-66z"/>
+  <path fill="#0a0b18" d="M256 141c13 18 18 36 18 55s-5 38-18 57c-13-19-18-38-18-57s5-37 18-55z"/>
+</svg>

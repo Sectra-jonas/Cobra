@@ -1,0 +1,18 @@
+{
+  "name": "COBRA",
+  "short_name": "COBRA",
+  "description": "A modern remake of Ocean Software's 1986 action platformer.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#04050a",
+  "theme_color": "#04050a",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "./icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" },
+    { "src": "./icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "maskable" }
+  ]
+}

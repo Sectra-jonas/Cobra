@@ -2,6 +2,8 @@
 import { Renderer } from './core/renderer.js';
 import { input } from './core/input.js';
 import { sound } from './core/sound.js';
+import { initPlatform } from './core/platform.js';
+import { touch } from './core/touch.js';
 import { HUD } from './game/hud.js';
 import { Game } from './game/game.js';
 import { Director } from './game/intro.js';
@@ -38,6 +40,11 @@ async function loadLevels() {
 const unlockAudio = () => { sound.unlock(); };
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('keydown', unlockAudio);
+initPlatform({
+  pause: () => { if (game && game.state === 'play') game.togglePause(); },
+  suspend: (on) => sound.setSuspended(on),
+  gesture: () => { if (!sound.ready) sound.unlock(); },
+});
 input.onKey((e) => { if (menus) menus.typed(e); if (e.code === 'Enter' && menus && menus.mode === 'name') menus.submitName(); });
 
 // ------------------------------------------------------------------ flow
@@ -158,11 +165,11 @@ async function start() {
   game.state = 'cinematic';
   renderer.fade = 1;
   // a gesture is required before audio can play: hold on a press-start screen
-  const touch = document.body.classList.contains('has-touch');
+  const tap = document.body.classList.contains('has-touch');
   hud.prime();
   boot.classList.add('ready');
-  boot.querySelector('.t').innerHTML = `<div class="ok">READY</div><div class="go">${touch ? 'TAP TO START' : 'PRESS ANY KEY'}</div>`
-    + `<div class="sub">${touch ? '' : 'OR CLICK ANYWHERE · '}HEADPHONES RECOMMENDED</div>`;
+  boot.querySelector('.t').innerHTML = `<div class="ok">READY</div><div class="go">${tap ? 'TAP TO START' : 'PRESS ANY KEY'}</div>`
+    + `<div class="sub">${tap ? '' : 'OR CLICK ANYWHERE · '}HEADPHONES RECOMMENDED</div>`;
   mode = 'press';
   window.__ready = true;
   if (q.has('autostart')) beginIntro();
@@ -187,6 +194,10 @@ function frame(now) {
   window.__fps = (window.__fps || 60) * 0.95 + (1 / Math.max(1e-3, (now - last) / 1000)) * 0.05;
   last = now;
   input.update();
+  if (game && game.player && mode === 'game') {
+    const P = game.player;
+    touch.setContext({ rage: P.rage, rageActive: P.rageT > 0, grenades: P.grenades, dodge: P.dodgeReady, weapon: P.weapon, nearLadder: P.body.climbing || !!game.world?.ladderAt(P.body.x, P.body.y + 0.1, 0.5), cinematic: game.state !== 'play' || renderer.letterbox > 0.5 });
+  }
   if (input.pressed('c64') && mode !== 'boot' && !(menus && menus.mode === 'name')) renderer.c64 = !renderer.c64;
   if (game && game.scene) {
     if (mode === 'intro' || mode === 'title' || mode === 'starting' || mode === 'press') director.update(rawDt);
