@@ -129,7 +129,7 @@ export class Renderer {
 
   fitCamera() {
     const cam = this.camera, a = this.width / this.height;
-    if (cam && cam.isPerspectiveCamera && Math.abs(cam.aspect - a) > 1e-4) {
+    if (cam && cam.isPerspectiveCamera && !(Math.abs(cam.aspect - a) <= 1e-4)) { // NaN counts as wrong too
       cam.aspect = a;
       cam.updateProjectionMatrix();
     }

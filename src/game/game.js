@@ -85,7 +85,7 @@ export class Game {
     this.renderer = renderer;
     this.hud = hud;
     this.levels = levels;
-    this.camRig = new CameraRig(renderer.container.clientWidth / renderer.container.clientHeight);
+    this.camRig = new CameraRig(renderer.width / renderer.height); // never 0/0, even in a hidden container
     this.state = 'idle';
     this.difficulty = DIFFICULTY.zombie;
     this.hi = 50000;
