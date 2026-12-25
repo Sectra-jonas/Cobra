@@ -54,7 +54,7 @@ const CSS = `
 .m-rage .shine { width: 30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.95), transparent); transform: translateX(-110%); }
 .h-rage { color: #9fc3d8; font-size: ${type(16)}; letter-spacing: .1em; display: flex; align-items: center; gap: .35em; white-space: nowrap; text-shadow: 0 1px 3px #000; }
 .h-rage .ico { width: 1.15em; height: 1.15em; color: #5b7f95; margin-top: -.2em; }
-.h-rage kbd { font: 600 .95em/1.2 var(--font-display); color: #04121c; background: #aeeeff; border-radius: 2px; padding: .1em .45em 0; letter-spacing: .04em; }
+.h-rage kbd { font: 600 .95em/1.2 var(--font-display); color: #04121c; background: #aeeeff; border: 0; border-radius: 2px; padding: .14em .5em .02em; min-width: 0; letter-spacing: 0; text-shadow: none; }
 .h-rage kbd:empty { display: none; }
 .h-ragebox.ready .h-rage, .h-ragebox.on .h-rage { color: #eafcff; }
 .h-ragebox.ready .ico, .h-ragebox.on .ico { color: #7fe6ff; }
@@ -217,11 +217,11 @@ const CSS = `
 [data-layout=port] .h-wpn:not(.fists) .h-wname, [data-layout=port] .fists .h-wbody { display: none; }
 [data-layout=port] .h-duck span { width: 20px; height: 20px; margin: -13px 0 0 -11px; }
 [data-layout=port] .h-nade { padding-left: ${u(8)}; font-size: ${type(21, 14)}; } [data-layout=port] .h-nade .ico { width: ${u(19)}; height: ${u(19)}; }
-[data-layout=port] .h-note { top: calc(var(--in-top) + 96px); }
+[data-layout=port] .h-note { top: calc(var(--in-top) + 100px); }
 [data-layout=port] .h-boss { width: auto; left: var(--in-left); right: var(--in-right); top: calc(var(--in-top) + 100px); transform: none; }
 [data-layout=port] .h-boss .name { font-size: ${type(19, 14)}; }
 [data-layout=port] .h-banner { top: calc(var(--in-top) + 136px); } [data-layout=port] .h-banner .t { font-size: ${type(50, 30)}; } [data-layout=port] .h-banner .s { font-size: ${type(18, 14)}; letter-spacing: .07em; }
-[data-layout=port] .h-toast { bottom: auto; top: calc(var(--in-top) + 226px); font-size: ${type(18, 14)}; width: max-content; }
+[data-layout=port] .h-toast { bottom: auto; top: calc(var(--in-top) + 164px + ${u(68)}); font-size: ${type(18, 14)}; width: max-content; }
 [data-layout=port] .h-loc { top: calc(var(--in-top) + 150px); }
 /* tablets: the chip shrinks to fit between the thumbs; upright, the strip has room for icons only */
 [data-layout=tablet] .h-wpn .plate { gap: ${u(10)}; padding: 0 ${u(16)} 0 ${u(12)}; } [data-layout=tablet] .h-rail { width: ${u(96)}; } [data-layout=tablet] .h-wbody { min-width: 0; }

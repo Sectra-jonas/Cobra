@@ -317,7 +317,7 @@ export class Game {
     if (index === 0) return [
       { at: 0.6, text: () => `${K('move') === '[STICK]' ? 'DRAG THE ' : ''}${K('move')} TO RUN`, dur: 2.4 },
       { at: 3, when: () => near(12), text: () => `TAP ${K('fire')} TO STRIKE — KEEP TAPPING FOR A COMBO` },
-      { at: 3, when: above, text: () => 'BURGERS HIDE WEAPONS — ONE IS RIGHT ABOVE YOU' },
+      { at: 3, when: above, text: () => 'BURGERS HIDE WEAPONS — LOOK UP, ONE IS CLOSE BY' },
       { at: 4, when: () => sign(1), text: () => `RED FANGS MEAN GET CLEAR — ${press()} ${K('dodge')} TO ROLL`, dur: 3.6 },
       { at: 5, when: () => P.body.onGround && this.world.ladderAt(P.body.x, P.body.y + 0.1, 1.2)?.y1 > P.body.y + 1, text: () => `HOLD ${K('up')} TO CLIMB THE LADDER` },
       { at: 7, text: () => `HOLD ${K('jump')} TO ${thumbs() ? 'GO' : 'JUMP'} HIGHER` },
